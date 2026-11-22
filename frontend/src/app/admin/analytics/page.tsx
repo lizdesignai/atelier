@@ -349,7 +349,7 @@ export default function AnalyticsPage() {
     fetchOperationalData(true);
   }, [isGlobalLoading, fetchOperationalData]);
 
-  // 🔄 REFRESH AUTOMÁTICO (Foco/Visibilidade)
+  // 🔄 REFRESH AUTOMÁTICO (Foco/Visibilidade e Eventos Globais)
   // Resolve o problema de concluir a tarefa no Focus e voltar para o Analytics sem atualizar
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -357,8 +357,15 @@ export default function AnalyticsPage() {
         fetchOperationalData(false, true); // Força um fresh pull
       }
     };
+    const handleGlobalRefresh = () => {
+      fetchOperationalData(false, true);
+    };
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("refreshGlobalData", handleGlobalRefresh);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("refreshGlobalData", handleGlobalRefresh);
+    };
   }, [fetchOperationalData]);
 
 
@@ -1152,7 +1159,7 @@ const db = b.deadline ? new Date(b.deadline).getTime() : Infinity;
   const routeProjObj = validProjects.find(p => p.id === routeConfig.projectId); 
   const currentTaskTypes = isIdvService(routeProjObj) ? TASK_TYPES_IDV : TASK_TYPES_IG;
 
-  const unifiedWallet = [
+  const unifiedWallet = useMemo(() => [
     ...validProjects.filter(p => {
       if (p.status !== 'active') return false;
       if (isMapaService(p)) return false;
@@ -1183,17 +1190,29 @@ const db = b.deadline ? new Date(b.deadline).getTime() : Infinity;
       avatar_url: null, 
       trello_url: a.trello_url 
     }))
-  ].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  ].sort((a, b) => (a.name || "").localeCompare(b.name || "")), [validProjects, agencies]);
 
   useEffect(() => {
-    if (unifiedWallet.length > 0 && selectedEntityId) {
+    if (!selectedEntityId) return;
+
+    if (selectedEntityType === 'subclient') {
+      if (agencySubclients.length > 0 && !agencySubclients.some(s => s.id === selectedEntityId)) {
+        if (unifiedWallet.length > 0) {
+          setSelectedEntityId(unifiedWallet[0].id);
+          setSelectedEntityType(unifiedWallet[0].type as any);
+        }
+      }
+      return;
+    }
+
+    if (unifiedWallet.length > 0) {
       const exists = unifiedWallet.some(item => item.id === selectedEntityId);
       if (!exists) {
         setSelectedEntityId(unifiedWallet[0].id);
         setSelectedEntityType(unifiedWallet[0].type as any);
       }
     }
-  }, [unifiedWallet, selectedEntityId]);
+  }, [unifiedWallet, agencySubclients, selectedEntityId, selectedEntityType]);
 
   if (isGlobalLoading || isLocalLoading) return <div className="flex h-[calc(100vh-80px)] items-center justify-center"><Loader2 size={32} className="animate-spin text-[var(--color-atelier-terracota)]" /></div>;
 

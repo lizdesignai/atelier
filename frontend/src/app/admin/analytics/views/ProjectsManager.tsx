@@ -368,7 +368,7 @@ export default function ProjectsManager({
     setSubclientForm({
       name: "",
       count: 0,
-      trello_url: (selectedEntityData?.type === 'agency' && selectedEntityData.trello_url) ? selectedEntityData.trello_url : ""
+      trello_url: (selectedEntityType === 'agency' && selectedEntityData?.trello_url) ? selectedEntityData.trello_url : ""
     });
     setIsSubclientModalOpen(true);
   };
@@ -395,10 +395,14 @@ export default function ProjectsManager({
 
 
   const openEditSubclientModal = (sub: any) => {
+    const agencyFallbackUrl =
+      (selectedEntityType === 'agency' && selectedEntityData?.trello_url)
+        ? selectedEntityData.trello_url
+        : (unifiedWallet.find(item => item.type === 'agency' && item.id === sub.agency_id)?.trello_url || "");
     setEditSubclientForm({
       name: sub.name,
       count: sub.deliverables_count || 1,
-      trello_url: sub.trello_url || ((selectedEntityData?.type === 'agency' && selectedEntityData.trello_url) ? selectedEntityData.trello_url : ""),
+      trello_url: sub.trello_url || agencyFallbackUrl,
       trello_sync_list_ids: sub.trello_sync_list_ids || []
     });
     setEditingSubclient(sub);
@@ -520,7 +524,12 @@ export default function ProjectsManager({
     ? agencySubclients.find(s => s.id === selectedEntityId) 
     : selectedEntityData;
 
-  const hasTrello = Boolean(displayData?.trello_url);
+  const parentAgency = isSubclientView && displayData?.agency_id
+    ? unifiedWallet.find(item => item.type === 'agency' && item.id === displayData.agency_id)
+    : (selectedEntityType === 'agency' ? selectedEntityData : null);
+
+  const effectiveTrelloUrl = displayData?.trello_url || (isSubclientView ? parentAgency?.trello_url : null);
+  const hasTrello = Boolean(effectiveTrelloUrl);
 
   // Auto-Fill Roteamento
   useEffect(() => {
@@ -535,17 +544,20 @@ export default function ProjectsManager({
   }, [adHocDemand.taskType, isAdHocModalOpen, isTrelloModalOpen, selectedEntityId, isSubclientView, displayData]);
 
   const handleSaveTrelloUrl = async () => {
-    if (!trelloUrlInput.trim()) return;
+    if (!trelloUrlInput.trim() || !displayData?.id) return;
     setIsProcessingTrello(true);
     try {
       const table = isSubclientView ? 'agency_subclients' : 'agencies';
-      const { error } = await dbUpdate(table, { id: displayData.id }, { trello_url: trelloUrlInput });
+      const { error } = await dbUpdate(table, { id: displayData.id }, { trello_url: trelloUrlInput.trim() });
       if (error) throw new Error(error.message);
       
-      displayData.trello_url = trelloUrlInput;
+      displayData.trello_url = trelloUrlInput.trim();
       showToast("Quadro do Trello vinculado com sucesso!");
       setIsTrelloInputOpen(false);
       setTrelloUrlInput("");
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('refreshGlobalData'));
+      }
     } catch (e) {
       showToast("Erro ao vincular Trello.");
     } finally {
@@ -946,7 +958,7 @@ export default function ProjectsManager({
                             deadline: "", 
                             estTime: 0 
                           });
-                          setActiveTrelloEntity(displayData); setIsTrelloSidebarOpen(true); setIsTrelloModalOpen(true); 
+                          setActiveTrelloEntity({ ...displayData, trello_url: effectiveTrelloUrl }); setIsTrelloSidebarOpen(true); setIsTrelloModalOpen(true); 
                        }} 
                        className="bg-[#0079BF] text-white px-5 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-[#026AA7] transition-all flex items-center gap-2 shadow-sm hover:-translate-y-0.5"
                      >
@@ -994,7 +1006,7 @@ export default function ProjectsManager({
                       </button>
                       <button 
                         onClick={() => {
-                          handleDeleteSubclient(displayData.id);
+                          handleDeleteSubclient?.(displayData.id);
                           setSelectedEntityType('agency');
                           setSelectedEntityId(displayData.agency_id);
                         }}
@@ -1915,15 +1927,21 @@ export default function ProjectsManager({
 
                 <div className="flex flex-col gap-1.5">
                   <span className="font-roboto text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/50 ml-1 flex items-center gap-1.5">
-                    <Trello size={12}/> Link do Quadro Trello (Agência)
+                    <Trello size={12}/> Link do Quadro Trello (Agência / Cliente)
                   </span>
-                  <div className="w-full bg-[var(--color-atelier-creme)]/50 border border-[var(--color-atelier-grafite)]/10 rounded-xl p-4 text-[13px] text-gray-500 font-medium truncate flex items-center justify-between">
-                     <span>{subclientForm.trello_url || "Nenhum link configurado"}</span>
-                     {subclientForm.trello_url && (
-                       <button onClick={() => window.open(subclientForm.trello_url, '_blank')} className="text-blue-500 hover:text-blue-700 ml-2 shrink-0">
-                         Ver Quadro
-                       </button>
-                     )}
+                  <div className="flex gap-2 w-full">
+                    <input
+                      type="url"
+                      placeholder="https://trello.com/b/..."
+                      value={subclientForm.trello_url}
+                      onChange={(e) => setSubclientForm({ ...subclientForm, trello_url: e.target.value })}
+                      className="flex-1 bg-[var(--color-atelier-creme)]/30 border border-[var(--color-atelier-grafite)]/10 rounded-xl p-4 text-[13px] outline-none focus:border-blue-500 text-[var(--color-atelier-grafite)] font-medium transition-colors"
+                    />
+                    {subclientForm.trello_url && (
+                      <button type="button" onClick={() => window.open(subclientForm.trello_url, '_blank')} className="px-4 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl text-[11px] font-bold uppercase tracking-widest shrink-0 transition-colors">
+                        Ver Quadro
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1977,15 +1995,21 @@ export default function ProjectsManager({
 
                 <div className="flex flex-col gap-1.5">
                   <span className="font-roboto text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/50 ml-1 flex items-center gap-1.5">
-                    <Trello size={12}/> Link do Quadro Trello (Agência)
+                    <Trello size={12}/> Link do Quadro Trello (Agência / Cliente)
                   </span>
-                  <div className="w-full bg-[var(--color-atelier-creme)]/50 border border-[var(--color-atelier-grafite)]/10 rounded-xl p-4 text-[13px] text-gray-500 font-medium truncate flex items-center justify-between">
-                     <span>{editSubclientForm.trello_url || "Nenhum link configurado"}</span>
-                     {editSubclientForm.trello_url && (
-                       <button onClick={() => window.open(editSubclientForm.trello_url, '_blank')} className="text-blue-500 hover:text-blue-700 ml-2 shrink-0">
-                         Ver Quadro
-                       </button>
-                     )}
+                  <div className="flex gap-2 w-full">
+                    <input
+                      type="url"
+                      placeholder="https://trello.com/b/..."
+                      value={editSubclientForm.trello_url}
+                      onChange={(e) => setEditSubclientForm({ ...editSubclientForm, trello_url: e.target.value })}
+                      className="flex-1 bg-[var(--color-atelier-creme)]/30 border border-[var(--color-atelier-grafite)]/10 rounded-xl p-4 text-[13px] outline-none focus:border-blue-500 text-[var(--color-atelier-grafite)] font-medium transition-colors"
+                    />
+                    {editSubclientForm.trello_url && (
+                      <button type="button" onClick={() => window.open(editSubclientForm.trello_url, '_blank')} className="px-4 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl text-[11px] font-bold uppercase tracking-widest shrink-0 transition-colors">
+                        Ver Quadro
+                      </button>
+                    )}
                   </div>
                 </div>
                 
