@@ -2,25 +2,37 @@
 // Consultas e tipos compartilhados pelos serviços de domínio do Tessera.
 import { getDb } from '@/lib/db';
 import { notFound } from './errors';
-import type { TesseraWorkItem } from './types';
+import { deliverablesOf, isValidDeliverableUrl, type TesseraWorkItem } from './types';
 
-export interface Actor { id: string; isManager: boolean }
+export { deliverablesOf, isValidDeliverableUrl };
+
+export interface Actor { id: string; isManager: boolean; role?: string }
 
 export const sqlClient = () => getDb();
 
-/** SELECT base de work item com joins. Sempre filtrar por organization_id no WHERE. */
+/** SELECT base de work item com joins (Projetos diretos + Agências White-Label + Subclientes). */
 export const ITEM_SELECT = `
   SELECT w.*,
     p.nome AS owner_name,
     p.avatar_url AS owner_avatar,
-    CASE WHEN pr.id IS NULL THEN NULL ELSE COALESCE(NULLIF(TRIM(pc.empresa), ''), pc.nome, pr.type, 'Projeto') END AS project_title,
-    pc.nome AS client_name,
+    CASE
+      WHEN asb.id IS NOT NULL AND ag.id IS NOT NULL THEN asb.name || ' · ' || ag.name
+      WHEN asb.id IS NOT NULL THEN asb.name
+      WHEN ag.id IS NOT NULL THEN ag.name
+      WHEN pr.id IS NOT NULL THEN COALESCE(NULLIF(TRIM(pc.empresa), ''), pc.nome, pr.service_type, pr.type, 'Projeto')
+      ELSE NULL
+    END AS project_title,
+    COALESCE(pc.nome, asb.name, ag.name) AS client_name,
+    ag.name AS agency_name,
+    asb.name AS subclient_name,
     (SELECT COUNT(*)::int FROM public.tessera_checklist_items c WHERE c.work_item_id = w.id) AS checklist_total,
     (SELECT COUNT(*)::int FROM public.tessera_checklist_items c WHERE c.work_item_id = w.id AND c.is_completed) AS checklist_completed
   FROM public.tessera_work_items w
   LEFT JOIN public.profiles p ON p.id = w.owner_id
   LEFT JOIN public.projects pr ON pr.id = w.project_id
   LEFT JOIN public.profiles pc ON pc.id = pr.client_id
+  LEFT JOIN public.agencies ag ON ag.id = w.agency_id
+  LEFT JOIN public.agency_subclients asb ON asb.id = w.subclient_id
 `;
 
 export async function fetchItem(orgId: string, id: string): Promise<TesseraWorkItem> {
@@ -66,9 +78,55 @@ export async function isOrgMember(orgId: string, userId: string): Promise<boolea
   return rows.length > 0;
 }
 
-export function deliverablesOf(item: Pick<TesseraWorkItem, 'metadata'>): { label: string; url: string }[] {
-  const d = (item.metadata as any)?.deliverables;
-  return Array.isArray(d) ? d.filter(x => x && typeof x.url === 'string' && x.url) : [];
+export interface LegacyFeedbackComment {
+  id: string;
+  work_item_id: string;
+  author_id: null;
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+/** Converte `metadata.admin_feedback` (JSON do Cockpit/Presença ou texto legado) em entradas de comentário legíveis. */
+export function legacyFeedbackCommentsOf(item: Pick<TesseraWorkItem, 'id' | 'metadata' | 'updated_at'>): LegacyFeedbackComment[] {
+  const raw = (item?.metadata as any)?.admin_feedback;
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  const trimmed = raw.trim();
+
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) {
+      return parsed
+        .filter((entry: any) => entry && typeof entry.content === 'string' && entry.content.trim())
+        .map((entry: any, idx: number) => {
+          const roleBadge = entry.role === 'client' || entry.role === 'cliente' ? ' (Cliente · Portal)' : '';
+          const adjustBadge = entry.adjustType ? `[${entry.adjustType}] ` : '';
+          return {
+            id: String(entry.id || `legacy-fb-${item.id}-${idx}`),
+            work_item_id: item.id,
+            author_id: null,
+            author_name: `${entry.authorName || 'Portal Atelier'}${roleBadge}`,
+            body: `${adjustBadge}${entry.content.trim()}`,
+            created_at: entry.createdAt && !Number.isNaN(Date.parse(entry.createdAt))
+              ? new Date(entry.createdAt).toISOString()
+              : item.updated_at,
+          };
+        });
+    }
+  } catch {
+    // Texto simples de curadoria legada
+  }
+
+  return [
+    {
+      id: `legacy-fb-${item.id}-0`,
+      work_item_id: item.id,
+      author_id: null,
+      author_name: 'Histórico de Curadoria',
+      body: trimmed,
+      created_at: item.updated_at,
+    },
+  ];
 }
 
 export interface OrgMember {

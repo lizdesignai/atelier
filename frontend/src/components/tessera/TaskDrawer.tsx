@@ -18,14 +18,25 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
+  DollarSign,
   Save,
   Link2,
   RotateCcw,
+  Upload,
+  Loader2,
 } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
 import { PriorityBadge } from './PriorityBadge';
 import { CANONICAL_STATUSES } from '@/lib/tessera/stateMachine';
-import type { WorkItemPriority, WorkItemStatus, WorkItemType } from '@/lib/tessera/types';
+import {
+  CANONICAL_WORK_ITEM_TYPES,
+  CREATIVE_DELIVERABLE_TYPES,
+  deliverablesOf,
+  WORK_ITEM_TYPE_LABELS,
+  type WorkItemPriority,
+  type WorkItemStatus,
+  type WorkItemType,
+} from '@/lib/tessera/types';
 import type { WorkItemDetail } from '@/lib/tessera/workTypes';
 import type { OrgMember, OrgProject } from '@/lib/tessera/itemQueries';
 
@@ -69,7 +80,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'checklist' | 'comments' | 'history'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'checklist' | 'comments' | 'history' | 'timesheet'>('overview');
 
   // Form states for overview
   const [title, setTitle] = useState('');
@@ -85,8 +96,10 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
   const [remainingMinutes, setRemainingMinutes] = useState<string>('');
   const [clientVisible, setClientVisible] = useState<boolean>(false);
   const [deliverables, setDeliverables] = useState<Array<{ label: string; url: string }>>([]);
+  const [caption, setCaption] = useState('');
   const [newDelivLabel, setNewDelivLabel] = useState('');
   const [newDelivUrl, setNewDelivUrl] = useState('');
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   // Block modal/inline state
@@ -136,10 +149,8 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
           : '',
       );
       setClientVisible(Boolean(d.item.client_visible));
-      const delivs = Array.isArray((d.item.metadata as any)?.deliverables)
-        ? (d.item.metadata as any).deliverables
-        : [];
-      setDeliverables(delivs);
+      setDeliverables(deliverablesOf(d.item));
+      setCaption(typeof (d.item.metadata as any)?.caption === 'string' ? (d.item.metadata as any).caption : '');
       setLiveElapsed(d.sessions.open?.elapsed_seconds || 0);
     } catch (err: any) {
       setError(err.message || 'Erro de comunicação.');
@@ -180,6 +191,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
         metadata: {
           ...(data.item.metadata || {}),
           deliverables,
+          caption: caption.trim() || null,
         },
       };
 
@@ -224,6 +236,60 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
 
   const handleRemoveDeliverable = (idx: number) => {
     setDeliverables(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleDirectFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!data || files.length === 0) return;
+
+    setIsUploadingFile(true);
+    try {
+      const uploadedEntries: Array<{ label: string; url: string }> = [];
+      for (const file of files.slice(0, 6)) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const fd = new FormData();
+        fd.append('bucket', 'deliverables');
+        fd.append('path', `${data.item.id}/${Date.now()}-${safeName}`);
+        fd.append('file', file);
+        fd.append('contentType', file.type || 'application/octet-stream');
+
+        const upRes = await fetch('/api/storage/upload', { method: 'POST', body: fd });
+        const upJson = await upRes.json();
+        if (!upRes.ok || !upJson?.data?.publicUrl) {
+          throw new Error(upJson?.error?.message || `Falha ao enviar ${file.name}`);
+        }
+        uploadedEntries.push({ label: file.name, url: upJson.data.publicUrl });
+      }
+
+      const nextDeliverables = [...deliverables, ...uploadedEntries];
+      setDeliverables(nextDeliverables);
+
+      // Persistir imediatamente no item e espelhar no Cockpit/Presença para evitar esquecimento de "Salvar"
+      const saveRes = await fetch(`/api/tessera/work-items/${data.item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          version: data.item.version,
+          metadata: {
+            ...(data.item.metadata || {}),
+            deliverables: nextDeliverables,
+            caption: caption.trim() || null,
+          },
+        }),
+      });
+      if (saveRes.ok) {
+        notify('ok', `${uploadedEntries.length} arquivo(s) anexado(s) e sincronizado(s) com o portal!`);
+        await loadDetail();
+        onUpdated?.();
+      } else {
+        notify('ok', 'Arquivo enviado! Clique em Salvar Alterações para confirmar.');
+      }
+    } catch (err: any) {
+      notify('err', err.message || 'Erro no upload do arquivo.');
+    } finally {
+      setIsUploadingFile(false);
+    }
   };
 
   const handleTransition = async (toStatus: WorkItemStatus) => {
@@ -450,14 +516,24 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
           <>
             {/* Barra de Sessão / Cronômetro Autoritativo & Ações Rápidas */}
             <div className="px-6 py-3 tess-surface border-b border-[var(--color-atelier-grafite)]/12 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1.5 text-xs text-[var(--color-atelier-grafite)]/85">
                   <Clock className="w-4 h-4 text-[var(--tess-accent-text)]" />
                   <span>
-                    Executado: <strong>{data.sessions.total_minutes}m</strong> / Est.{' '}
+                    Executado:{' '}
+                    <strong>
+                      {Math.floor(data.sessions.total_minutes / 60)}h {data.sessions.total_minutes % 60}m
+                    </strong>{' '}
+                    ({data.sessions.total_minutes}m) / Est.{' '}
                     <strong>{data.item.estimate_minutes}m</strong>
                   </span>
                 </div>
+                {typeof data.sessions.total_cost === 'number' && data.sessions.total_cost > 0 && (
+                  <div className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20" title="Custo Real Acumulado da Demanda">
+                    <DollarSign className="w-3.5 h-3.5" />
+                    <span>R$ {data.sessions.total_cost.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                )}
                 {data.sessions.open && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--tess-accent)]/15 border border-[var(--tess-accent)]/40 text-[var(--tess-accent-text)] text-xs font-roboto tabular-nums">
                     <span className="w-2 h-2 rounded-full bg-[var(--tess-accent)] animate-ping" />
@@ -684,6 +760,17 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
                 <span>Comentários & QA ({data.comments.length + data.reviews.length})</span>
               </button>
               <button
+                onClick={() => setActiveTab('timesheet')}
+                className={`py-3 text-xs font-medium border-b-2 transition flex items-center gap-1.5 ${
+                  activeTab === 'timesheet'
+                    ? 'border-[var(--tess-accent)] text-[var(--tess-accent-text)]'
+                    : 'border-transparent text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Sessões & Custo ({(data.sessions.history?.length || 0) + (data.sessions.open ? 1 : 0)})</span>
+              </button>
+              <button
                 onClick={() => setActiveTab('history')}
                 className={`py-3 text-xs font-medium border-b-2 transition flex items-center gap-1.5 ${
                   activeTab === 'history'
@@ -720,11 +807,11 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
                         onChange={e => setType(e.target.value as WorkItemType)}
                         className="w-full px-3 py-2 tess-card text-xs text-[var(--color-atelier-grafite)] disabled:opacity-60"
                       >
-                        <option value="task">Tarefa</option>
-                        <option value="deliverable">Entregável</option>
-                        <option value="gate">Gate / Marco</option>
-                        <option value="initiative">Iniciativa</option>
-                        <option value="subtask">Subtarefa</option>
+                        {CANONICAL_WORK_ITEM_TYPES.map(wt => (
+                          <option key={wt} value={wt}>
+                            {WORK_ITEM_TYPE_LABELS[wt] || wt}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div>
@@ -874,47 +961,97 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
                     />
                   </div>
 
-                  {/* Entregáveis (Links) */}
+                  {/* Legenda / Copy da Peça (espelhada com Cockpit e Presença) */}
+                  {CREATIVE_DELIVERABLE_TYPES.has(type) && (
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/70 mb-1">
+                        Legenda / Copy da Peça (visível no Cockpit &amp; Presença)
+                      </label>
+                      <textarea
+                        rows={3}
+                        disabled={!data.permissions.canEdit}
+                        value={caption}
+                        onChange={e => setCaption(e.target.value)}
+                        placeholder="Escreva a legenda final ou copy da entrega..."
+                        className="w-full px-3.5 py-2 tess-card text-xs text-[var(--color-atelier-grafite)] disabled:opacity-60"
+                      />
+                    </div>
+                  )}
+
+                  {/* Entregáveis (Upload Direto + Links) */}
                   <div className="p-4 tess-card space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[var(--color-atelier-grafite)] flex items-center gap-1.5">
                         <Link2 className="w-3.5 h-3.5 text-[var(--tess-accent-text)]" />
-                        <span>Entregáveis & Links ({deliverables.length})</span>
+                        <span>Entregáveis, Artes &amp; Links ({deliverables.length})</span>
                       </span>
-                      {type === 'deliverable' && deliverables.length === 0 && (
-                        <span className="text-[11px] text-[var(--tess-accent-text)]">
-                          Obrigatório anexar ao menos 1 link antes de enviar ao QA
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {CREATIVE_DELIVERABLE_TYPES.has(type) && deliverables.length === 0 && (
+                          <span className="text-[11px] text-[var(--tess-accent-text)]">
+                            Anexe 1 arquivo ou link antes de enviar ao QA
+                          </span>
+                        )}
+                        {data.permissions.canEdit && (
+                          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--tess-accent)] hover:bg-[var(--tess-accent-hover)] text-[var(--tess-on-accent)] font-semibold text-[11px] cursor-pointer transition">
+                            {isUploadingFile ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Upload className="w-3.5 h-3.5" />
+                            )}
+                            <span>{isUploadingFile ? 'Enviando...' : 'Subir Arquivo / Arte'}</span>
+                            <input
+                              type="file"
+                              multiple
+                              accept="image/*,application/pdf,video/*"
+                              disabled={isUploadingFile}
+                              onChange={handleDirectFileUpload}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+                      </div>
                     </div>
 
                     {deliverables.length > 0 && (
-                      <div className="space-y-1.5">
-                        {deliverables.map((d, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 text-xs"
-                          >
-                            <a
-                              href={d.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[var(--tess-accent-text)] hover:underline flex items-center gap-1.5 truncate"
+                      <div className="space-y-2">
+                        {deliverables.map((d, idx) => {
+                          const isImg =
+                            (d.url.startsWith('/api/storage/file/') || /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(d.url)) &&
+                            !/\.(pdf|mp4|mov)(\?.*)?$/i.test(d.url);
+                          return (
+                            <div
+                              key={idx}
+                              className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 text-xs"
                             >
-                              <ExternalLink className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{d.label || d.url}</span>
-                            </a>
-                            {data.permissions.canEdit && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveDeliverable(idx)}
-                                className="text-[var(--color-atelier-grafite)]/55 hover:text-[var(--tess-danger)]"
+                              <a
+                                href={d.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[var(--tess-accent-text)] hover:underline flex items-center gap-2.5 truncate min-w-0"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        ))}
+                                {isImg ? (
+                                  <img
+                                    src={d.url}
+                                    alt=""
+                                    className="w-9 h-9 rounded object-cover border border-[var(--color-atelier-grafite)]/15 shrink-0"
+                                  />
+                                ) : (
+                                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                                <span className="truncate">{d.label || d.url}</span>
+                              </a>
+                              {data.permissions.canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveDeliverable(idx)}
+                                  className="text-[var(--color-atelier-grafite)]/55 hover:text-[var(--tess-danger)] shrink-0"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
 
@@ -1088,6 +1225,179 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
                           <p className="text-xs text-[var(--color-atelier-grafite)]/85 whitespace-pre-wrap">{c.body}</p>
                         </div>
                       ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'timesheet' && (
+                <div className="space-y-4">
+                  {/* Resumo Financeiro & Operacional da Demanda */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3 tess-card">
+                      <div className="text-[11px] text-[var(--color-atelier-grafite)]/70">Tempo Executado</div>
+                      <div className="text-sm font-semibold text-[var(--color-atelier-grafite)] mt-0.5">
+                        {Math.floor(data.sessions.total_minutes / 60)}h {data.sessions.total_minutes % 60}m
+                      </div>
+                      <div className="text-[10px] text-[var(--color-atelier-grafite)]/55">
+                        {data.sessions.total_minutes} min total
+                      </div>
+                    </div>
+                    <div className="p-3 tess-card">
+                      <div className="text-[11px] text-[var(--color-atelier-grafite)]/70">Estimativa Inicial</div>
+                      <div className="text-sm font-semibold text-[var(--color-atelier-grafite)] mt-0.5">
+                        {Math.floor(data.item.estimate_minutes / 60)}h {data.item.estimate_minutes % 60}m
+                      </div>
+                      <div className="text-[10px] text-[var(--color-atelier-grafite)]/55">
+                        {data.item.estimate_minutes} min est.
+                      </div>
+                    </div>
+                    <div className="p-3 tess-card">
+                      <div className="text-[11px] text-[var(--color-atelier-grafite)]/70">Variação Real/Est.</div>
+                      {(() => {
+                        const diff = data.sessions.total_minutes - data.item.estimate_minutes;
+                        const isOver = diff > 0;
+                        return (
+                          <>
+                            <div className={`text-sm font-semibold mt-0.5 ${isOver ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                              {isOver ? `+${Math.floor(diff / 60)}h ${diff % 60}m` : `${Math.floor(diff / 60)}h ${Math.abs(diff) % 60}m`}
+                            </div>
+                            <div className="text-[10px] text-[var(--color-atelier-grafite)]/55">
+                              {isOver ? 'Acima do estimado' : 'Dentro do estimado'}
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </div>
+                    {typeof data.sessions.total_cost === 'number' ? (
+                      <div className="p-3 tess-card bg-emerald-500/[0.04] border-emerald-500/20">
+                        <div className="text-[11px] text-emerald-800 dark:text-emerald-400 font-medium">Custo da Demanda</div>
+                        <div className="text-sm font-bold text-emerald-900 dark:text-emerald-300 mt-0.5">
+                          R$ {data.sessions.total_cost.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </div>
+                        <div className="text-[10px] text-emerald-800/70 dark:text-emerald-400/70">
+                          {data.sessions.history?.length || 0} sessões apuradas
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-3 tess-card">
+                        <div className="text-[11px] text-[var(--color-atelier-grafite)]/70">Sessões Concluídas</div>
+                        <div className="text-sm font-semibold text-[var(--color-atelier-grafite)] mt-0.5">
+                          {data.sessions.history?.length || 0}
+                        </div>
+                        <div className="text-[10px] text-[var(--color-atelier-grafite)]/55">
+                          Blocos de foco gravados
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {typeof data.sessions.unattributed_minutes === 'number' && data.sessions.unattributed_minutes > 0 && (
+                    <div className="p-3 rounded-xl bg-amber-500/[0.08] border border-amber-500/25 text-xs text-amber-900 dark:text-amber-300 flex items-center justify-between gap-2">
+                      <span>
+                        Inclui <strong>{Math.floor(data.sessions.unattributed_minutes / 60)}h {data.sessions.unattributed_minutes % 60}m</strong> ({data.sessions.unattributed_minutes}m) de saldo histórico do Focus anterior ao vínculo de responsável.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Sessão Ativa em Tempo Real */}
+                  {data.sessions.open && (
+                    <div className="p-3.5 rounded-xl bg-[var(--tess-accent)]/10 border border-[var(--tess-accent)]/30 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--tess-accent)] animate-ping" />
+                        <div>
+                          <div className="text-xs font-semibold text-[var(--tess-accent-text)]">
+                            Sessão em Andamento Agora
+                          </div>
+                          <div className="text-[11px] text-[var(--color-atelier-grafite)]/70">
+                            Iniciada às {new Date(data.sessions.open.started_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-sm font-roboto font-bold tabular-nums text-[var(--tess-accent-text)]">
+                        {formatDuration(liveElapsed)}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Lista de Sessões Realizadas */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-semibold text-[var(--color-atelier-grafite)]/85 px-1">
+                      Detalhamento das Sessões de Foco ({data.sessions.history?.length || 0})
+                    </div>
+
+                    {!data.sessions.history || data.sessions.history.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-[var(--color-atelier-grafite)]/55 tess-card">
+                        Nenhuma sessão de trabalho concluída para esta demanda ainda.
+                      </div>
+                    ) : (
+                      data.sessions.history.map(s => {
+                        const startD = new Date(s.started_at);
+                        const endD = s.ended_at ? new Date(s.ended_at) : null;
+                        const dateLabel = startD.toLocaleDateString('pt-BR', {
+                          weekday: 'short',
+                          day: '2-digit',
+                          month: 'short',
+                        });
+                        const startLabel = startD.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                        const endLabel = endD ? endD.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'em aberto';
+
+                        return (
+                          <div
+                            key={s.id}
+                            className="p-3 tess-card flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="flex items-center gap-3">
+                              {s.user_avatar ? (
+                                <img
+                                  src={s.user_avatar}
+                                  alt={s.user_name}
+                                  className="w-8 h-8 rounded-full object-cover border border-[var(--color-atelier-grafite)]/12"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 rounded-full bg-[var(--tess-accent)]/15 text-[var(--tess-accent-text)] font-semibold flex items-center justify-center text-xs shrink-0">
+                                  {s.user_name.slice(0, 2).toUpperCase()}
+                                </div>
+                              )}
+                              <div>
+                                <div className="font-semibold text-[var(--color-atelier-grafite)]">
+                                  {s.user_name}
+                                  <span className="text-[11px] font-normal text-[var(--color-atelier-grafite)]/55 ml-1.5">
+                                    ({s.user_role})
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-[var(--color-atelier-grafite)]/70 flex items-center gap-1.5 flex-wrap">
+                                  <span>{dateLabel} • {startLabel} até {endLabel}</span>
+                                  {s.source && (
+                                    <span className="px-1.5 py-0.5 rounded bg-[var(--color-atelier-grafite)]/[0.06] text-[10px] text-[var(--color-atelier-grafite)]/65">
+                                      {s.source === 'tessera_focus' ? 'Tessera' : s.source === 'legacy_backfill' ? 'Focus (Histórico)' : 'Focus'}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div className="font-semibold text-[var(--color-atelier-grafite)]">
+                                {Math.floor(s.minutes / 60)}h {s.minutes % 60}m{' '}
+                                <span className="text-[11px] font-normal text-[var(--color-atelier-grafite)]/55">
+                                  ({s.minutes}m)
+                                </span>
+                              </div>
+                              {typeof s.session_cost === 'number' && (
+                                <div className="text-[11px] text-emerald-800 dark:text-emerald-400 font-medium">
+                                  R$ {s.session_cost.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  {typeof s.hourly_rate === 'number' && (
+                                    <span className="text-[10px] text-[var(--color-atelier-grafite)]/55 ml-1">
+                                      (R$ {s.hourly_rate}/h)
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
                     )}
                   </div>
                 </div>

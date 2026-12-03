@@ -1,9 +1,23 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { getAuthUser } from '@/lib/auth-server';
+
+const ALLOWED_ANALYTICS_ROLES = new Set(['admin', 'gestor', 'colaborador']);
 
 export async function GET() {
   try {
+    const authUser = await getAuthUser();
+    if (!authUser?.sub) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+
     const sql = getDb();
+    const [caller] = await sql`
+      SELECT role, contract_status FROM profiles WHERE id = ${authUser.sub} LIMIT 1
+    `;
+    if (!caller || !ALLOWED_ANALYTICS_ROLES.has(caller.role) || caller.contract_status === 'dismissed') {
+      return NextResponse.json({ error: 'Acesso restrito à equipe operacional.' }, { status: 403 });
+    }
 
     const [teamRes, rulesRes, tasksRes, agenciesRes, subclientsRes] = await Promise.all([
       sql`

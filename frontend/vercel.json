@@ -1,8 +1,5 @@
 {
   "crons": [
-    {
-      "path": "/api/cron/forms-notify",
-      "schedule": "0 12 * * *"
-    }
+    { "path": "/api/cron/booking-reminders", "schedule": "0 12 * * *" }
   ]
 }

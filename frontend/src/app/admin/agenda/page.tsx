@@ -6,6 +6,7 @@ import {
   Calendar as CalendarIcon, Target, Video, Loader2, X, ChevronLeft, ChevronRight, 
   PenLine, Folder, FolderPlus, Plus, Trash2, ArrowLeft, Check, FileText, Search
 } from "lucide-react";
+import Link from 'next/link';
 
 interface NoteFolder {
   id: string;
@@ -251,6 +252,11 @@ export default function AgendaPage() {
         
         <header>
           <h1 className="font-elegant font-bold text-4xl text-[var(--color-atelier-grafite)]">Agenda</h1>
+          <div className="mt-2 flex flex-wrap gap-4">
+            <Link href="/admin/agenda/reservas" className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-atelier-terracota)]">Triar reservas externas</Link>
+            <Link href="/admin/agenda/disponibilidade" className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-atelier-terracota)]">Configurar disponibilidade externa</Link>
+            <Link href="/admin/integracoes/calendario" className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-atelier-terracota)]">Conectar calendários</Link>
+          </div>
           <p className="text-[var(--color-atelier-grafite)]/50 mt-1 uppercase tracking-widest font-bold text-xs">Visão Geral & Ferramentas</p>
         </header>
 

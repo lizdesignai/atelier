@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { getAuthUser } from '@/lib/auth-server';
+import { isManagementRole } from '@/lib/rbac';
 
 export async function POST(req: Request) {
   try {
+    const authUser = await getAuthUser();
+    if (!authUser?.sub || !isManagementRole(authUser.role)) {
+      return NextResponse.json({ error: 'Acesso restrito a gestores.' }, { status: 403 });
+    }
+
     const { taskId, projectId } = await req.json();
     if (!taskId || !projectId) return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
 

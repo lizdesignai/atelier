@@ -100,11 +100,19 @@ export default function ClientShell({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
 
-  const isLoginPage = pathname === "/login";
+  const isAuthenticationRoute =
+    pathname === "/login" ||
+    pathname.startsWith("/sign-in") ||
+    pathname.startsWith("/sign-up") ||
+    pathname.startsWith("/auth/callback");
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
     const checkAuth = async () => {
+      if (isAuthenticationRoute) {
+        setIsInitializing(false);
+        return;
+      }
       if (typeof document !== "undefined") {
         document.title = "Atelier";
       }
@@ -117,7 +125,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
         if (!response.ok || data.authenticated === false || !data.user) {
           // Não autenticado
           queryClient.setQueryData(["session"], null);
-          if (!isLoginPage) {
+          if (!isAuthenticationRoute) {
             window.location.href = "/login";
           }
           setIsInitializing(false);
@@ -129,7 +137,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
         setUserRole(role);
 
         // Bloqueio rigoroso de rota para contadora: apenas Bills & Payments e Comunidade
-        if (role === 'contador' && !isLoginPage && !isContadorRouteAllowed(pathname)) {
+        if (role === 'contador' && !isAuthenticationRoute && !isContadorRouteAllowed(pathname)) {
           window.location.href = '/admin/financeiro';
           return;
         }
@@ -137,7 +145,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
         // Sincronizar autoritativamente o cache de sessão do React Query
         queryClient.setQueryData(["session"], data);
 
-        if (isLoginPage) {
+        if (isAuthenticationRoute) {
           const destination = data.redirectUrl || data.user?.redirectUrl || (role === "client" ? "/" : role === "contador" ? "/admin/financeiro" : "/admin/jtbd");
           window.location.href = destination;
           return;
@@ -146,7 +154,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
         timer = setTimeout(() => setIsInitializing(false), 200);
       } catch {
         // Erro de rede — se não está na página de login, redirecionar
-        if (!isLoginPage) {
+        if (!isAuthenticationRoute) {
           window.location.href = "/login";
         }
         setIsInitializing(false);
@@ -157,7 +165,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [pathname, router, isLoginPage]);
+  }, [pathname, router, isAuthenticationRoute]);
 
   const handleLogout = async () => {
     triggerToast("A encerrar sessão com segurança...");
@@ -176,8 +184,8 @@ export default function ClientShell({ children }: { children: React.ReactNode })
       <GlobalStoreProvider>
         <GlobalToast />
         
-        {!isLoginPage && !isInitializing && userRole && <InstagramClientNavPill />}
-        {!isLoginPage && !isInitializing && userRole && <ClientProjectChatWidget />}
+        {!isAuthenticationRoute && !isInitializing && userRole && <InstagramClientNavPill />}
+        {!isAuthenticationRoute && !isInitializing && userRole && <ClientProjectChatWidget />}
 
         <div className="flex flex-1 w-full h-full relative">
           <VeronnaAmbientBackground />
@@ -185,17 +193,17 @@ export default function ClientShell({ children }: { children: React.ReactNode })
           {/* Barra vertical de sidebar oculta — o sistema opera exclusivamente via barra de navegação horizontal (pílula) */}
 
           <motion.div 
-            initial={!isLoginPage ? { scale: 1.02, opacity: 0 } : false}
-            animate={isInitializing && !isLoginPage ? { scale: 1.02, opacity: 0 } : { scale: 1, opacity: 1 }}
+            initial={!isAuthenticationRoute ? { scale: 1.02, opacity: 0 } : false}
+            animate={isInitializing && !isAuthenticationRoute ? { scale: 1.02, opacity: 0 } : { scale: 1, opacity: 1 }}
             transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
             className="flex-1 flex flex-col h-screen overflow-hidden relative z-10 w-full"
           >
-            {!isLoginPage && userRole && !isSidebarHidden && (
+            {!isAuthenticationRoute && userRole && !isSidebarHidden && (
               <AppHeader handleLogout={handleLogout} userRole={userRole} />
             )}
 
-            <main className={`flex-1 overflow-hidden flex flex-col ${isLoginPage || isSidebarHidden ? "p-0" : "px-4 md:px-12 pt-14 md:pt-4 pb-24 md:py-8"}`}>
-              <div className={isLoginPage || isSidebarHidden ? "w-full h-full overflow-y-auto" : "flex-1 overflow-y-auto custom-scrollbar"}>
+            <main className={`flex-1 overflow-hidden flex flex-col ${isAuthenticationRoute || isSidebarHidden ? "p-0" : "px-4 md:px-12 pt-14 md:pt-4 pb-24 md:py-8"}`}>
+              <div className={isAuthenticationRoute || isSidebarHidden ? "w-full h-full overflow-y-auto" : "flex-1 overflow-y-auto custom-scrollbar"}>
                 {children}
               </div>
             </main>

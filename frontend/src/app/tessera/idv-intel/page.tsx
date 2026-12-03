@@ -2,9 +2,23 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import { dbSelect } from '@/lib/dbClient';
-import { Target, Clock, Loader2, PieChart, Activity, FolderKanban, CheckCircle2 } from 'lucide-react';
+import { Target, Loader2, PieChart, Activity, FolderKanban } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart as RechartsPie, Pie } from 'recharts';
+
+type CanonicalIdvBucket = 'descobrir' | 'brand_lab' | 'direcionar' | 'construir' | 'revelar' | 'ativar';
+
+function normalizeIdvPhaseBucket(rawPhase?: string | null, rawFase?: string | null): CanonicalIdvBucket {
+  const code = String(rawPhase || rawFase || 'descobrir').trim().toLowerCase();
+  if (['onboarding', 'discover', 'descobrir', 'reuniao', 'pesquisa'].includes(code)) return 'descobrir';
+  if (['brand_lab', 'curadoria'].includes(code)) return 'brand_lab';
+  if (['define', 'direcionar', 'direcionamento'].includes(code)) return 'direcionar';
+  if (['develop', 'qa', 'construir', 'processo'].includes(code)) return 'construir';
+  if (['present', 'client_review', 'revelar', 'apresentacao'].includes(code)) return 'revelar';
+  if (['refine', 'deliver', 'activate', 'ativar', 'entrega', 'refinamento'].includes(code)) return 'ativar';
+  return 'descobrir';
+}
 
 export default function TesseraIDVIntelPage() {
   const [isLoading, setIsLoading] = useState(true);
@@ -17,10 +31,19 @@ export default function TesseraIDVIntelPage() {
 
   const fetchData = async () => {
     try {
-      const projects = await dbSelect('projects', { service_type: 'Identidade Visual' });
-      const terrs = await dbSelect('territory_evaluations', {});
+      const [{ data: allProjects }, terrs] = await Promise.all([
+        (supabase.from('projects') as any).select('*, profiles(nome, empresa)'),
+        dbSelect('territory_evaluations', {}),
+      ]);
 
-      if (projects) setIdvProjects(projects);
+      if (Array.isArray(allProjects)) {
+        const onlyIdv = allProjects.filter(
+          (p: any) =>
+            p.service_type === 'Identidade Visual' ||
+            (typeof p.type === 'string' && p.type.toLowerCase().includes('identidade visual'))
+        );
+        setIdvProjects(onlyIdv);
+      }
       if (terrs) setTerritories(terrs);
     } catch (e) {
       console.error('Erro ao buscar métricas IDV do Neon:', e);
@@ -37,21 +60,35 @@ export default function TesseraIDVIntelPage() {
     );
   }
 
-  // 1. Contagem de Projetos por Fase
-  const phaseCounts = { descobrir: 0, brand_lab: 0, direcionar: 0, construir: 0, revelar: 0, ativar: 0 };
+  // 1. Contagem de Projetos por Fase (normalizando códigos em inglês/português gravados no banco)
+  const phaseCounts: Record<CanonicalIdvBucket, number> = {
+    descobrir: 0,
+    brand_lab: 0,
+    direcionar: 0,
+    construir: 0,
+    revelar: 0,
+    ativar: 0,
+  };
   idvProjects.forEach(p => {
-    const phase = p.idv_phase || 'descobrir';
-    if (phase in phaseCounts) phaseCounts[phase as keyof typeof phaseCounts]++;
+    const bucket = normalizeIdvPhaseBucket(p.idv_phase, p.fase);
+    phaseCounts[bucket]++;
   });
 
-  const funnelData = [
-    { name: '1. Descobrir', count: phaseCounts.descobrir, color: '#C5A059' },
-    { name: '2. Curadoria Visual', count: phaseCounts.brand_lab, color: '#D4AF37' },
-    { name: '3. Direcionar', count: phaseCounts.direcionar, color: '#C86D51' },
-    { name: '4. Construir', count: phaseCounts.construir, color: '#8B263E' },
-    { name: '5. Revelar', count: phaseCounts.revelar, color: '#4A1220' },
-    { name: '6. Ativar', count: phaseCounts.ativar, color: '#142C48' }
-  ];
+  const BUCKET_META: Record<CanonicalIdvBucket, { name: string; color: string; action: string }> = {
+    descobrir: { name: '1. Descobrir', color: '#C5A059', action: 'Concluir Briefing & Snapshot' },
+    brand_lab: { name: '2. Curadoria Visual', color: '#D4AF37', action: 'Validar Laboratório Visual' },
+    direcionar: { name: '3. Direcionar', color: '#C86D51', action: 'Aprovar Territórios Criativos' },
+    construir: { name: '4. Construir', color: '#8B263E', action: 'Construir Sistema & Revisão QA' },
+    revelar: { name: '5. Revelar', color: '#4A1220', action: 'Conduzir Cerimônia & Portão 48h' },
+    ativar: { name: '6. Ativar & Entrega', color: '#142C48', action: 'Entregar Brandbook & Cofre' },
+  };
+
+  const funnelData = (Object.keys(BUCKET_META) as CanonicalIdvBucket[]).map(k => ({
+    key: k,
+    name: BUCKET_META[k].name,
+    count: phaseCounts[k],
+    color: BUCKET_META[k].color,
+  }));
 
   // 2. Territórios Escolhidos
   const evaluatedTerritories = territories.filter(t => t.status === 'evaluated' && t.chosen_territory_id);
@@ -227,33 +264,37 @@ export default function TesseraIDVIntelPage() {
                 </tr>
               ) : (
                 idvProjects.map(p => {
-                  const phaseObj =
-                    funnelData.find(f => f.name.toLowerCase().includes((p.idv_phase || 'descobrir').replace('_', ' '))) ||
-                    funnelData[0];
+                  const bucket = normalizeIdvPhaseBucket(p.idv_phase, p.fase);
+                  const meta = BUCKET_META[bucket];
+                  const brandLabel =
+                    (typeof p.profiles?.empresa === 'string' && p.profiles.empresa.trim()) ||
+                    p.profiles?.nome ||
+                    'Cliente IDV';
+                  const targetDate = p.delivery_target_date || p.deadline || p.data_limite;
+                  const isDone = p.status === 'completed' || p.status === 'delivered';
                   return (
                     <tr
                       key={p.id}
                       className="border-b border-[var(--color-atelier-grafite)]/5 hover:bg-[var(--color-atelier-grafite)]/[0.02] transition-colors"
                     >
                       <td className="py-3 pl-3 font-bold text-xs text-[var(--color-atelier-grafite)]">
-                        {p.profiles?.nome || 'Desconhecido'}
+                        <span>{brandLabel}</span>
+                        {isDone && (
+                          <span className="ml-2 px-1.5 py-0.5 rounded text-[9px] uppercase bg-emerald-100 text-emerald-700">
+                            Entregue
+                          </span>
+                        )}
                       </td>
                       <td className="py-3">
                         <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[var(--color-atelier-grafite)]/5 text-[var(--color-atelier-grafite)]/80">
-                          {phaseObj.name}
+                          {meta.name}
                         </span>
                       </td>
                       <td className="py-3 font-mono text-[11px] text-[var(--color-atelier-grafite)]/65">
-                        {p.data_limite ? new Date(p.data_limite).toLocaleDateString('pt-BR') : '—'}
+                        {targetDate ? new Date(targetDate).toLocaleDateString('pt-BR') : '—'}
                       </td>
                       <td className="py-3 pr-3 text-right text-xs italic font-medium text-[var(--tess-bordo)]">
-                        {p.idv_phase === 'descobrir'
-                          ? 'Criar Brand Snapshot'
-                          : p.idv_phase === 'direcionar'
-                          ? 'Enviar Territórios'
-                          : p.idv_phase === 'revelar'
-                          ? 'Agendar Cerimônia'
-                          : 'Acompanhar Execução'}
+                        {isDone ? 'Projeto Concluído' : meta.action}
                       </td>
                     </tr>
                   );

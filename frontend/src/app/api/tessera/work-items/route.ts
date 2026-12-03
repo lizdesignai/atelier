@@ -12,7 +12,9 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status') || undefined;
-    const owner_id = searchParams.get('owner_id') || undefined;
+    const requestedOwner = searchParams.get('owner_id') || undefined;
+    // Colaboradores visualizam exclusivamente itens sob sua responsabilidade no Quadro/Lista
+    const owner_id = auth.isManager ? requestedOwner : auth.user.id;
     const project_id = searchParams.get('project_id') || undefined;
     const priority = searchParams.get('priority') || undefined;
     const q = searchParams.get('q') || undefined;

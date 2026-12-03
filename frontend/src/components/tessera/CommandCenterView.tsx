@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { 
   AlertTriangle, 
   CheckCircle2, 
@@ -22,21 +23,33 @@ import { CommandCenterSummary, TesseraWorkItem } from '@/lib/tessera/types';
 import { StatusBadge } from './StatusBadge';
 import { PriorityBadge } from './PriorityBadge';
 import { TaskDrawer } from './TaskDrawer';
+import { TriageQueueSection } from './TriageQueueSection';
 
 export const CommandCenterView: React.FC = () => {
+  const router = useRouter();
   const [data, setData] = useState<CommandCenterSummary | null>(null);
   const [workItems, setWorkItems] = useState<TesseraWorkItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'blocked' | 'review' | 'in_progress'>('all');
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'blocked' | 'review' | 'in_progress'>(() => {
+    if (typeof window === 'undefined') return 'all';
+    const f = new URLSearchParams(window.location.search).get('filter');
+    return f === 'blocked' || f === 'review' || f === 'in_progress' ? f : 'all';
+  });
+  const [centerMode, setCenterMode] = useState<'overview' | 'triage'>(() => {
+    if (typeof window === 'undefined') return 'overview';
+    return new URLSearchParams(window.location.search).get('mode') === 'triage' ? 'triage' : 'overview';
+  });
+  const [triageCount, setTriageCount] = useState<number>(0);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [drawerItemId, setDrawerItemId] = useState<string | null>(null);
 
   const loadData = async () => {
     try {
       setIsLoading(true);
-      const [cmdRes, itemsRes] = await Promise.all([
+      const [cmdRes, itemsRes, triageRes] = await Promise.all([
         fetch('/api/tessera/command-center'),
-        fetch('/api/tessera/work-items?limit=25')
+        fetch('/api/tessera/work-items?limit=25'),
+        fetch('/api/tessera/triage')
       ]);
 
       if (cmdRes.ok) {
@@ -47,6 +60,11 @@ export const CommandCenterView: React.FC = () => {
       if (itemsRes.ok) {
         const itemsData = await itemsRes.json();
         setWorkItems(itemsData.items || []);
+      }
+
+      if (triageRes.ok) {
+        const triageData = await triageRes.json();
+        setTriageCount(Number(triageData?.summary?.total || 0));
       }
     } catch (err) {
       console.error('Falha ao carregar dados do Centro de Comando:', err);
@@ -92,8 +110,9 @@ export const CommandCenterView: React.FC = () => {
       });
       const resData = await res.json();
       if (!res.ok) {
+        setDrawerItemId(itemId);
         const extra = Array.isArray(resData.details) ? ` (${resData.details.join(' ')})` : '';
-        alert((resData.error || 'Não foi possível aprovar no QA.') + extra);
+        alert((resData.error || 'Não foi possível aprovar diretamente no QA.') + extra);
         return;
       }
       setActionMessage('Item aprovado no QA com sucesso!');
@@ -101,6 +120,26 @@ export const CommandCenterView: React.FC = () => {
       loadData();
     } catch {
       alert('Erro ao aprovar item no QA.');
+    }
+  };
+
+  const handleUnblockById = async (itemId: string) => {
+    try {
+      const res = await fetch(`/api/tessera/work-items/${itemId}/block`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_blocked: false }),
+      });
+      const resData = await res.json();
+      if (!res.ok) {
+        alert(resData.error || 'Não foi possível remover o bloqueio.');
+        return;
+      }
+      setActionMessage('Bloqueio removido com sucesso!');
+      setTimeout(() => setActionMessage(null), 3000);
+      loadData();
+    } catch {
+      alert('Erro ao desbloquear item.');
     }
   };
 
@@ -145,12 +184,41 @@ export const CommandCenterView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {actionMessage && (
             <span className="text-xs text-[var(--tess-success)] font-medium animate-pulse">
               {actionMessage}
             </span>
           )}
+          <div className="inline-flex rounded-xl tess-surface p-1 border border-[var(--color-atelier-grafite)]/12 text-xs">
+            <button
+              type="button"
+              onClick={() => setCenterMode('overview')}
+              className={`px-3 py-1.5 rounded-lg font-medium transition ${
+                centerMode === 'overview'
+                  ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)] shadow'
+                  : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
+              }`}
+            >
+              Visão Executiva
+            </button>
+            <button
+              type="button"
+              onClick={() => setCenterMode('triage')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition ${
+                centerMode === 'triage'
+                  ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)] shadow'
+                  : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
+              }`}
+            >
+              <span>Fila Triage</span>
+              {triageCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-roboto tabular-nums bg-[var(--tess-danger)] text-white font-bold">
+                  {triageCount}
+                </span>
+              )}
+            </button>
+          </div>
           <button
             onClick={() => loadData()}
             disabled={isLoading}
@@ -161,6 +229,11 @@ export const CommandCenterView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {centerMode === 'triage' ? (
+        <TriageQueueSection onOpenDrawer={id => setDrawerItemId(id)} onChanged={loadData} />
+      ) : (
+        <>
 
       {/* 2. Cartões de Estado de Fluxo (TOC & Capacity) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
@@ -226,7 +299,13 @@ export const CommandCenterView: React.FC = () => {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--color-atelier-grafite)] line-clamp-1">{alert.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerItemId(alert.target_id)}
+                      className="text-left text-xs font-semibold text-[var(--color-atelier-grafite)] hover:text-[var(--tess-accent-text)] line-clamp-1 transition"
+                    >
+                      {alert.title}
+                    </button>
                     {alert.type === 'blocked' ? (
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--tess-accent)]/15 text-[var(--tess-accent-text)] border border-[var(--tess-accent)]/30 shrink-0">
                         Bloqueado
@@ -234,6 +313,10 @@ export const CommandCenterView: React.FC = () => {
                     ) : alert.type === 'sla_breach' ? (
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--tess-review)]/15 text-[var(--tess-review)] border border-[var(--tess-review)]/30 shrink-0">
                         QA Pendente
+                      </span>
+                    ) : alert.type === 'unassigned' ? (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--tess-warn)]/15 text-[var(--tess-warn)] border border-[var(--tess-warn)]/30 shrink-0">
+                        Sem Dono
                       </span>
                     ) : (
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--tess-danger)]/15 text-[var(--tess-danger)] border border-[var(--tess-danger)]/30 shrink-0">
@@ -257,14 +340,24 @@ export const CommandCenterView: React.FC = () => {
                   <button
                     onClick={() => {
                       if (alert.action_type === 'qa_review') {
-                        handleQuickTransition(alert.target_id, 'client_approval');
+                        handleQuickQaApprove(alert.target_id);
+                      } else if (alert.action_type === 'unblock') {
+                        handleUnblockById(alert.target_id);
                       } else {
-                        handleQuickTransition(alert.target_id, 'in_progress');
+                        setDrawerItemId(alert.target_id);
                       }
                     }}
                     className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--tess-accent)]/20 hover:bg-[var(--tess-accent)]/30 border border-[var(--tess-accent)]/30 text-[11px] font-medium text-[var(--tess-accent-text)] transition"
                   >
-                    <span>{alert.action_type === 'qa_review' ? 'Aprovar QA' : 'Desbloquear'}</span>
+                    <span>
+                      {alert.action_type === 'qa_review'
+                        ? 'Aprovar QA'
+                        : alert.action_type === 'unblock'
+                        ? 'Desbloquear'
+                        : alert.action_type === 'reassign'
+                        ? 'Atribuir'
+                        : 'Inspecionar'}
+                    </span>
                     <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
@@ -305,7 +398,11 @@ export const CommandCenterView: React.FC = () => {
                 </tr>
               ) : (
                 data?.projects_at_risk.map(project => (
-                  <tr key={project.id} className="hover:bg-[var(--color-atelier-grafite)]/[0.10] transition">
+                  <tr
+                    key={project.id}
+                    onClick={() => router.push(`/tessera/projects?project_id=${project.id}`)}
+                    className="hover:bg-[var(--color-atelier-grafite)]/[0.10] cursor-pointer transition"
+                  >
                     <td className="py-2.5 px-3 font-medium text-[var(--color-atelier-grafite)]">{project.title}</td>
                     <td className="py-2.5 px-3 uppercase text-[10px] font-roboto tabular-nums text-[var(--color-atelier-grafite)]/70">
                       {project.service_type}
@@ -453,10 +550,10 @@ export const CommandCenterView: React.FC = () => {
                     {/* Ações de Estado Rápidas */}
                     {item.status_id === 'inbox' && (
                       <button
-                        onClick={() => handleQuickTransition(item.id, 'ready')}
+                        onClick={() => (item.owner_id ? handleQuickTransition(item.id, 'ready') : setDrawerItemId(item.id))}
                         className="px-2 py-1 rounded-lg bg-[var(--color-atelier-grafite)]/[0.07] hover:bg-[var(--color-atelier-grafite)]/[0.12] text-[11px] text-[var(--color-atelier-grafite)]/85 transition"
                       >
-                        Pronto
+                        {item.owner_id ? 'Pronto' : 'Atribuir'}
                       </button>
                     )}
                     {item.status_id === 'ready' && (
@@ -498,6 +595,8 @@ export const CommandCenterView: React.FC = () => {
           )}
         </div>
       </div>
+        </>
+      )}
 
       <TaskDrawer
         itemId={drawerItemId}

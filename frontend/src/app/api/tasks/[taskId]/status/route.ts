@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { NotificationEngine } from '@/lib/NotificationEngine';
+import { getAuthUser } from '@/lib/auth-server';
+
+const OPERATIONAL_TEAM_ROLES = new Set(['admin', 'gestor', 'colaborador']);
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ taskId: string }> }
 ) {
   try {
+    const authUser = await getAuthUser();
+    if (!authUser?.sub) {
+      return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    }
+
     const { taskId } = await params;
     const body = await request.json();
     const { requestedStatus, collaboratorName } = body;
@@ -16,14 +24,39 @@ export async function PATCH(
     }
 
     const sql = getDb();
-    
+
+    const callerRows = await (sql as any).query(
+      `SELECT id, role, contract_status FROM profiles WHERE id = $1 LIMIT 1`,
+      [authUser.sub]
+    );
+    const caller = callerRows?.[0];
+    if (!caller || caller.contract_status === 'dismissed') {
+      return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
+    }
+
     // 0. Buscar dados atuais da tarefa para garantir integridade e resolver assigned_to
     const existingRows = await (sql as any).query(`SELECT * FROM tasks WHERE id = $1 LIMIT 1`, [taskId]);
     if (!existingRows || existingRows.length === 0) {
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
     }
     const existingTask = existingRows[0];
-    const targetUserId = body.userId || existingTask.assigned_to;
+
+    if (!OPERATIONAL_TEAM_ROLES.has(caller.role)) {
+      // Clientes só podem interagir com tarefas do próprio projeto em status de aprovação/revisão
+      let isProjectClient = false;
+      if (caller.role === 'client' && existingTask.project_id && ['completed', 'review'].includes(requestedStatus)) {
+        const projCheck = await (sql as any).query(
+          `SELECT 1 FROM projects WHERE id = $1 AND client_id = $2 LIMIT 1`,
+          [existingTask.project_id, caller.id]
+        );
+        isProjectClient = Boolean(projCheck?.length);
+      }
+      if (!isProjectClient) {
+        return NextResponse.json({ error: 'Acesso restrito à equipe operacional.' }, { status: 403 });
+      }
+    }
+
+    const targetUserId = body.userId || existingTask.assigned_to || authUser.sub;
     const MAX_SESSION_MINUTES = 240; // Teto de segurança: 4h máx por sessão contínua
 
     let result;
@@ -77,8 +110,9 @@ export async function PATCH(
         for (const otherTask of (otherActiveTasks || [])) {
           let otherElapsed = 0;
           if (otherTask.started_at) {
-            const rawOther = Math.round((Date.now() - new Date(otherTask.started_at).getTime()) / 60000);
-            otherElapsed = Math.min(Math.max(1, rawOther), MAX_SESSION_MINUTES);
+            const elapsedSec = (Date.now() - new Date(otherTask.started_at).getTime()) / 1000;
+            const rawOther = Math.round(elapsedSec / 60);
+            otherElapsed = Math.min(Math.max(elapsedSec >= 15 ? 1 : 0, rawOther), MAX_SESSION_MINUTES);
           }
 
           await (sql as any).query(`
@@ -90,25 +124,36 @@ export async function PATCH(
             WHERE id = $2
           `, [otherElapsed, otherTask.id]);
 
-          await (sql as any).query(`
+          const closedOtherWs = await (sql as any).query(`
             UPDATE work_sessions 
             SET end_time = NOW(),
-                duration_minutes = CASE 
-                  WHEN duration_minutes IS NOT NULL AND duration_minutes > 0 THEN duration_minutes 
-                  ELSE $1 
-                END
+                duration_minutes = LEAST(GREATEST(COALESCE(duration_minutes, 0), $1), ${MAX_SESSION_MINUTES})
             WHERE task_id = $2 AND end_time IS NULL
+            RETURNING id
           `, [otherElapsed, otherTask.id]);
 
           await (sql as any).query(`
             UPDATE tessera_work_sessions 
             SET ended_at = NOW(),
-                minutes = CASE 
-                  WHEN minutes IS NOT NULL AND minutes > 0 THEN minutes 
-                  ELSE $1 
-                END
+                minutes = LEAST(GREATEST(COALESCE(minutes, 0), $1), ${MAX_SESSION_MINUTES})
             WHERE work_item_id = $2 AND ended_at IS NULL
           `, [otherElapsed, otherTask.id]);
+
+          if ((!closedOtherWs || closedOtherWs.length === 0) && otherElapsed > 0) {
+            const wsAutoFallback = await (sql as any).query(`
+              INSERT INTO work_sessions (task_id, user_id, start_time, end_time, duration_minutes, data_log)
+              VALUES ($1, $2, COALESCE($3, NOW()), NOW(), $4, CURRENT_DATE)
+              RETURNING id
+            `, [otherTask.id, targetUserId, otherTask.started_at, otherElapsed]);
+            const autoFallbackId = wsAutoFallback?.[0]?.id;
+            if (autoFallbackId) {
+              await (sql as any).query(`
+                INSERT INTO tessera_work_sessions (id, work_item_id, user_id, started_at, ended_at, minutes, source, legacy_session_id)
+                VALUES ($1, $2, $3, COALESCE($4, NOW()), NOW(), $5, 'focus_timer', $1)
+                ON CONFLICT DO NOTHING
+              `, [autoFallbackId, otherTask.id, targetUserId, otherTask.started_at, otherElapsed]);
+            }
+          }
         }
       }
 
@@ -141,18 +186,22 @@ export async function PATCH(
           WHERE work_item_id = $1 AND ended_at IS NULL
         `, [taskId]);
 
-        // Inserir nova sessão ativa em work_sessions
+        // Inserir nova sessão ativa com ID espelhado (elimina dupla contagem entre work_sessions e tessera_work_sessions)
         if (targetUserId) {
-          await (sql as any).query(`
+          const wsIns = await (sql as any).query(`
             INSERT INTO work_sessions (task_id, user_id, start_time, duration_minutes, data_log)
             VALUES ($1, $2, NOW(), 0, CURRENT_DATE)
+            RETURNING id
           `, [taskId, targetUserId]);
+          const sharedSessionId = wsIns?.[0]?.id;
 
-          await (sql as any).query(`
-            INSERT INTO tessera_work_sessions (work_item_id, user_id, started_at, minutes, source)
-            VALUES ($1, $2, NOW(), 0, 'focus_timer')
-            ON CONFLICT DO NOTHING
-          `, [taskId, targetUserId]);
+          if (sharedSessionId) {
+            await (sql as any).query(`
+              INSERT INTO tessera_work_sessions (id, work_item_id, user_id, started_at, minutes, source, legacy_session_id)
+              VALUES ($1, $2, $3, NOW(), 0, 'focus_timer', $1)
+              ON CONFLICT DO NOTHING
+            `, [sharedSessionId, taskId, targetUserId]);
+          }
         }
       }
 
@@ -169,38 +218,43 @@ export async function PATCH(
 
       let sessionMinutes = 0;
       if (refStartTime) {
-        const rawMinutes = Math.round((Date.now() - new Date(refStartTime).getTime()) / 60000);
+        const elapsedSeconds = (Date.now() - new Date(refStartTime).getTime()) / 1000;
+        const rawMinutes = Math.round(elapsedSeconds / 60);
         // Pelo menos 1 minuto se tiver passado mais de 15 segundos; capped no teto de 4h
-        sessionMinutes = Math.min(Math.max(rawMinutes >= 0.25 ? 1 : 0, rawMinutes), MAX_SESSION_MINUTES);
+        sessionMinutes = Math.min(Math.max(elapsedSeconds >= 15 ? 1 : 0, rawMinutes), MAX_SESSION_MINUTES);
       }
 
-      // Se havia sessão aberta, fechamos com a duração calculada
+      // Se havia sessão aberta, fechamos com a duração calculada (preservando maior valor com teto)
       if (openSession) {
         await (sql as any).query(`
           UPDATE work_sessions 
           SET end_time = NOW(),
-              duration_minutes = $1
+              duration_minutes = LEAST(GREATEST(COALESCE(duration_minutes, 0), $1), ${MAX_SESSION_MINUTES})
           WHERE id = $2
         `, [sessionMinutes, openSession.id]);
 
         await (sql as any).query(`
           UPDATE tessera_work_sessions 
           SET ended_at = NOW(),
-              minutes = $1
+              minutes = LEAST(GREATEST(COALESCE(minutes, 0), $1), ${MAX_SESSION_MINUTES})
           WHERE work_item_id = $2 AND ended_at IS NULL
         `, [sessionMinutes, taskId]);
       } else if (sessionMinutes > 0 && targetUserId) {
-        // Se por algum motivo a sessão não foi aberta anteriormente, registramos para manter paridade contábil
-        await (sql as any).query(`
+        // Se por algum motivo a sessão não foi aberta anteriormente, registramos com ID unificado para paridade contábil
+        const wsFallback = await (sql as any).query(`
           INSERT INTO work_sessions (task_id, user_id, start_time, end_time, duration_minutes, data_log)
           VALUES ($1, $2, COALESCE($3, NOW()), NOW(), $4, CURRENT_DATE)
+          RETURNING id
         `, [taskId, targetUserId, refStartTime, sessionMinutes]);
+        const fallbackSessionId = wsFallback?.[0]?.id;
 
-        await (sql as any).query(`
-          INSERT INTO tessera_work_sessions (work_item_id, user_id, started_at, ended_at, minutes, source)
-          VALUES ($1, $2, COALESCE($3, NOW()), NOW(), $4, 'focus_timer')
-          ON CONFLICT DO NOTHING
-        `, [taskId, targetUserId, refStartTime, sessionMinutes]);
+        if (fallbackSessionId) {
+          await (sql as any).query(`
+            INSERT INTO tessera_work_sessions (id, work_item_id, user_id, started_at, ended_at, minutes, source, legacy_session_id)
+            VALUES ($1, $2, $3, COALESCE($4, NOW()), NOW(), $5, 'focus_timer', $1)
+            ON CONFLICT DO NOTHING
+          `, [fallbackSessionId, taskId, targetUserId, refStartTime, sessionMinutes]);
+        }
       }
 
       // Atualizar a tarefa consolidando actual_time

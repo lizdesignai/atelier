@@ -160,6 +160,7 @@ export default function LoginPage() {
   
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isSuccessState, setIsSuccessState] = useState(false);
+  const clerkClientAuthEnabled = ['true', '1', 'yes', 'on'].includes((process.env.NEXT_PUBLIC_CLERK_CLIENT_AUTH || '').toLowerCase());
 
   // Verificar se veio com token de reset na URL
   useEffect(() => {
@@ -499,6 +500,15 @@ export default function LoginPage() {
                   )}
                 </motion.button>
               </form>
+
+              {clerkClientAuthEnabled && (
+                <a
+                  href="/sign-in"
+                  className="mt-5 text-center text-[11px] font-bold uppercase tracking-widest text-[var(--color-atelier-terracota)] hover:underline"
+                >
+                  Acessar pelo novo portal
+                </a>
+              )}
 
             </div>
 

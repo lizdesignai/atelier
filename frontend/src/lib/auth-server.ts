@@ -1,15 +1,13 @@
-import { cookies } from 'next/headers';
-import { verifyToken, COOKIE_NAME, type AuthPayload } from './auth';
+import type { AuthPayload } from './auth';
+import { getAppPrincipal } from './identity/principal';
 
 export async function getAuthUser(): Promise<AuthPayload | null> {
-  try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(COOKIE_NAME)?.value;
-    if (!token) return null;
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') return null;
-    return payload;
-  } catch (error) {
-    return null;
-  }
+  const principal = await getAppPrincipal();
+  if (!principal) return null;
+  return {
+    sub: principal.profileId,
+    email: principal.email,
+    role: principal.role,
+    type: 'session',
+  } as AuthPayload;
 }

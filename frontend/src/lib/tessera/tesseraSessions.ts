@@ -20,19 +20,33 @@ const MAX_SESSION_MINUTES = 480;
 const CLOSE_SESSIONS_SQL = (where: string) => `
   UPDATE public.tessera_work_sessions
      SET ended_at = NOW(),
-         minutes  = LEAST(ROUND(EXTRACT(EPOCH FROM (NOW() - started_at)) / 60)::int, ${MAX_SESSION_MINUTES}),
+         minutes  = LEAST(GREATEST(ROUND(EXTRACT(EPOCH FROM (NOW() - started_at)) / 60)::int, 0), ${MAX_SESSION_MINUTES}),
          capped   = (EXTRACT(EPOCH FROM (NOW() - started_at)) / 60) > ${MAX_SESSION_MINUTES}
    WHERE ended_at IS NULL AND ${where}
    RETURNING *`;
 
-// Dentro de uma transação NOW() é constante, então `ended_at = NOW()` identifica
+const CLOSE_LEGACY_SESSIONS_SQL = (where: string) => `
+  UPDATE public.work_sessions
+     SET end_time = NOW(),
+         duration_minutes = LEAST(GREATEST(ROUND(EXTRACT(EPOCH FROM (NOW() - start_time)) / 60)::int, 0), ${MAX_SESSION_MINUTES})
+   WHERE end_time IS NULL AND ${where}
+   RETURNING id, user_id, task_id AS work_item_id, start_time AS started_at, end_time AS ended_at, duration_minutes AS minutes`;
+
+// Dentro de uma transação NOW() é constante, então `ended_at = NOW()` / `end_time = NOW()` identifica
 // exatamente as sessões fechadas nesta transação.
 const RECOMPUTE_ACTUAL_SQL = `
   UPDATE public.tessera_work_items w
-     SET actual_minutes = COALESCE((
-           SELECT SUM(s.minutes) FROM public.tessera_work_sessions s
-            WHERE s.work_item_id = w.id AND s.ended_at IS NOT NULL), 0)::int
-   WHERE w.id IN (SELECT work_item_id FROM public.tessera_work_sessions WHERE ended_at = NOW())`;
+     SET actual_minutes = GREATEST(
+           COALESCE((
+             SELECT SUM(s.minutes) FROM public.tessera_work_sessions s
+              WHERE s.work_item_id = w.id AND s.ended_at IS NOT NULL), 0)::int,
+           COALESCE(w.actual_minutes, 0)
+         )
+   WHERE w.id IN (
+     SELECT work_item_id FROM public.tessera_work_sessions WHERE ended_at = NOW()
+     UNION
+     SELECT task_id FROM public.work_sessions WHERE end_time = NOW() AND task_id IS NOT NULL
+   )`;
 
 export async function getActiveSession(orgId: string, userId: string): Promise<TesseraSession | null> {
   const rows = await sqlClient().query(
@@ -92,8 +106,21 @@ export async function startSession(orgId: string, itemId: string, actor: Actor) 
   try {
     await sql.transaction([
       sql.query(CLOSE_SESSIONS_SQL('user_id = $1::uuid'), [actor.id]),
+      sql.query(CLOSE_LEGACY_SESSIONS_SQL('user_id = $1::uuid'), [actor.id]),
       sql.query(
-        `INSERT INTO public.tessera_work_sessions (work_item_id, user_id) VALUES ($1::uuid, $2::uuid);`,
+        `WITH new_sess AS (
+           INSERT INTO public.tessera_work_sessions (work_item_id, user_id, source)
+           VALUES ($1::uuid, $2::uuid, 'tessera_focus')
+           RETURNING id, work_item_id, user_id, started_at
+         ),
+         upd_self AS (
+           UPDATE public.tessera_work_sessions ts
+              SET legacy_session_id = ns.id
+             FROM new_sess ns WHERE ts.id = ns.id
+         )
+         INSERT INTO public.work_sessions (id, task_id, user_id, start_time, duration_minutes, data_log)
+         SELECT id, work_item_id, user_id, started_at, 0, CURRENT_DATE FROM new_sess
+         ON CONFLICT (id) DO NOTHING;`,
         [itemId, actor.id],
       ),
       sql.query(
@@ -124,10 +151,11 @@ export async function stopSession(orgId: string, actor: Actor) {
   const sql = sqlClient();
   const res = await sql.transaction([
     sql.query(CLOSE_SESSIONS_SQL('user_id = $1::uuid'), [actor.id]),
+    sql.query(CLOSE_LEGACY_SESSIONS_SQL('user_id = $1::uuid'), [actor.id]),
     sql.query(RECOMPUTE_ACTUAL_SQL),
   ]);
-  const closed = (res[0] as TesseraSession[])[0] || null;
-  const item = closed ? await fetchItem(orgId, closed.work_item_id) : null;
+  const closed = (res[0] as TesseraSession[])[0] || (res[1] as TesseraSession[])[0] || null;
+  const item = closed?.work_item_id ? await fetchItem(orgId, closed.work_item_id).catch(() => null) : null;
   return { session: closed, item };
 }
 
@@ -136,31 +164,25 @@ export async function closeOpenSessionsForItem(itemId: string) {
   const sql = sqlClient();
   await sql.transaction([
     sql.query(CLOSE_SESSIONS_SQL('work_item_id = $1::uuid'), [itemId]),
+    sql.query(CLOSE_LEGACY_SESSIONS_SQL('task_id = $1::uuid'), [itemId]),
     sql.query(RECOMPUTE_ACTUAL_SQL),
   ]);
 }
 
 export async function workedTodayMinutes(userId: string, timezone: string): Promise<number> {
+  return workedPeriodMinutes(userId, timezone, 'day');
+}
+
+export async function workedPeriodMinutes(userId: string, timezone: string, periodTrunc: 'day' | 'week' | 'month'): Promise<number> {
   const rows = await sqlClient().query(
-    `SELECT (
-       COALESCE((
-         SELECT SUM(CASE WHEN ended_at IS NULL
-                         THEN ROUND(EXTRACT(EPOCH FROM (NOW() - started_at)) / 60)
-                         ELSE minutes END)
-           FROM public.tessera_work_sessions
-          WHERE user_id = $1::uuid
-            AND started_at >= (date_trunc('day', NOW() AT TIME ZONE $2) AT TIME ZONE $2)
-       ), 0)
-       +
-       COALESCE((
-         SELECT SUM(COALESCE(duration_minutes, ROUND(EXTRACT(EPOCH FROM (COALESCE(end_time, NOW()) - start_time)) / 60)))
-           FROM public.work_sessions
-          WHERE user_id = $1::uuid
-            AND start_time >= (date_trunc('day', NOW() AT TIME ZONE $2) AT TIME ZONE $2)
-            AND id NOT IN (SELECT id FROM public.tessera_work_sessions)
-       ), 0)
-     )::int AS m;`,
-    [userId, timezone],
+    `SELECT COALESCE(
+       SUM(CASE WHEN ended_at IS NULL
+                THEN LEAST(GREATEST(ROUND(EXTRACT(EPOCH FROM (NOW() - started_at)) / 60), 0), ${MAX_SESSION_MINUTES})
+                ELSE minutes END), 0)::int AS m
+     FROM public.tessera_work_sessions
+     WHERE user_id = $1::uuid
+       AND started_at >= (date_trunc($2, NOW() AT TIME ZONE $3) AT TIME ZONE $3);`,
+    [userId, periodTrunc, timezone],
   );
   return Number((rows[0] as any)?.m || 0);
 }
@@ -179,28 +201,44 @@ const PLANNABLE = new Set(['ready', 'in_progress']);
 
 export async function getFocusBoard(orgId: string, userId: string, now = new Date()): Promise<FocusBoardResponse> {
   const settings = await getOrgSettings(orgId);
-  const [items, worked, active] = await Promise.all([
+  const [items, workedToday, workedWeek, workedMonth, active, todaySessionsRows] = await Promise.all([
     loadOwnerItems(orgId, userId),
     workedTodayMinutes(userId, settings.timezone),
+    workedPeriodMinutes(userId, settings.timezone, 'week'),
+    workedPeriodMinutes(userId, settings.timezone, 'month'),
     getActiveSession(orgId, userId),
+    sqlClient().query(
+      `SELECT s.id, s.work_item_id, w.title AS item_title, s.started_at, s.ended_at,
+              CASE WHEN s.ended_at IS NULL THEN LEAST(GREATEST(ROUND(EXTRACT(EPOCH FROM (NOW() - s.started_at)) / 60), 0), ${MAX_SESSION_MINUTES})
+                   ELSE s.minutes END::int AS minutes
+       FROM public.tessera_work_sessions s
+       JOIN public.tessera_work_items w ON w.id = s.work_item_id
+       WHERE s.user_id = $1::uuid
+         AND s.started_at >= (date_trunc('day', NOW() AT TIME ZONE $2) AT TIME ZONE $2)
+       ORDER BY s.started_at DESC;`,
+      [userId, settings.timezone],
+    ),
   ]);
 
   const plan = planFocus(items.filter(i => PLANNABLE.has(i.status_id)) as (TesseraWorkItem & PlannerItem)[], {
     now, timezone: settings.timezone, workdayMinutes: settings.workdayMinutes,
-    workDays: settings.workDays, workedTodayMinutes: worked,
+    workDays: settings.workDays, workedTodayMinutes: workedToday,
   });
 
   return {
     date: plan.todayDate,
     capacity_minutes: plan.todayCapacityMinutes,
     planned_minutes: plan.todayPlannedMinutes,
-    worked_today_minutes: worked,
+    worked_today_minutes: workedToday,
+    worked_week_minutes: workedWeek,
+    worked_month_minutes: workedMonth,
     overload_minutes: plan.overloadMinutes,
     today: plan.today,
     upcoming: plan.upcoming,
     blocked: plan.blocked,
     waiting: items.filter(i => !PLANNABLE.has(i.status_id)),
     active_session: active,
+    today_sessions: (todaySessionsRows as any[]) || [],
   };
 }
 

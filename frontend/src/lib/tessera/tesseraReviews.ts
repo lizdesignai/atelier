@@ -6,7 +6,8 @@ import {
   type Actor, deliverablesOf, fetchItem, ITEM_SELECT, sqlClient,
 } from './itemQueries';
 import { notifyManagementOnServer, notifyUserOnServer } from '@/lib/serverNotifications';
-import type { TesseraWorkItem } from './types';
+import { applyLifecycleSideEffects } from './lifecycleBridge';
+import { CREATIVE_DELIVERABLE_TYPES, type TesseraWorkItem, type WorkItemStatus } from './types';
 import type { ReviewEligibility, ReviewInboxItem, ReviewReason } from './workTypes';
 
 export const REVIEW_REASONS: ReviewReason[] = ['info', 'text', 'visual', 'offer', 'other'];
@@ -19,7 +20,9 @@ export function evaluateEligibility(item: TesseraWorkItem): ReviewEligibility {
   if (item.blocked_at) reasons.push('Item bloqueado.');
   const pending = (item.checklist_total ?? 0) - (item.checklist_completed ?? 0);
   if (pending > 0) reasons.push(`${pending} item(ns) de checklist pendente(s).`);
-  if (item.type === 'deliverable' && deliverablesOf(item).length === 0) reasons.push('Entregável sem link/arquivo anexado.');
+  if (CREATIVE_DELIVERABLE_TYPES.has(item.type) && deliverablesOf(item).length === 0) {
+    reasons.push('Entregável sem link/arquivo anexado.');
+  }
   return { eligible: reasons.length === 0, reasons };
 }
 
@@ -28,8 +31,11 @@ export async function getReviewInbox(orgId: string): Promise<ReviewInboxItem[]> 
     `SELECT x.*,
             (SELECT MAX(h.created_at) FROM public.tessera_status_history h
               WHERE h.work_item_id = x.id AND h.to_status = 'internal_review') AS waiting_since,
-            (SELECT COUNT(*)::int FROM public.tessera_reviews r
-              WHERE r.work_item_id = x.id AND r.decision = 'request_changes') AS revision_rounds
+            GREATEST(
+              (SELECT COUNT(*)::int FROM public.tessera_reviews r
+                WHERE r.work_item_id = x.id AND r.decision = 'request_changes'),
+              COALESCE(NULLIF(x.metadata->>'ig_revision_round', '')::int, 0)
+            ) AS revision_rounds
        FROM (${ITEM_SELECT}
               WHERE w.organization_id = $1::uuid AND w.status_id = 'internal_review' AND w.archived_at IS NULL) x;`,
     [orgId],
@@ -129,13 +135,20 @@ export async function decideReview(orgId: string, itemId: string, input: Decisio
   if (!rows.length) throw conflict('O item foi alterado durante a decisão. Recarregue a fila.', 'status_conflict');
 
   const updated = await fetchItem(orgId, itemId);
-  let exceeded = false;
-  if (input.decision === 'request_changes') {
-    const n = (await sqlClient().query(
-      `SELECT COUNT(*)::int AS n FROM public.tessera_reviews WHERE work_item_id = $1::uuid AND decision = 'request_changes';`,
-      [itemId]))[0] as any;
-    exceeded = Number(n.n) > (await maxRounds(item));
-  }
+  await applyLifecycleSideEffects(updated, 'internal_review', next as WorkItemStatus, {
+    actorId: actor.id,
+    reviewDecision: input.decision,
+    reviewCategory: category,
+    reviewComment: comment,
+  });
+  const maxAllowedRounds = await maxRounds(item);
+  const countRes = (await sqlClient().query(
+    `SELECT COUNT(*)::int AS n FROM public.tessera_reviews WHERE work_item_id = $1::uuid AND decision = 'request_changes';`,
+    [itemId],
+  ))[0] as any;
+  const legacyRounds = Number((updated.metadata as any)?.ig_revision_round || 0);
+  const revisionRound = Math.max(Number(countRes?.n || 0), legacyRounds);
+  const exceeded = input.decision === 'request_changes' && revisionRound > maxAllowedRounds;
 
   try {
     const projectName = updated.project_title || updated.client_name || 'Studio Veronna';
@@ -205,7 +218,13 @@ export async function decideReview(orgId: string, itemId: string, input: Decisio
     console.warn('[Tessera:decideReview] Falha ao notificar:', notifyErr);
   }
 
-  return { item: updated, next_status: next, exceeded_revision_limit: exceeded };
+  return {
+    item: updated,
+    next_status: next,
+    exceeded_revision_limit: exceeded,
+    revision_round: revisionRound,
+    max_revision_rounds: maxAllowedRounds,
+  };
 }
 
 export interface BulkResult {

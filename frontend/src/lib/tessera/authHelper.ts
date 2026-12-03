@@ -10,8 +10,8 @@ import type { TesseraOrganization } from './types';
 
 export type TesseraAccess = 'team' | 'manager';
 
-// O Tessera é restrito exclusivamente à alta direção: gestores e administradores. Colaboradores operam via Focus (/admin/jtbd).
-const ALLOWED_TESSERA_ROLES = new Set(['admin', 'gestor']);
+// Equipe operacional acessa Meu Focus e suas entregas ('team'); direção e triagem exigem 'manager'.
+const ALLOWED_TESSERA_ROLES = new Set(['admin', 'gestor', 'colaborador']);
 const MANAGER_ROLES = new Set(['admin', 'gestor']);
 
 export interface TesseraUser {
@@ -67,7 +67,7 @@ export async function requireTessera(access: TesseraAccess = 'team'): Promise<Te
   if (!profile) return { ok: false, status: 401, error: 'Usuário não encontrado.' };
 
   if (!ALLOWED_TESSERA_ROLES.has(profile.role)) {
-    return { ok: false, status: 403, error: 'Acesso restrito a gestores e administradores.' };
+    return { ok: false, status: 403, error: 'Acesso restrito à equipe interna do Studio.' };
   }
   if (profile.contract_status === 'dismissed') {
     return { ok: false, status: 403, error: 'Contrato encerrado.' };

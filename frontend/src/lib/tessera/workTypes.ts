@@ -48,13 +48,33 @@ export interface TesseraSession {
   item_title?: string;
 }
 
+export interface WorkItemSessionHistoryRow {
+  id: string;
+  user_id: string;
+  user_name: string;
+  user_role: string;
+  user_avatar: string | null;
+  started_at: string;
+  ended_at: string | null;
+  minutes: number;
+  source?: string | null;
+  hourly_rate?: number;
+  session_cost?: number;
+}
+
 export interface WorkItemDetail {
   item: TesseraWorkItem;
   checklist: TesseraChecklistItem[];
   comments: TesseraComment[];
   history: TesseraHistoryRow[];
   reviews: TesseraReviewRow[];
-  sessions: { total_minutes: number; open: TesseraSession | null };
+  sessions: {
+    total_minutes: number;
+    unattributed_minutes?: number;
+    total_cost?: number;
+    open: TesseraSession | null;
+    history?: WorkItemSessionHistoryRow[];
+  };
   /** O que o usuário atual pode fazer (a UI só esconde botões; o servidor revalida tudo). */
   permissions: { canEdit: boolean; canEditAll: boolean; canTransition: boolean; canReview: boolean };
 }
@@ -69,12 +89,22 @@ export interface FocusBoardResponse {
   capacity_minutes: number;
   planned_minutes: number;
   worked_today_minutes: number;
+  worked_week_minutes?: number;
+  worked_month_minutes?: number;
   overload_minutes: number;
   today: PlanEntry<TesseraWorkItem>[];
   upcoming: PlanEntry<TesseraWorkItem>[];
   blocked: TesseraWorkItem[];
   waiting: TesseraWorkItem[]; // em revisão / aguardando cliente (fora do controle do dono)
   active_session: TesseraSession | null;
+  today_sessions?: Array<{
+    id: string;
+    work_item_id: string;
+    item_title: string;
+    started_at: string;
+    ended_at: string | null;
+    minutes: number;
+  }>;
 }
 
 export interface ReviewEligibility { eligible: boolean; reasons: string[] }

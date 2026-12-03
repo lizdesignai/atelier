@@ -1,5 +1,6 @@
 // src/app/layout.tsx
 import { Roboto } from "next/font/google";
+import { ClerkProvider } from '@clerk/nextjs';
 import "./globals.css";
 import ClientShell from "./ClientShell";
 
@@ -60,9 +61,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="bg-[var(--color-atelier-creme)] text-[var(--color-atelier-grafite)] font-roboto h-[100dvh] w-screen overflow-hidden flex relative selection:bg-[var(--color-veronna-navy)] selection:text-[var(--color-veronna-pedra)] transition-colors duration-500">
-        <ClientShell>
-          {children}
-        </ClientShell>
+        <ClerkProvider>
+          <ClientShell>
+            {children}
+          </ClientShell>
+        </ClerkProvider>
       </body>
     </html>
   );

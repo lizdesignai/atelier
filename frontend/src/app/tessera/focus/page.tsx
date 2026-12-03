@@ -39,6 +39,13 @@ function formatTimer(seconds: number): string {
   return `${String(m).padStart(2, '0')}m ${String(sec).padStart(2, '0')}s`;
 }
 
+function formatHm(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes || 0));
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return h > 0 ? `${h}h ${rem}m` : `${rem}m`;
+}
+
 export default function TesseraFocusPage() {
   const [board, setBoard] = useState<FocusApiPayload | null>(null);
   const [ownerFilter, setOwnerFilter] = useState<string>('');
@@ -46,6 +53,7 @@ export default function TesseraFocusPage() {
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [liveSeconds, setLiveSeconds] = useState(0);
+  const [showTodaySessions, setShowTodaySessions] = useState(false);
 
   // Modal "Forçar Hoje"
   const [forceModalItem, setForceModalItem] = useState<{ id: string; title: string } | null>(null);
@@ -235,31 +243,43 @@ export default function TesseraFocusPage() {
         <div className="py-20 text-center text-xs text-[var(--color-atelier-grafite)]/55">Calculando plano diário por capacidade...</div>
       ) : board ? (
         <>
-          {/* Termômetro de Capacidade do Dia */}
+          {/* Termômetro de Capacidade do Dia & Acumulado Semanal/Mensal */}
           <div className="p-5 tess-card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-0.5">
                 <span className="text-xs font-semibold text-[var(--color-atelier-grafite)] flex items-center gap-2">
                   <Activity className="w-4 h-4 text-[var(--tess-accent-text)]" />
-                  <span>Orçamento de Capacidade de Hoje ({board.date})</span>
+                  <span>Orçamento de Capacidade &amp; Tempo Contabilizado ({board.date})</span>
                 </span>
                 <p className="text-[11px] text-[var(--color-atelier-grafite)]/70">
-                  Trabalhado hoje: <strong className="text-[var(--color-atelier-grafite)]">{board.worked_today_minutes}m</strong> •
-                  Planejado para hoje: <strong className="text-[var(--tess-accent-text)]">{board.planned_minutes}m</strong> •
-                  Capacidade restante: <strong className="text-[var(--color-atelier-grafite)]">{board.capacity_minutes}m</strong>
+                  Trabalhado hoje: <strong className="text-[var(--color-atelier-grafite)]">{formatHm(board.worked_today_minutes)}</strong> •
+                  Planejado para hoje: <strong className="text-[var(--tess-accent-text)]">{formatHm(board.planned_minutes)}</strong> •
+                  Capacidade diária: <strong className="text-[var(--color-atelier-grafite)]">{formatHm(board.capacity_minutes)}</strong>
                 </p>
               </div>
 
-              {board.overload_minutes > 0 ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--tess-danger)]/15 border border-[var(--tess-danger)]/30 text-[var(--tess-danger)] text-xs font-medium">
-                  <AlertTriangle className="w-3.5 h-3.5 text-[var(--tess-danger)]" />
-                  Sobrecarga de +{board.overload_minutes}m hoje
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-lg bg-[var(--color-atelier-grafite)]/[0.06] text-xs font-roboto tabular-nums text-[var(--color-atelier-grafite)]">
+                  Hoje: <strong>{formatHm(board.worked_today_minutes)}</strong>
                 </span>
-              ) : (
-                <span className="text-xs font-roboto tabular-nums text-[var(--tess-success)] bg-[var(--tess-success)]/10 border border-[var(--tess-success)]/30 px-2.5 py-1 rounded-full">
-                  Carga Saudável ({usagePct}%)
+                <span className="px-2.5 py-1 rounded-lg bg-[var(--color-atelier-grafite)]/[0.06] text-xs font-roboto tabular-nums text-[var(--color-atelier-grafite)]">
+                  Semana: <strong>{formatHm(board.worked_week_minutes || 0)}</strong>
                 </span>
-              )}
+                <span className="px-2.5 py-1 rounded-lg bg-[var(--color-atelier-grafite)]/[0.06] text-xs font-roboto tabular-nums text-[var(--color-atelier-grafite)]">
+                  Mês: <strong>{formatHm(board.worked_month_minutes || 0)}</strong>
+                </span>
+
+                {board.overload_minutes > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--tess-danger)]/15 border border-[var(--tess-danger)]/30 text-[var(--tess-danger)] text-xs font-medium">
+                    <AlertTriangle className="w-3.5 h-3.5 text-[var(--tess-danger)]" />
+                    Sobrecarga de +{board.overload_minutes}m hoje
+                  </span>
+                ) : (
+                  <span className="text-xs font-roboto tabular-nums text-[var(--tess-success)] bg-[var(--tess-success)]/10 border border-[var(--tess-success)]/30 px-2.5 py-1 rounded-full">
+                    Carga Saudável ({usagePct}%)
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="w-full h-2.5 rounded-full bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 overflow-hidden">
@@ -270,6 +290,49 @@ export default function TesseraFocusPage() {
                 style={{ width: `${usagePct}%` }}
               />
             </div>
+
+            {board.today_sessions && board.today_sessions.length > 0 && (
+              <div className="pt-2 border-t border-[var(--color-atelier-grafite)]/10">
+                <button
+                  type="button"
+                  onClick={() => setShowTodaySessions(prev => !prev)}
+                  className="text-xs font-medium text-[var(--tess-accent-text)] hover:underline flex items-center gap-1.5"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>
+                    {showTodaySessions ? 'Ocultar' : 'Ver'} sessões registradas hoje ({board.today_sessions.length})
+                  </span>
+                </button>
+
+                {showTodaySessions && (
+                  <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {board.today_sessions.map(ts => {
+                      const st = new Date(ts.started_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                      const et = ts.ended_at
+                        ? new Date(ts.ended_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                        : 'em andamento';
+                      return (
+                        <div
+                          key={ts.id}
+                          onClick={() => setSelectedItemId(ts.work_item_id)}
+                          className="px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)]/80 border border-[var(--color-atelier-grafite)]/10 flex items-center justify-between gap-2 text-xs cursor-pointer hover:border-[var(--tess-accent)]/40 transition"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[var(--color-atelier-grafite)] truncate">{ts.item_title}</div>
+                            <div className="text-[10px] text-[var(--color-atelier-grafite)]/60">
+                              {st} → {et}
+                            </div>
+                          </div>
+                          <span className="font-roboto tabular-nums font-semibold text-[var(--tess-accent-text)] shrink-0">
+                            {formatHm(ts.minutes)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* 1. AGORA — Sessão de Trabalho Ativa no Servidor */}

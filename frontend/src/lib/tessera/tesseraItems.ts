@@ -6,16 +6,21 @@ import {
   badRequest, conflict, forbidden, isUuid, notFound, unprocessable,
 } from './errors';
 import {
-  type Actor, deliverablesOf, fetchItem, getOrgSettings, isOrgMember, ITEM_SELECT, sqlClient,
+  type Actor, deliverablesOf, fetchItem, getOrgSettings, isOrgMember, isValidDeliverableUrl, ITEM_SELECT, legacyFeedbackCommentsOf, sqlClient,
 } from './itemQueries';
 import { closeOpenSessionsForItem } from './tesseraSessions';
+import { applyLifecycleSideEffects, syncDeliverablesToAtelier } from './lifecycleBridge';
 import { validateTransition } from './stateMachine';
+import { can } from '@/lib/rbac';
 import { notifyManagementOnServer, notifyUserOnServer } from '@/lib/serverNotifications';
-import type { TesseraChecklistItem, TesseraWorkItem, WorkItemStatus } from './types';
+import {
+  CANONICAL_WORK_ITEM_TYPES, CREATIVE_DELIVERABLE_TYPES, normalizeWorkItemType,
+  type TesseraChecklistItem, type TesseraWorkItem, type WorkItemStatus,
+} from './types';
 import type { BoardResponse, TesseraComment, TesseraHistoryRow, TesseraReviewRow, TesseraSession, WorkItemDetail } from './workTypes';
 
 export const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
-export const ITEM_TYPES = ['task', 'deliverable', 'gate', 'initiative', 'subtask'] as const;
+export const ITEM_TYPES = CANONICAL_WORK_ITEM_TYPES;
 const STATUSES: WorkItemStatus[] = ['inbox', 'ready', 'in_progress', 'internal_review', 'client_approval', 'scheduled', 'done', 'canceled'];
 
 const has = (arr: readonly string[], v: unknown): v is string => typeof v === 'string' && arr.includes(v);
@@ -67,6 +72,10 @@ export async function getBoard(orgId: string, f: ListFilters = {}): Promise<Boar
 
 export async function getDetail(orgId: string, id: string, actor: Actor): Promise<WorkItemDetail> {
   const item = await fetchItem(orgId, id);
+  const isOwner = item.owner_id === actor.id;
+  if (!actor.isManager && !isOwner && item.created_by !== actor.id) {
+    throw forbidden('Você só pode inspecionar demandas atribuídas a você.');
+  }
   const sql = sqlClient();
   const r = await sql.transaction([
     sql.query(`SELECT * FROM public.tessera_checklist_items WHERE work_item_id = $1::uuid ORDER BY order_index, created_at;`, [id]),
@@ -87,15 +96,93 @@ export async function getDetail(orgId: string, id: string, actor: Actor): Promis
     sql.query(
       `SELECT s.*, EXTRACT(EPOCH FROM (NOW() - s.started_at))::int AS elapsed_seconds
          FROM public.tessera_work_sessions s WHERE s.work_item_id = $1::uuid AND s.ended_at IS NULL LIMIT 1;`, [id]),
+    sql.query(
+      `SELECT
+         s.id,
+         s.user_id,
+         COALESCE(p.nome, 'Colaborador') AS user_name,
+         COALESCE(p.role, 'colaborador') AS user_role,
+         p.avatar_url AS user_avatar,
+         s.started_at,
+         s.ended_at,
+         s.source,
+         COALESCE(s.minutes, 0)::int AS minutes,
+         ROUND(
+           COALESCE(
+             NULLIF(cr.hourly_rate, 0),
+             CASE WHEN COALESCE(cr.monthly_base_salary, 0) > 0
+                  THEN (cr.monthly_base_salary * COALESCE(cr.overhead_multiplier, 1.25)) / (COALESCE(tm.weekly_capacity_hours, 30) * 4.333)
+                  ELSE NULL END,
+             CASE WHEN COALESCE(p.base_salary, 0) > 0
+                  THEN (p.base_salary * 1.25) / (COALESCE(tm.weekly_capacity_hours, 30) * 4.333)
+                  ELSE NULL END,
+             65.0
+           ),
+           2
+         )::numeric(10,2) AS hourly_rate
+       FROM public.tessera_work_sessions s
+       LEFT JOIN public.profiles p ON p.id = s.user_id
+       LEFT JOIN public.tessera_memberships tm ON tm.user_id = s.user_id AND tm.organization_id = $2::uuid
+       LEFT JOIN LATERAL (
+         SELECT hourly_rate, monthly_base_salary, overhead_multiplier
+           FROM public.fin_cost_rates f
+          WHERE f.user_id = s.user_id
+            AND (f.effective_to IS NULL OR f.effective_to >= CURRENT_DATE)
+          ORDER BY f.effective_from DESC NULLS LAST, f.created_at DESC
+          LIMIT 1
+       ) cr ON TRUE
+       WHERE s.work_item_id = $1::uuid AND s.ended_at IS NOT NULL
+       ORDER BY s.started_at DESC;`, [id, orgId]),
   ]);
-  const isOwner = item.owner_id === actor.id;
+  const mergedComments: TesseraComment[] = [
+    ...legacyFeedbackCommentsOf(item),
+    ...(r[1] as TesseraComment[]),
+  ].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+
+  const canViewSalaries = can(actor.role, 'view_individual_salaries');
+  const rawSessions = (r[6] as any[]) || [];
+  let sessionCostSum = 0;
+
+  const sessionHistory = rawSessions.map(s => {
+    const mins = Number(s.minutes) || 0;
+    const rate = Number(s.hourly_rate) || 65;
+    const cost = Math.round(((mins / 60) * rate) * 100) / 100;
+    sessionCostSum += cost;
+    return {
+      id: s.id,
+      user_id: s.user_id,
+      user_name: s.user_name || 'Colaborador',
+      user_role: s.user_role || 'colaborador',
+      user_avatar: s.user_avatar || null,
+      started_at: s.started_at,
+      ended_at: s.ended_at,
+      source: s.source || null,
+      minutes: mins,
+      ...(actor.isManager ? { session_cost: cost } : {}),
+      ...(canViewSalaries ? { hourly_rate: rate } : {}),
+    };
+  });
+
+  const sessionMinutesSum = Number((r[4] as any[])[0]?.total_minutes || 0);
+  const itemActualMinutes = Number(item.actual_minutes || 0);
+  const totalMinutes = Math.max(sessionMinutesSum, itemActualMinutes);
+  const unattributedMinutes = Math.max(0, itemActualMinutes - sessionMinutesSum);
+  const unattributedCost = (unattributedMinutes / 60) * 65.0;
+  const totalCost = Math.round((sessionCostSum + unattributedCost) * 100) / 100;
+
   return {
     item,
     checklist: r[0] as TesseraChecklistItem[],
-    comments: r[1] as TesseraComment[],
+    comments: mergedComments,
     history: r[2] as TesseraHistoryRow[],
     reviews: r[3] as TesseraReviewRow[],
-    sessions: { total_minutes: Number((r[4] as any[])[0]?.total_minutes || 0), open: ((r[5] as TesseraSession[])[0]) || null },
+    sessions: {
+      total_minutes: totalMinutes,
+      ...(unattributedMinutes > 0 ? { unattributed_minutes: unattributedMinutes } : {}),
+      ...(actor.isManager ? { total_cost: totalCost } : {}),
+      open: ((r[5] as TesseraSession[])[0]) || null,
+      history: sessionHistory,
+    },
     permissions: {
       canEdit: actor.isManager || isOwner,
       canEditAll: actor.isManager,
@@ -124,7 +211,7 @@ function parseDeliverables(v: unknown) {
   return v.map((d, i) => {
     const url = typeof d?.url === 'string' ? d.url.trim() : '';
     const label = typeof d?.label === 'string' ? d.label.trim().slice(0, 120) : '';
-    if (!/^https?:\/\/\S+$/i.test(url) || url.length > 2000) throw badRequest(`Entregável #${i + 1}: URL http(s) inválida.`);
+    if (!isValidDeliverableUrl(url)) throw badRequest(`Entregável #${i + 1}: URL inválida.`);
     return { label: label || url, url };
   });
 }
@@ -143,9 +230,9 @@ export interface CreateInput {
 export async function createItem(orgId: string, input: CreateInput, actor: Actor): Promise<TesseraWorkItem> {
   const title = typeof input.title === 'string' ? input.title.trim() : '';
   if (title.length < 3 || title.length > 200) throw badRequest('O título deve ter de 3 a 200 caracteres.');
-  const type = input.type ?? 'task';
+  const type = normalizeWorkItemType(input.type ?? 'task');
   const priority = input.priority ?? 'medium';
-  if (!has(ITEM_TYPES, type)) throw badRequest('Tipo inválido.');
+  if (!type) throw badRequest('Tipo inválido.');
   if (!has(PRIORITIES, priority)) throw badRequest('Prioridade inválida.');
 
   let ownerId = input.owner_id === undefined || input.owner_id === '' ? null : input.owner_id;
@@ -288,7 +375,12 @@ export async function updateItem(orgId: string, id: string, patch: Record<string
         if (t.length < 3 || t.length > 200) throw badRequest('O título deve ter de 3 a 200 caracteres.');
         set('title', '', t); break;
       }
-      case 'type': if (!has(ITEM_TYPES, v)) throw badRequest('Tipo inválido.'); set('type', '', v); break;
+      case 'type': {
+        const normalizedType = normalizeWorkItemType(v);
+        if (!normalizedType) throw badRequest('Tipo inválido.');
+        set('type', '', normalizedType);
+        break;
+      }
       case 'priority': if (!has(PRIORITIES, v)) throw badRequest('Prioridade inválida.'); set('priority', '', v); break;
       case 'description': set('description', '', v === null ? null : String(v).slice(0, 8000)); break;
       case 'acceptance_criteria': set('acceptance_criteria', '', v === null ? null : String(v).slice(0, 4000)); break;
@@ -312,6 +404,19 @@ export async function updateItem(orgId: string, id: string, patch: Record<string
     }
   }
 
+  // Auto-transição de Triage: atribuir responsável em item da Inbox move para Pronto; remover responsável de Pronto devolve à Inbox
+  let autoStatusTarget: WorkItemStatus | null = null;
+  if ('owner_id' in patch) {
+    const nextOwner = patch.owner_id === '' ? null : patch.owner_id;
+    if (nextOwner && item.status_id === 'inbox') {
+      autoStatusTarget = 'ready';
+      set('status_id', '', 'ready');
+    } else if (!nextOwner && item.status_id === 'ready') {
+      autoStatusTarget = 'inbox';
+      set('status_id', '', 'inbox');
+    }
+  }
+
   params.push(JSON.stringify(changes), actor.id);
   const changesIdx = params.length - 1, actorIdx = params.length;
   const rows = await sqlClient().query(
@@ -329,9 +434,19 @@ export async function updateItem(orgId: string, id: string, patch: Record<string
   if (!rows.length) {
     throw conflict('Este item foi alterado por outra pessoa. Recarregue para ver a versão mais recente.', 'version_conflict');
   }
+  if (autoStatusTarget) {
+    await sqlClient().query(
+      `INSERT INTO public.tessera_status_history (work_item_id, from_status, to_status, changed_by, reason, duration_seconds)
+       VALUES ($1::uuid, $2::text, $3::text, $4::uuid, $5::text,
+               GREATEST(0, EXTRACT(EPOCH FROM (NOW() - COALESCE(
+                 (SELECT MAX(h.created_at) FROM public.tessera_status_history h WHERE h.work_item_id = $1::uuid), NOW())))::int));`,
+      [id, item.status_id, autoStatusTarget, actor.id, autoStatusTarget === 'ready' ? 'Responsável atribuído na triagem' : 'Responsável removido'],
+    );
+  }
   // Mudou de responsável: o cronômetro do antigo dono não pode continuar correndo.
   if ('owner_id' in patch && patch.owner_id !== item.owner_id) await closeOpenSessionsForItem(id);
   const updated = await fetchItem(orgId, id);
+  if ('metadata' in patch) await syncDeliverablesToAtelier(updated);
 
   try {
     if ('owner_id' in patch && updated.owner_id && updated.owner_id !== item.owner_id) {
@@ -395,7 +510,7 @@ export async function transitionItem(orgId: string, id: string, to: unknown, act
   const v = validateTransition(from, target, {
     hasOwner: Boolean(item.owner_id),
     hasChecklistPending: Number((pending[0] as any).n) > 0,
-    hasDeliverable: item.type === 'deliverable' ? deliverablesOf(item).length > 0 : undefined,
+    hasDeliverable: CREATIVE_DELIVERABLE_TYPES.has(item.type) ? deliverablesOf(item).length > 0 : undefined,
   });
   if (!v.allowed) throw unprocessable(v.reason || 'Transição não permitida.', 'invalid_transition');
 
@@ -428,6 +543,7 @@ export async function transitionItem(orgId: string, id: string, to: unknown, act
 
   if (from === 'in_progress') await closeOpenSessionsForItem(id);
   const updated = await fetchItem(orgId, id);
+  await applyLifecycleSideEffects(updated, from, target, { actorId: actor.id });
 
   try {
     const projectName = updated.project_title || updated.client_name || 'Studio Veronna';

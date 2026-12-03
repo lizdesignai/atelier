@@ -9,6 +9,7 @@ import {
   WorkItemStatus
 } from './types';
 import { validateTransition } from './stateMachine';
+import { computeEmpiricalProjectHealth } from './flowMetrics';
 
 export async function getDefaultOrganization(): Promise<TesseraOrganization> {
   const sql = getDb();
@@ -32,15 +33,15 @@ export async function getCommandCenterData(orgId: string): Promise<CommandCenter
   const orgRows = await sql.query(`SELECT * FROM public.tessera_organizations WHERE id = $1;`, [orgId]);
   const organization = (orgRows[0] || {}) as TesseraOrganization;
 
-  // 2. Contadores agregados
+  // 2. Contadores agregados (apenas itens ativos, sem arquivados)
   const statsRows = await sql.query(`
     SELECT 
-      (SELECT COUNT(*) FROM public.projects WHERE status NOT IN ('delivered', 'archived', 'canceled')) AS active_projects,
-      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND status_id = 'in_progress') AS work_items_in_progress,
-      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND status_id NOT IN ('done', 'canceled') AND internal_due_at < NOW()) AS work_items_at_risk,
-      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND blocked_at IS NOT NULL AND status_id NOT IN ('done', 'canceled')) AS work_items_blocked,
-      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND status_id = 'internal_review') AS pending_internal_reviews,
-      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND status_id = 'client_approval') AS pending_client_approvals,
+      (SELECT COUNT(*) FROM public.projects WHERE status NOT IN ('delivered', 'completed', 'archived', 'canceled', 'cancelled')) AS active_projects,
+      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND archived_at IS NULL AND status_id = 'in_progress') AS work_items_in_progress,
+      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND archived_at IS NULL AND status_id NOT IN ('done', 'canceled') AND internal_due_at < NOW()) AS work_items_at_risk,
+      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND archived_at IS NULL AND blocked_at IS NOT NULL AND status_id NOT IN ('done', 'canceled')) AS work_items_blocked,
+      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND archived_at IS NULL AND status_id = 'internal_review') AS pending_internal_reviews,
+      (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND archived_at IS NULL AND status_id = 'client_approval') AS pending_client_approvals,
       (SELECT COUNT(*) FROM public.tessera_work_items WHERE organization_id = $1 AND status_id = 'done' AND completed_at >= CURRENT_DATE) AS today_completed;
   `, [orgId]);
 
@@ -75,6 +76,7 @@ export async function getCommandCenterData(orgId: string): Promise<CommandCenter
     LEFT JOIN public.projects proj ON proj.id = w.project_id
     LEFT JOIN public.profiles prof_client ON prof_client.id = proj.client_id
     WHERE w.organization_id = $1 
+      AND w.archived_at IS NULL
       AND w.status_id NOT IN ('done', 'canceled')
       AND (
         w.blocked_at IS NOT NULL 
@@ -83,7 +85,7 @@ export async function getCommandCenterData(orgId: string): Promise<CommandCenter
         OR w.status_id = 'internal_review'
       )
     ORDER BY 
-      CASE WHEN w.blocked_at IS NOT NULL THEN 1 WHEN w.internal_due_at < NOW() THEN 2 ELSE 3 END,
+      CASE WHEN w.blocked_at IS NOT NULL THEN 1 WHEN w.status_id = 'internal_review' THEN 2 WHEN w.internal_due_at < NOW() THEN 3 ELSE 4 END,
       w.internal_due_at ASC NULLS LAST
     LIMIT 6;
   `, [orgId]);
@@ -125,35 +127,51 @@ export async function getCommandCenterData(orgId: string): Promise<CommandCenter
     };
   });
 
-  // 4. Projetos em Risco
+  // 4. Radar de Saúde Empírica dos Projetos Ativos (baseado em atrasos reais, bloqueios e órfãos, não em score fixo 85)
   const projectRows = await sql.query(`
     SELECT 
       proj.id,
-      COALESCE(NULLIF(TRIM(prof.empresa), ''), prof.nome, proj.type, 'Projeto Ativo') as title,
-      COALESCE(prof.nome, 'Cliente') as client_name,
-      COALESCE(proj.service_type, proj.type, 'idv') as service_type,
-      COALESCE(proj.idv_phase, proj.fase, 'Em Produção') as stage_label,
-      COALESCE(proj.brand_health_score, 85) as brand_health_score,
+      COALESCE(NULLIF(TRIM(prof.empresa), ''), prof.nome, proj.service_type, proj.type, 'Projeto Ativo') AS title,
+      COALESCE(prof.nome, 'Cliente') AS client_name,
+      COALESCE(proj.service_type, proj.type, 'idv') AS service_type,
+      COALESCE(proj.idv_phase, proj.fase, proj.phase, 'Em Produção') AS stage_label,
+      COALESCE(proj.delivery_target_date, proj.deadline, proj.data_limite) AS effective_due_date,
       proj.deadline,
-      proj.data_limite
+      proj.data_limite,
+      COUNT(w.id) FILTER (WHERE w.archived_at IS NULL AND w.status_id NOT IN ('done', 'canceled'))::int AS open_items,
+      COUNT(w.id) FILTER (WHERE w.archived_at IS NULL AND w.status_id NOT IN ('done', 'canceled') AND w.internal_due_at < NOW())::int AS overdue_items,
+      COUNT(w.id) FILTER (WHERE w.archived_at IS NULL AND w.status_id NOT IN ('done', 'canceled') AND w.blocked_at IS NOT NULL)::int AS blocked_items,
+      COUNT(w.id) FILTER (WHERE w.archived_at IS NULL AND w.status_id NOT IN ('done', 'canceled') AND w.owner_id IS NULL)::int AS unassigned_items,
+      COUNT(w.id) FILTER (WHERE w.archived_at IS NULL AND w.status_id = 'client_approval')::int AS waiting_client_items
     FROM public.projects proj
     LEFT JOIN public.profiles prof ON prof.id = proj.client_id
-    WHERE proj.status NOT IN ('delivered', 'archived', 'canceled')
-    ORDER BY proj.brand_health_score ASC, proj.deadline ASC NULLS LAST
-    LIMIT 5;
-  `);
+    LEFT JOIN public.tessera_work_items w ON w.project_id = proj.id AND w.organization_id = $1
+    WHERE proj.status NOT IN ('delivered', 'completed', 'archived', 'canceled', 'cancelled')
+    GROUP BY proj.id, prof.empresa, prof.nome
+    ORDER BY
+      (COUNT(w.id) FILTER (WHERE w.archived_at IS NULL AND w.status_id NOT IN ('done', 'canceled') AND w.blocked_at IS NOT NULL)) DESC,
+      (COUNT(w.id) FILTER (WHERE w.archived_at IS NULL AND w.status_id NOT IN ('done', 'canceled') AND w.internal_due_at < NOW())) DESC,
+      COALESCE(proj.delivery_target_date, proj.deadline, proj.data_limite) ASC NULLS LAST
+    LIMIT 8;
+  `, [orgId]);
 
+  const nowMs = Date.now();
   const projects_at_risk = projectRows.map((p: any) => {
-    let health: 'green' | 'yellow' | 'red' = 'green';
-    let risk_cause = 'Cronograma dentro da normalidade.';
+    const overdue = Number(p.overdue_items || 0);
+    const blocked = Number(p.blocked_items || 0);
+    const unassigned = Number(p.unassigned_items || 0);
+    const waitingClient = Number(p.waiting_client_items || 0);
+    const open = Number(p.open_items || 0);
+    const dueMs = p.effective_due_date ? new Date(p.effective_due_date).getTime() : null;
 
-    if (p.brand_health_score < 70) {
-      health = 'red';
-      risk_cause = 'Índice de saúde crítico e risco iminente de insatisfação.';
-    } else if (p.brand_health_score < 85) {
-      health = 'yellow';
-      risk_cause = 'Atenção aos prazos de revisão e alinhamento de escopo.';
-    }
+    const evaluated = computeEmpiricalProjectHealth({
+      openItems: open,
+      overdueItems: overdue,
+      blockedItems: blocked,
+      unassignedItems: unassigned,
+      waitingClientItems: waitingClient,
+      isContractPastDue: Boolean(dueMs && dueMs < nowMs),
+    });
 
     return {
       id: p.id,
@@ -161,10 +179,10 @@ export async function getCommandCenterData(orgId: string): Promise<CommandCenter
       client_name: p.client_name,
       service_type: p.service_type,
       stage_label: p.stage_label,
-      health,
-      risk_cause,
-      baseline_due_date: p.deadline || p.data_limite,
-      forecast_due_date: p.data_limite || p.deadline
+      health: evaluated.health,
+      risk_cause: `${evaluated.score}/100 · ${evaluated.summary}`,
+      baseline_due_date: p.effective_due_date || p.deadline || p.data_limite,
+      forecast_due_date: p.data_limite || p.deadline || p.effective_due_date
     };
   });
 

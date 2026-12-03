@@ -168,7 +168,7 @@ export default function MobileSidebar({ userRole, handleLogout }: { userRole: st
     { href: '/admin/fio', icon: <MessageCircle size={20} strokeWidth={1.5} />, label: 'Sintonia', badge: globalUnreadCount },
     { href: '/comunidade', icon: <Globe2 size={20} strokeWidth={1.5} />, label: 'Vêneto' }
   ] : isTeamMember ? [
-    ...(isManagerOrAdmin ? [{ href: '/tessera', icon: <VeronnaSymbol size={18} fillColor="currentColor" className="text-[var(--color-veronna-bordo)]" />, label: 'Tessera' }] : []),
+    { href: isManagerOrAdmin ? '/tessera' : '/tessera/focus', icon: <VeronnaSymbol size={18} fillColor="currentColor" className="text-[var(--color-veronna-bordo)]" />, label: isManagerOrAdmin ? 'Tessera' : 'Tessera · Focus' },
     ...(isManagerOrAdmin ? [{ href: '/admin/financeiro', icon: <DollarSign size={20} strokeWidth={1.5} />, label: 'Bills & Payments (B&P)' }] : []),
     { href: '/admin/jtbd', icon: <Crosshair size={20} strokeWidth={1.5} />, label: 'Focus' },
     { href: '/admin/projetos', icon: <FolderKanban size={20} strokeWidth={1.5} />, label: 'Studio Veronna' },

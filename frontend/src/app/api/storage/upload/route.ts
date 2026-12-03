@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { getAuthUser } from '@/lib/auth-server';
 import fs from 'fs';
 import pathModule from 'path';
 import { Readable } from 'stream';
@@ -83,6 +84,11 @@ async function parseMultipartStream(req: NextRequest): Promise<ParsedUpload> {
 
 export async function POST(req: NextRequest) {
   try {
+    const authUser = await getAuthUser();
+    if (!authUser?.sub) {
+      return NextResponse.json({ error: { message: 'Não autenticado.' } }, { status: 401 });
+    }
+
     let parsed: ParsedUpload;
 
     const contentTypeHeader = req.headers.get('content-type') || '';

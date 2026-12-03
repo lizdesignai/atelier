@@ -9,7 +9,8 @@ export async function GET() {
     const auth = await requireTessera('team');
     if (!auth.ok) return authError(auth);
 
-    const items = await getReviewInbox(auth.organization.id);
+    const allItems = await getReviewInbox(auth.organization.id);
+    const items = auth.isManager ? allItems : allItems.filter(i => i.owner_id === auth.user.id);
     const now = Date.now();
     const counts = {
       total: items.length,

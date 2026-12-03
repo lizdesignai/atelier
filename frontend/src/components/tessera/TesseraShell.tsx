@@ -16,28 +16,35 @@ import {
   Plus,
   Loader2,
   Activity,
-  Target
+  Target,
+  Sparkles,
 } from 'lucide-react';
 import { CommandPaletteModal } from './CommandPaletteModal';
 import { NewWorkItemModal } from './NewWorkItemModal';
+import { DecomposeModal } from './DecomposeModal';
 import VeronnaSymbol from '../brand/VeronnaSymbol';
 
 interface TesseraShellProps {
   children: React.ReactNode;
 }
 
-const ALLOWED_ROLES = ['admin', 'gestor'];
+const ALLOWED_ROLES = ['admin', 'gestor', 'colaborador'];
+const MANAGER_ROLES = new Set(['admin', 'gestor']);
 
-const NAV_ITEMS = [
+const MANAGER_NAV_ITEMS = [
   { label: 'Centro de Comando', path: '/tessera', icon: LayoutDashboard },
   { label: 'Meu Focus', path: '/tessera/focus', icon: CheckSquare },
   { label: 'Projetos & Carteira', path: '/tessera/projects', icon: FolderKanban },
-  { label: 'Produtividade', path: '/tessera/productivity', icon: Activity },
-  { label: 'IDV Intel', path: '/tessera/idv-intel', icon: Target },
   { label: 'Revisão & QA', path: '/tessera/reviews', icon: Inbox },
-  { label: 'Capacidade', path: '/tessera/workload', icon: Users },
-  { label: 'Templates', path: '/tessera/templates', icon: FileCode }
+  { label: 'Inteligência & Economia', path: '/tessera/productivity', icon: Activity },
 ];
+
+const COLLABORATOR_NAV_ITEMS = [
+  { label: 'Meu Focus', path: '/tessera/focus', icon: CheckSquare },
+  { label: 'Minhas Entregas', path: '/tessera/projects', icon: FolderKanban },
+];
+
+const COLLABORATOR_ALLOWED_PREFIXES = ['/tessera/focus', '/tessera/projects'];
 
 /**
  * Casca do Tessera.
@@ -50,8 +57,10 @@ export const TesseraShell: React.FC<TesseraShellProps> = ({ children }) => {
   const router = useRouter();
 
   const [access, setAccess] = useState<'checking' | 'granted'>('checking');
+  const [viewerRole, setViewerRole] = useState<string>('gestor');
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isNewTaskModalOpen, setIsNewTaskModalOpen] = useState(false);
+  const [isDecomposeOpen, setIsDecomposeOpen] = useState(false);
 
   // Atalho global Ctrl+K / Cmd+K
   useEffect(() => {
@@ -65,21 +74,26 @@ export const TesseraShell: React.FC<TesseraShellProps> = ({ children }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Guarda de acesso: o Tessera é restrito a gestores e administradores
+  // Guarda de acesso por escopo: gestores/admins acessam todo o Tessera; colaboradores acessam Meu Focus e Minhas Entregas
   useEffect(() => {
     let cancelled = false;
     fetch('/api/auth/me', { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         if (cancelled) return;
-        if (data?.authenticated && ALLOWED_ROLES.includes(data.user?.role)) {
+        const role = data?.user?.role;
+        if (data?.authenticated && ALLOWED_ROLES.includes(role)) {
+          setViewerRole(role);
+          if (!MANAGER_ROLES.has(role)) {
+            const allowedPath = COLLABORATOR_ALLOWED_PREFIXES.some(p => pathname === p || pathname.startsWith(p + '/'));
+            if (!allowedPath) {
+              router.replace('/tessera/focus');
+              return;
+            }
+          }
           setAccess('granted');
         } else if (data?.authenticated) {
-          if (data.user?.role === 'colaborador') {
-            router.replace('/admin/jtbd');
-          } else {
-            router.replace('/');
-          }
+          router.replace('/');
         } else {
           router.replace('/login');
         }
@@ -90,7 +104,10 @@ export const TesseraShell: React.FC<TesseraShellProps> = ({ children }) => {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, pathname]);
+
+  const isManager = MANAGER_ROLES.has(viewerRole);
+  const navItems = isManager ? MANAGER_NAV_ITEMS : COLLABORATOR_NAV_ITEMS;
 
   const isActive = (path: string) =>
     path === '/tessera' ? pathname === '/tessera' : pathname.startsWith(path);
@@ -138,6 +155,18 @@ export const TesseraShell: React.FC<TesseraShellProps> = ({ children }) => {
             </kbd>
           </button>
 
+          {isManager && (
+            <button
+              onClick={() => setIsDecomposeOpen(true)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--color-atelier-creme)] hover:bg-[var(--color-atelier-grafite)]/10 text-[var(--color-atelier-grafite)] font-bold text-xs tracking-wide ring-1 ring-[var(--color-atelier-grafite)]/15 shadow-sm transition-all active:scale-95"
+              title="Decompor notas ou áudios com IA e Reference Class"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[var(--tess-accent-text)]" />
+              <span className="hidden sm:inline">Decompor com IA</span>
+              <span className="sm:hidden">IA</span>
+            </button>
+          )}
+
           <button
             onClick={() => setIsNewTaskModalOpen(true)}
             className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--tess-accent)] hover:bg-[var(--tess-accent-hover)] text-[var(--tess-on-accent)] font-bold text-xs tracking-wide shadow-[0_10px_24px_-8px_var(--tess-accent)] transition-all active:scale-95"
@@ -151,7 +180,7 @@ export const TesseraShell: React.FC<TesseraShellProps> = ({ children }) => {
       {/* 2. Navegação interna (pílula magnética, mesma física da sidebar do Atelier) */}
       <nav className="shrink-0 pb-6 -mx-1 px-1 overflow-x-auto custom-scrollbar">
         <div className="inline-flex items-center gap-1 p-1.5 rounded-full tess-surface ring-1 ring-[var(--color-atelier-grafite)]/10">
-          {NAV_ITEMS.map(item => {
+          {navItems.map(item => {
             const Icon = item.icon;
             const active = isActive(item.path);
             return (
@@ -195,6 +224,14 @@ export const TesseraShell: React.FC<TesseraShellProps> = ({ children }) => {
         isOpen={isNewTaskModalOpen}
         onClose={() => setIsNewTaskModalOpen(false)}
         onCreated={() => {
+          window.dispatchEvent(new CustomEvent('tessera:itemCreated'));
+        }}
+      />
+
+      <DecomposeModal
+        isOpen={isDecomposeOpen}
+        onClose={() => setIsDecomposeOpen(false)}
+        onSuccess={() => {
           window.dispatchEvent(new CustomEvent('tessera:itemCreated'));
         }}
       />

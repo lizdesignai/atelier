@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, Globe2, Crosshair, FolderKanban, MessageCircle, Briefcase, Compass, Landmark } from "lucide-react";
+import { Home, Globe2, Crosshair, FolderKanban, MessageCircle, Briefcase, Compass, Landmark, CalendarDays } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useSession } from "../../hooks/useSession";
 import { useProfile } from "../../hooks/useProfile";
@@ -353,6 +353,8 @@ export default function InstagramClientNavPill() {
   const homePath = isIdv ? "/" : "/cockpit";
   const isHomeActive = isIdv ? pathname === "/" : pathname === "/cockpit";
   const isVênetoActive = pathname.startsWith("/comunidade");
+  const isAgendaActive = pathname === "/agenda" || pathname.startsWith("/agenda/");
+  const isBookingEnabled = ['true', '1', 'yes', 'on'].includes((process.env.NEXT_PUBLIC_BOOKING_V1 || '').toLowerCase());
 
   return createPortal(
     <div
@@ -396,7 +398,7 @@ export default function InstagramClientNavPill() {
 
         <div className="relative z-10 flex items-center gap-1.5">
           {/* Botão Página Inicial (Nome do Cliente quando ativo, apenas ícone quando inativo) */}
-          <button
+          {isBookingEnabled && <button
             type="button"
             onClick={() => router.push(homePath)}
             className={`relative flex items-center justify-center rounded-full transition-all duration-300 cursor-pointer ${
@@ -419,6 +421,26 @@ export default function InstagramClientNavPill() {
                   >
                     {clientFirstName}
                   </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+          </button>}
+
+          <button
+            type="button"
+            onClick={() => router.push("/agenda")}
+            className={`relative flex items-center justify-center rounded-full transition-all duration-300 cursor-pointer ${
+              isAgendaActive
+                ? "px-4 py-2 bg-gradient-to-r from-[var(--color-veronna-navy)] to-[var(--color-veronna-royal)] text-white shadow-xs"
+                : "p-2.5 text-gray-500 hover:text-[var(--color-atelier-grafite)] hover:bg-black/5"
+            }`}
+            title="Ir para Agenda"
+          >
+            <div className="flex items-center gap-2">
+              <CalendarDays size={17} strokeWidth={isAgendaActive ? 2.2 : 1.8} className={isAgendaActive ? "text-[#B9D1E3]" : ""} />
+              <AnimatePresence initial={false}>
+                {isAgendaActive && (
+                  <motion.span initial={{ opacity: 0, width: 0 }} animate={{ opacity: 1, width: "auto" }} exit={{ opacity: 0, width: 0 }} transition={{ duration: 0.22, ease: "easeOut" }} className="font-roboto text-[12px] font-bold tracking-wide whitespace-nowrap overflow-hidden">Agenda</motion.span>
                 )}
               </AnimatePresence>
             </div>

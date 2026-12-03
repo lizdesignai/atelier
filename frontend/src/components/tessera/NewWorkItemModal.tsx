@@ -148,7 +148,13 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
                 className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 text-xs text-[var(--color-atelier-grafite)] focus:outline-none focus:border-[var(--tess-accent)]"
               >
                 <option value="task">Tarefa Operacional</option>
-                <option value="deliverable">Entregável / Peça</option>
+                <option value="design">Design / Peça Gráfica</option>
+                <option value="video">Vídeo / Reels</option>
+                <option value="copy">Copywriting / Roteiro</option>
+                <option value="planning">Planejamento Editorial</option>
+                <option value="reuniao">Reunião & Alinhamento</option>
+                <option value="setup">Onboarding & Setup</option>
+                <option value="deliverable">Entregável / Peça Geral</option>
                 <option value="gate">Portão de Decisão (Gate)</option>
                 <option value="initiative">Iniciativa Interna</option>
               </select>

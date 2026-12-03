@@ -12,7 +12,7 @@ import {
   loadMigrationFiles,
   parseMigrationFilename,
 } from '../migrations';
-import { isFinanceV2Enabled } from '../featureFlags';
+import { isBookingV1Enabled, isClerkClientAuthEnabled, isFinanceV2Enabled } from '../featureFlags';
 
 describe('Fase 0 — Segurança e Fundação', () => {
   describe('1. Validação Fail-Fast de Credenciais (DB & JWT)', () => {
@@ -295,6 +295,13 @@ describe('Fase 0 — Segurança e Fundação', () => {
       expect(isFinanceV2Enabled({ NEXT_PUBLIC_FINANCE_V2: 'true' })).toBe(true);
       expect(isFinanceV2Enabled({ FINANCE_V2: '1' })).toBe(true);
       expect(isFinanceV2Enabled({ FINANCE_V2: 'false' }, true)).toBe(true);
+    });
+
+    it('mantém Clerk e Agenda externa desligados até o rollout explícito', () => {
+      expect(isClerkClientAuthEnabled({})).toBe(false);
+      expect(isBookingV1Enabled({})).toBe(false);
+      expect(isClerkClientAuthEnabled({ CLERK_CLIENT_AUTH: 'on' })).toBe(true);
+      expect(isBookingV1Enabled({ NEXT_PUBLIC_BOOKING_V1: '1' })).toBe(true);
     });
   });
 });

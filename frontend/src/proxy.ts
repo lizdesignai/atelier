@@ -5,12 +5,17 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
+import { clerkMiddleware } from '@clerk/nextjs/server';
 
 const COOKIE_NAME = 'atelier_session';
 
 // Rotas que NÃO requerem autenticação
 const PUBLIC_ROUTES = [
   '/login',
+  '/sign-in',
+  '/sign-up',
+  '/auth/callback',
+  '/api/auth/clerk/session',
   '/api/auth/login',
   '/api/auth/login/mfa',
   '/api/auth/me',
@@ -51,7 +56,7 @@ function isStaticOrInternal(pathname: string): boolean {
   );
 }
 
-export async function proxy(request: NextRequest) {
+async function legacyProxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 1. Ignorar rotas internas, assets e arquivos estáticos
@@ -195,4 +200,8 @@ export const config = {
   ],
 };
 
-export { proxy as middleware, proxy as default };
+// O Clerk valida e disponibiliza sua sessão; a aplicação mantém o guard legado
+// até que cada API seja migrada para o principal unificado.
+const clerkProxy = clerkMiddleware(async (_auth, request) => legacyProxy(request as NextRequest));
+export default clerkProxy;
+export const proxy = clerkProxy;

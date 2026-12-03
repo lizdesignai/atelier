@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import Link from 'next/link';
 import {
   FolderKanban,
   List,
@@ -18,11 +19,17 @@ import {
   ChevronRight,
   RefreshCw,
   Flame,
+  Send,
+  Sparkles,
+  FileCode,
+  Target,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/tessera/StatusBadge';
 import { PriorityBadge } from '@/components/tessera/PriorityBadge';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { NewWorkItemModal } from '@/components/tessera/NewWorkItemModal';
+import { ClientBriefModal } from '@/components/tessera/ClientBriefModal';
+import { DecomposeModal } from '@/components/tessera/DecomposeModal';
 import { CANONICAL_STATUSES } from '@/lib/tessera/stateMachine';
 import type { TesseraWorkItem, WorkItemStatus } from '@/lib/tessera/types';
 import type { OrgMember, OrgProject } from '@/lib/tessera/itemQueries';
@@ -48,17 +55,34 @@ export default function TesseraProjectsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
-  // Filters
-  const [searchQ, setSearchQ] = useState('');
-  const [filterProject, setFilterProject] = useState('');
-  const [filterOwner, setFilterOwner] = useState('');
-  const [filterPriority, setFilterPriority] = useState('');
-  const [onlyBlocked, setOnlyBlocked] = useState(false);
+  // Filters (inicializados pela URL quando vindo de Capacidade, Comando ou Deep-link)
+  const [searchQ, setSearchQ] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('q') || '';
+  });
+  const [filterProject, setFilterProject] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('project_id') || '';
+  });
+  const [filterOwner, setFilterOwner] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('owner_id') || '';
+  });
+  const [filterPriority, setFilterPriority] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('priority') || '';
+  });
+  const [onlyBlocked, setOnlyBlocked] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('blocked') === 'true';
+  });
   const [includeClosed, setIncludeClosed] = useState(false);
 
   // Selected item for Drawer & New Modal
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [briefModalProject, setBriefModalProject] = useState<{ id: string; name: string } | null>(null);
+  const [decomposeModalProjectId, setDecomposeModalProjectId] = useState<string | null>(null);
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
 
   // Calendar month navigation
@@ -200,6 +224,25 @@ export default function TesseraProjectsPage() {
               <Briefcase className="w-3.5 h-3.5" />
               <span>Carteira ({projects.length})</span>
             </button>
+          </div>
+
+          <div className="hidden lg:flex items-center gap-1.5 pl-2 border-l border-[var(--color-atelier-grafite)]/12">
+            <Link
+              href="/tessera/templates"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--color-atelier-grafite)]/15 text-[11px] text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/5 transition-colors"
+              title="Esteiras e templates de processos"
+            >
+              <FileCode className="w-3.5 h-3.5 text-[var(--tess-accent-text)]" />
+              <span>Templates</span>
+            </Link>
+            <Link
+              href="/tessera/idv-intel"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--color-atelier-grafite)]/15 text-[11px] text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/5 transition-colors"
+              title="Dossiês de Identidade Visual e Inteligência"
+            >
+              <Target className="w-3.5 h-3.5 text-[var(--tess-accent-text)]" />
+              <span>IDV Intel</span>
+            </Link>
           </div>
 
           <button
@@ -634,6 +677,29 @@ export default function TesseraProjectsPage() {
                         Filtrar Quadro →
                       </button>
                     </div>
+
+                    {/* Ações Inteligentes do Copiloto */}
+                    <div className="pt-2 flex items-center gap-2 border-t border-[var(--color-atelier-grafite)]/10 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setBriefModalProject({ id: p.id, name: p.title || p.client_name })}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 font-semibold text-[11px] transition-colors"
+                        title="Gerar boletim de status factual para WhatsApp"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Boletim Cliente</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDecomposeModalProjectId(p.id)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[var(--tess-accent)]/10 text-[var(--tess-accent-text)] hover:bg-[var(--tess-accent)]/20 font-semibold text-[11px] transition-colors"
+                        title="Decompor reunião ou notas em demandas calibradas"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Decompor com IA</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -657,6 +723,28 @@ export default function TesseraProjectsPage() {
         members={members}
         projects={projects}
       />
+
+      {/* Modal de Boletim Factual do Cliente */}
+      {briefModalProject && (
+        <ClientBriefModal
+          isOpen={Boolean(briefModalProject)}
+          onClose={() => setBriefModalProject(null)}
+          projectId={briefModalProject.id}
+          projectName={briefModalProject.name}
+        />
+      )}
+
+      {/* Modal de Decomposição IA Contextual */}
+      {decomposeModalProjectId && (
+        <DecomposeModal
+          isOpen={Boolean(decomposeModalProjectId)}
+          onClose={() => setDecomposeModalProjectId(null)}
+          initialProjectId={decomposeModalProjectId}
+          projects={projects}
+          members={members}
+          onSuccess={loadBoard}
+        />
+      )}
     </div>
   );
 }

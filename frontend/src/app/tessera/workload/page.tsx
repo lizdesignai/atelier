@@ -11,12 +11,13 @@ export default function TesseraWorkloadPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Buscar membros e demandas da organização
+    // Buscar membros e demandas da organização (suporta envelope { data: { teamData, tasksData } })
     fetch('/api/jtbd/data')
       .then(res => res.json())
-      .then(data => {
-        setMembers(data.team || []);
-        setTasks(data.tasks || []);
+      .then(raw => {
+        const payload = raw?.data || raw || {};
+        setMembers(payload.teamData || payload.team || []);
+        setTasks(payload.tasksData || payload.tasks || []);
       })
       .catch(console.error)
       .finally(() => setIsLoading(false));
@@ -61,19 +62,31 @@ export default function TesseraWorkloadPage() {
             const memberTasks = tasks.filter(
               t => t.assigned_to === m.id && t.status !== 'completed' && t.status !== 'archived'
             );
-            const plannedMinutes = memberTasks.reduce(
+            const sevenDaysAheadMs = Date.now() + 7 * 86_400_000;
+            const weeklyTasks = memberTasks.filter(t => {
+              if (t.status === 'in_progress' || t.status === 'review' || t.urgency) return true;
+              const due = t.internal_deadline || t.deadline;
+              if (!due) return true;
+              return new Date(due).getTime() <= sevenDaysAheadMs;
+            });
+            const futureTasksCount = Math.max(0, memberTasks.length - weeklyTasks.length);
+
+            const plannedMinutes = weeklyTasks.reduce(
               (acc, t) => acc + (t.estimated_minutes || t.estimated_time || 60),
               0
             );
             const plannedHours = (plannedMinutes / 60).toFixed(1);
             const capacityHours = Number(m.weekly_capacity_hours) || 30.0;
-            const pct = Math.min(Math.round((plannedMinutes / (capacityHours * 60)) * 100), 100);
+            const rawPct = Math.round((plannedMinutes / (capacityHours * 60)) * 100);
+            const pct = Math.min(rawPct, 100);
 
-            const isOverloaded = pct >= 100;
-            const isHigh = pct >= 75 && !isOverloaded;
+            const isOverloaded = rawPct > 85;
+            const isHigh = rawPct >= 65 && !isOverloaded;
 
             const reviewCount = memberTasks.filter(t => t.status === 'review').length;
-            const inProgressCount = memberTasks.filter(t => t.status === 'pending' && t.started_at).length;
+            const inProgressCount = memberTasks.filter(
+              t => t.status === 'in_progress' || (t.status === 'pending' && t.started_at)
+            ).length;
 
             return (
               <div key={m.id} className="p-5 tess-card space-y-4 rounded-3xl flex flex-col justify-between">
@@ -118,11 +131,25 @@ export default function TesseraWorkloadPage() {
                     </div>
 
                     <div className="flex justify-between text-[var(--color-atelier-grafite)]/70">
-                      <span>Carga Alocada:</span>
+                      <span>Carga da Semana (7d):</span>
                       <strong className="text-[var(--color-atelier-grafite)] font-roboto tabular-nums">
-                        {plannedHours}h ({memberTasks.length} {memberTasks.length === 1 ? 'demanda' : 'demandas'})
+                        {plannedHours}h ({weeklyTasks.length} {weeklyTasks.length === 1 ? 'demanda' : 'demandas'})
                       </strong>
                     </div>
+
+                    {futureTasksCount > 0 && (
+                      <div className="flex justify-between text-[var(--color-atelier-grafite)]/55">
+                        <span>Horizonte Futuro (+7d):</span>
+                        <strong className="font-roboto tabular-nums">{futureTasksCount} agendada(s)</strong>
+                      </div>
+                    )}
+
+                    {inProgressCount > 0 && (
+                      <div className="flex justify-between text-[var(--tess-accent-text)] font-medium">
+                        <span>Em Execução Agora:</span>
+                        <strong className="font-roboto tabular-nums">{inProgressCount}</strong>
+                      </div>
+                    )}
 
                     {reviewCount > 0 && (
                       <div className="flex justify-between text-amber-600 font-medium">
@@ -147,8 +174,8 @@ export default function TesseraWorkloadPage() {
                       />
                     </div>
                     <div className="flex justify-between text-[10px] text-[var(--color-atelier-grafite)]/50 pt-0.5">
-                      <span>Ocupação atual</span>
-                      <span className="font-bold tabular-nums">{pct}%</span>
+                      <span>Ocupação semanal (zona ideal 65%–75%)</span>
+                      <span className="font-bold tabular-nums">{rawPct}%</span>
                     </div>
                   </div>
                 </div>

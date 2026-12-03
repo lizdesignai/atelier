@@ -1,131 +1,71 @@
 // src/app/admin/gestao/page.tsx
-"use client";
+'use client';
 
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { supabase } from "../../../lib/supabase";
-import { Loader2, ShieldAlert, Activity, Users, DollarSign, Layers } from "lucide-react";
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Loader2, ShieldAlert } from 'lucide-react';
 
-// Importação dos Pilares de Gestão (Alta Direção)
-import PulseDashboard from "./views/PulseDashboard";
-import WorkforceDashboard from "./views/WorkforceDashboard";
-import EconomicsDashboard from "./views/EconomicsDashboard";
-import DemandsDashboard from "./views/DemandsDashboard"; // 🟢 O NOVO PILAR IMPORTADO
-
-// Importação do Espelho do Colaborador (Operação)
-import PersonalProductivity from "./views/PersonalProductivity";
-
+/**
+ * Ponto de entrada canônico de Gestão do Atelier.
+ * Redireciona com segurança para os módulos modernos do Tessera:
+ * - Direção (admin / gestor) -> /tessera/productivity (Inteligência & Economia Real)
+ * - Equipe operacional (colaborador) -> /tessera/focus (Meu Focus Unificado)
+ */
 export default function GestaoPage() {
-  const [isLoading, setIsLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  
-  // 🟢 Adicionado 'demands' aos tipos de abas ativas
-  const [activeTab, setActiveTab] = useState<'pulse' | 'workforce' | 'economics' | 'demands'>('pulse');
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const authenticateAndRoute = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) {
-          window.location.href = "/login";
+    let cancelled = false;
+
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then(res => res.json())
+      .then(data => {
+        if (cancelled) return;
+        if (!data?.authenticated || !data?.user) {
+          router.replace('/login');
           return;
         }
 
-        const { data: profile } = await (supabase
-          .from('profiles') as any)
-          .select('*')
-          .eq('id', session.user.id)
-          .single();
-
-        setCurrentUser(profile);
-        if (profile && (profile.role === 'admin' || profile.role === 'gestor')) {
-          window.location.replace('/tessera/productivity');
-          return;
+        const role = data.user.role;
+        if (role === 'admin' || role === 'gestor') {
+          router.replace('/tessera/productivity');
+        } else if (role === 'colaborador') {
+          router.replace('/tessera/focus');
+        } else {
+          router.replace('/');
         }
-      } catch (error) {
-        console.error("Erro na autenticação do Módulo de Gestão:", error);
-      } finally {
-        setIsLoading(false);
-      }
+      })
+      .catch(err => {
+        if (!cancelled) {
+          console.error('[GestaoPage] Erro de autenticação:', err);
+          setError('Não foi possível autenticar o acesso.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
     };
+  }, [router]);
 
-    authenticateAndRoute();
-  }, []);
-
-  if (isLoading) {
+  if (error) {
     return (
-      <div className="flex h-auto min-h-[calc(100dvh-60px)] md:h-[calc(100vh-60px)] items-center justify-center">
-        <Loader2 size={40} className="animate-spin text-[var(--color-atelier-terracota)]" />
-      </div>
-    );
-  }
-
-  if (!currentUser) {
-    return (
-      <div className="flex h-auto min-h-[calc(100dvh-60px)] md:h-[calc(100vh-60px)] flex-col items-center justify-center text-center gap-4">
+      <div className="flex h-screen flex-col items-center justify-center text-center gap-4 font-roboto">
         <ShieldAlert size={48} className="text-red-500" />
         <h2 className="font-elegant text-3xl text-[var(--color-atelier-grafite)]">Acesso Negado</h2>
-        <p className="text-gray-500 font-roboto">Não foi possível validar as suas credenciais de acesso.</p>
+        <p className="text-gray-500 text-sm">{error}</p>
       </div>
     );
   }
 
-  const isAdminOrManager = currentUser.role === 'admin' || currentUser.role === 'gestor';
-
   return (
-    <div className="flex flex-col h-auto min-h-full md:h-full max-w-[1500px] mx-auto relative z-10 px-4 md:px-0 pt-2 pb-4 overflow-y-auto md:overflow-hidden">
-      
-      {isAdminOrManager ? (
-        <div className="flex flex-col h-auto md:h-full gap-4 md:min-h-0">
-          
-          {/* RENDERIZADOR DINÂMICO DE VISÕES */}
-          <div className="flex-1 min-h-0 relative">
-            <AnimatePresence mode="wait">
-              {activeTab === 'pulse' && (
-                <motion.div 
-                  key="pulse" 
-                  initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} 
-                  transition={{ duration: 0.2 }} className="absolute inset-0 h-full"
-                >
-                  <PulseDashboard currentUser={currentUser} activeTab={activeTab} setActiveTab={setActiveTab} />
-                </motion.div>
-              )}
-              {activeTab === 'demands' && (
-                <motion.div 
-                  key="demands" 
-                  initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} 
-                  transition={{ duration: 0.2 }} className="absolute inset-0 h-full"
-                >
-                  <DemandsDashboard currentUser={currentUser} activeTab={activeTab} setActiveTab={setActiveTab} />
-                </motion.div>
-              )}
-              {activeTab === 'workforce' && (
-                <motion.div 
-                  key="workforce" 
-                  initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} 
-                  transition={{ duration: 0.2 }} className="absolute inset-0 h-full"
-                >
-                  <WorkforceDashboard currentUser={currentUser} activeTab={activeTab} setActiveTab={setActiveTab} />
-                </motion.div>
-              )}
-              {activeTab === 'economics' && (
-                <motion.div 
-                  key="economics" 
-                  initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} 
-                  transition={{ duration: 0.2 }} className="absolute inset-0 h-full"
-                >
-                  <EconomicsDashboard currentUser={currentUser} activeTab={activeTab} setActiveTab={setActiveTab} />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-          
-        </div>
-      ) : (
-        /* VISÃO PROTEGIDA DO COLABORADOR */
-        <PersonalProductivity currentUser={currentUser} />
-      )}
-      
+    <div className="flex h-screen items-center justify-center font-roboto">
+      <div className="flex flex-col items-center gap-3">
+        <Loader2 size={36} className="animate-spin text-[var(--color-atelier-terracota)]" />
+        <span className="text-xs text-[var(--color-atelier-grafite)]/70 tracking-wider uppercase">
+          Carregando Gestão &amp; Tessera...
+        </span>
+      </div>
     </div>
   );
 }

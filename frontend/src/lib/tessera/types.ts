@@ -1,7 +1,142 @@
 // src/lib/tessera/types.ts
-// Tipos canônicos de domínio do Tessera v1.0
+// Tipos canônicos de domínio do Tessera v1.1 (alinhados à operação real do Studio Veronna)
 
-export type WorkItemType = 'task' | 'deliverable' | 'gate' | 'initiative' | 'subtask';
+export const CANONICAL_WORK_ITEM_TYPES = [
+  'task',
+  'deliverable',
+  'gate',
+  'initiative',
+  'subtask',
+  'design',
+  'video',
+  'copy',
+  'setup',
+  'reuniao',
+  'captacao',
+  'planning',
+  'presentation',
+  'community',
+  'management',
+  'agendamento',
+  'relatorio',
+  'aprovacao',
+  'roteiro',
+  'alinhamento_visual',
+  'calendario_editorial',
+  'estudo_marca',
+] as const;
+
+export type WorkItemType = (typeof CANONICAL_WORK_ITEM_TYPES)[number];
+
+export const WORK_ITEM_TYPE_LABELS: Record<WorkItemType, string> = {
+  task: 'Tarefa Operacional',
+  deliverable: 'Entregável / Peça',
+  gate: 'Portão de Decisão (Gate)',
+  initiative: 'Iniciativa Interna',
+  subtask: 'Subtarefa',
+  design: 'Design / Peça Gráfica',
+  video: 'Vídeo / Reels',
+  copy: 'Copywriting / Roteiro',
+  setup: 'Onboarding & Setup',
+  reuniao: 'Reunião & Alinhamento',
+  captacao: 'Captação & Mídia',
+  planning: 'Planejamento Editorial',
+  presentation: 'Apresentação / Revelação',
+  community: 'Comunidade',
+  management: 'Gestão & Governança',
+  agendamento: 'Agendamento',
+  relatorio: 'Relatório & Inteligência',
+  aprovacao: 'Aprovação de Conteúdo',
+  roteiro: 'Roteiro',
+  alinhamento_visual: 'Alinhamento Visual',
+  calendario_editorial: 'Calendário Editorial',
+  estudo_marca: 'Estudo de Marca',
+};
+
+/** Tipos criativos que exigem prévia/link/arquivo anexado antes de avançar na Revisão QA. */
+export const CREATIVE_DELIVERABLE_TYPES: ReadonlySet<string> = new Set([
+  'deliverable',
+  'design',
+  'video',
+  'copy',
+  'presentation',
+  'roteiro',
+  'estudo_marca',
+]);
+
+export function normalizeWorkItemType(raw: unknown): WorkItemType | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return 'task';
+  const aliasMap: Record<string, WorkItemType> = {
+    copywriting: 'copy',
+    meeting: 'reuniao',
+    report: 'relatorio',
+    approval: 'aprovacao',
+    scheduling: 'agendamento',
+  };
+  const mapped = aliasMap[cleaned] || cleaned;
+  return (CANONICAL_WORK_ITEM_TYPES as readonly string[]).includes(mapped)
+    ? (mapped as WorkItemType)
+    : null;
+}
+
+export function normalizeDeliverableUrl(rawUrl: unknown): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const u = rawUrl.trim();
+  if (!u || u.length > 2000) return null;
+  if (u.startsWith('/api/storage/file/') || u.startsWith('/uploads/')) return u;
+  if (/^https?:\/\/\S+$/i.test(u)) {
+    const match = u.match(/supabase\.co\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/);
+    if (match) return `/api/storage/file/${match[1]}/${match[2]}`;
+    return u;
+  }
+  return null;
+}
+
+export function isValidDeliverableUrl(rawUrl: unknown): boolean {
+  return normalizeDeliverableUrl(rawUrl) !== null;
+}
+
+export function deliverablesOf(item: { metadata?: Record<string, any> | null }): { label: string; url: string }[] {
+  const m = (item?.metadata || {}) as Record<string, any>;
+  const seen = new Set<string>();
+  const out: { label: string; url: string }[] = [];
+
+  const push = (rawUrl: unknown, rawLabel?: unknown) => {
+    const url = normalizeDeliverableUrl(rawUrl);
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    const label = typeof rawLabel === 'string' && rawLabel.trim() ? rawLabel.trim().slice(0, 120) : url;
+    out.push({ label, url });
+  };
+
+  if (Array.isArray(m.deliverables)) {
+    for (const d of m.deliverables) {
+      if (d && typeof d === 'object') push(d.url, d.label);
+    }
+  }
+  if (m.legacy_attachment_url) push(m.legacy_attachment_url, 'Material Principal Anexado');
+  if (Array.isArray(m.legacy_media_assets)) {
+    m.legacy_media_assets.forEach((asset: any, idx: number) => {
+      if (typeof asset === 'string') push(asset, `Mídia #${idx + 1}`);
+      else if (asset && typeof asset === 'object') {
+        push(asset.url || asset.publicUrl, asset.name || asset.label || `Mídia #${idx + 1}`);
+      }
+    });
+  }
+  if (Array.isArray(m.legacy_external_links)) {
+    m.legacy_external_links.forEach((lnk: any, idx: number) => {
+      if (typeof lnk === 'string') push(lnk, `Link Externo #${idx + 1}`);
+      else if (lnk && typeof lnk === 'object') {
+        push(lnk.url || lnk.href, lnk.title || lnk.label || `Link Externo #${idx + 1}`);
+      }
+    });
+  }
+  if (m.legacy_external_link) push(m.legacy_external_link, 'Link de Entrega');
+
+  return out;
+}
 
 export type WorkItemStatus = 
   | 'inbox' 
@@ -93,6 +228,10 @@ export interface TesseraWorkItem {
   id: string;
   organization_id: string;
   project_id?: string | null;
+  agency_id?: string | null;
+  subclient_id?: string | null;
+  cycle_id?: string | null;
+  depends_on_id?: string | null;
   parent_id?: string | null;
   type: WorkItemType;
   title: string;
@@ -132,6 +271,8 @@ export interface TesseraWorkItem {
   owner_avatar?: string | null;
   project_title?: string | null;
   client_name?: string | null;
+  agency_name?: string | null;
+  subclient_name?: string | null;
   checklist_total?: number;
   checklist_completed?: number;
 }

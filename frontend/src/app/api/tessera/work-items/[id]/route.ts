@@ -17,7 +17,7 @@ export async function GET(
     assertUuid(id);
 
     const [detail, members, projects] = await Promise.all([
-      getDetail(auth.organization.id, id, { id: auth.user.id, isManager: auth.isManager }),
+      getDetail(auth.organization.id, id, { id: auth.user.id, isManager: auth.isManager, role: auth.user.role }),
       listOrgMembers(auth.organization.id),
       listOrgProjects(),
     ]);

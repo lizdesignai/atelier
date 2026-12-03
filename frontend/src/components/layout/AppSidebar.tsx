@@ -461,9 +461,13 @@ export default function AppSidebar({ userRole, handleLogout, onHideSidebar }: Ap
           {/* MENU PARA EQUIPA DO ESTÚDIO */}
           {isTeamMember && (
             <>
-              {isManagerOrAdmin && (
-                <NavItem href="/tessera" icon={<VeronnaSymbol size={17} fillColor="currentColor" />} label="Tessera" collapsed={isCollapsed} active={pathname.startsWith('/tessera')} />
-              )}
+              <NavItem
+                href={isManagerOrAdmin ? '/tessera' : '/tessera/focus'}
+                icon={<VeronnaSymbol size={17} fillColor="currentColor" />}
+                label={isManagerOrAdmin ? 'Tessera' : 'Tessera · Focus'}
+                collapsed={isCollapsed}
+                active={pathname.startsWith('/tessera')}
+              />
               <NavItem href="/admin/jtbd" icon={<Crosshair size={18} strokeWidth={1.5} />} label="Focus" collapsed={isCollapsed} active={pathname === '/admin/jtbd' || pathname.startsWith('/admin/jtbd/')} />
               <NavItem href="/admin/gerenciamento" icon={<Compass size={18} strokeWidth={1.5} />} label="Presença" collapsed={isCollapsed} active={pathname === '/admin/gerenciamento' || pathname.startsWith('/admin/gerenciamento') || pathname === '/cockpit'} />
               <NavItem href="/admin/projetos" icon={<FolderKanban size={18} strokeWidth={1.5} />} label="Studio Veronna" collapsed={isCollapsed} active={pathname === '/admin/projetos' || pathname.startsWith('/admin/projetos/')} />
