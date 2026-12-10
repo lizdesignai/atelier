@@ -11,6 +11,8 @@ import {
 import { closeOpenSessionsForItem } from './tesseraSessions';
 import { applyLifecycleSideEffects, syncDeliverablesToAtelier } from './lifecycleBridge';
 import { validateTransition } from './stateMachine';
+import { loadRoutingContext } from './operationalDesk';
+import { evaluateAutoRouting } from './operationalRouting';
 import { can } from '@/lib/rbac';
 import { notifyManagementOnServer, notifyUserOnServer } from '@/lib/serverNotifications';
 import {
@@ -225,6 +227,7 @@ export interface CreateInput {
   title: unknown; description?: unknown; type?: unknown; priority?: unknown; status_id?: unknown;
   owner_id?: unknown; reviewer_id?: unknown; project_id?: unknown; due_at?: unknown; internal_due_at?: unknown;
   estimate_minutes?: unknown; acceptance_criteria?: unknown; client_visible?: unknown; stage_id?: unknown;
+  auto_route?: unknown;
 }
 
 export async function createItem(orgId: string, input: CreateInput, actor: Actor): Promise<TesseraWorkItem> {
@@ -256,7 +259,35 @@ export async function createItem(orgId: string, input: CreateInput, actor: Actor
   const due = parseDate(input.due_at ?? null, 'due_at');
   const internalDue = parseDate(input.internal_due_at ?? null, 'internal_due_at') ?? due;
   const estimate = input.estimate_minutes === undefined ? 60 : parseMinutes(input.estimate_minutes, 'estimate_minutes');
-  const status = ownerId ? 'ready' : 'inbox'; // regra: com responsável nasce "Pronto"; sem, vai para Inbox
+
+  let autoRoutedMeta: Record<string, string> | null = null;
+  let autoRoutedOwnerName: string | null = null;
+  if (!ownerId && input.auto_route !== false && input.status_id !== 'inbox' && (actor.isManager || Boolean(projectId))) {
+    try {
+      const ctx = await loadRoutingContext(orgId, projectId);
+      const decision = evaluateAutoRouting(
+        {
+          workType: type,
+          estimateMinutes: estimate,
+          projectId,
+          clientId: ctx.clientId,
+          policy: ctx.policy,
+        },
+        ctx.candidates,
+      );
+      if (decision.mode === 'assign' && decision.candidate) {
+        ownerId = decision.candidate.id;
+        autoRoutedOwnerName = decision.candidate.name;
+        autoRoutedMeta = { auto_routed_reason: decision.reason };
+      } else if (decision.hold_reason) {
+        autoRoutedMeta = { routing_hold_reason: decision.hold_reason };
+      }
+    } catch (routingErr) {
+      console.warn('[Tessera:createItem] Falha no roteamento automático (mantido em Entrada):', routingErr);
+    }
+  }
+
+  const status = ownerId ? 'ready' : 'inbox'; // regra: com responsável nasce "Pronto"; sem, vai para Entrada
   if (input.status_id !== undefined && input.status_id !== status) {
     throw badRequest('O status inicial é definido automaticamente (Inbox sem responsável, Pronto com responsável).');
   }
@@ -265,12 +296,12 @@ export async function createItem(orgId: string, input: CreateInput, actor: Actor
     `WITH ins AS (
        INSERT INTO public.tessera_work_items
          (organization_id, project_id, type, title, description, status_id, priority, owner_id, reviewer_id, created_by,
-          due_at, internal_due_at, estimate_minutes, acceptance_criteria, client_visible, stage_id)
-       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8::uuid, $9::uuid, $10::uuid, $11::timestamptz, $12::timestamptz, $13::int, $14, $15::boolean, $16)
+          due_at, internal_due_at, estimate_minutes, acceptance_criteria, client_visible, stage_id, metadata)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8::uuid, $9::uuid, $10::uuid, $11::timestamptz, $12::timestamptz, $13::int, $14, $15::boolean, $16, COALESCE($17::jsonb, '{}'::jsonb))
        RETURNING *),
      hist AS (
        INSERT INTO public.tessera_status_history (work_item_id, from_status, to_status, changed_by, reason, duration_seconds)
-       SELECT id, NULL, status_id, $10::uuid, 'Criação', 0 FROM ins),
+       SELECT id, NULL, status_id, $10::uuid, $18::text, 0 FROM ins),
      aud AS (
        INSERT INTO public.tessera_audit_events (organization_id, entity_type, entity_id, action, actor_id, changes)
        SELECT organization_id, 'work_item', id, 'create', $10::uuid, to_jsonb(ins) FROM ins)
@@ -282,9 +313,29 @@ export async function createItem(orgId: string, input: CreateInput, actor: Actor
       typeof input.acceptance_criteria === 'string' ? input.acceptance_criteria.slice(0, 4000) : null,
       input.client_visible === true,
       typeof input.stage_id === 'string' ? input.stage_id.slice(0, 100) : null,
+      autoRoutedMeta ? JSON.stringify(autoRoutedMeta) : null,
+      autoRoutedOwnerName ? `Criação com roteamento automático (${autoRoutedOwnerName})` : 'Criação',
     ],
   );
   const created = await fetchItem(orgId, (rows[0] as { id: string }).id);
+
+  if (autoRoutedOwnerName && created.owner_id) {
+    await sqlClient().query(
+      `INSERT INTO public.tessera_audit_events (organization_id, entity_type, entity_id, action, actor_id, changes)
+       VALUES ($1::uuid, 'work_item', $2::uuid, 'auto_routed', $3::uuid, $4::jsonb);`,
+      [
+        orgId,
+        created.id,
+        actor.id,
+        JSON.stringify({
+          title: created.title,
+          owner_id: created.owner_id,
+          owner_name: autoRoutedOwnerName,
+          reason: autoRoutedMeta?.auto_routed_reason || '',
+        }),
+      ],
+    ).catch(err => console.warn('[Tessera:createItem] Falha ao gravar auditoria auto_routed:', err));
+  }
 
   try {
     const projectName = created.project_title || created.client_name || 'Studio Veronna';

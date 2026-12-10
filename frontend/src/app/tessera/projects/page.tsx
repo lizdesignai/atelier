@@ -30,6 +30,10 @@ import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { NewWorkItemModal } from '@/components/tessera/NewWorkItemModal';
 import { ClientBriefModal } from '@/components/tessera/ClientBriefModal';
 import { DecomposeModal } from '@/components/tessera/DecomposeModal';
+import { MemberWorkProfileModal } from '@/components/tessera/MemberWorkProfileModal';
+import { PortfolioViewsSection } from '@/components/tessera/PortfolioViewsSection';
+import { ProjectHealthModal } from '@/components/tessera/ProjectHealthModal';
+import type { OperationalMemberLoad, OperationalProjectHealth } from '@/lib/tessera/operationalDesk';
 import { CANONICAL_STATUSES } from '@/lib/tessera/stateMachine';
 import type { TesseraWorkItem, WorkItemStatus } from '@/lib/tessera/types';
 import type { OrgMember, OrgProject } from '@/lib/tessera/itemQueries';
@@ -83,6 +87,10 @@ export default function TesseraProjectsPage() {
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [briefModalProject, setBriefModalProject] = useState<{ id: string; name: string } | null>(null);
   const [decomposeModalProjectId, setDecomposeModalProjectId] = useState<string | null>(null);
+  const [projectsHealth, setProjectsHealth] = useState<OperationalProjectHealth[]>([]);
+  const [team, setTeam] = useState<OperationalMemberLoad[]>([]);
+  const [healthModalProject, setHealthModalProject] = useState<OperationalProjectHealth | null>(null);
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
 
   // Calendar month navigation
@@ -103,13 +111,21 @@ export default function TesseraProjectsPage() {
       if (includeClosed) qs.set('include_closed', 'true');
       if (searchQ.trim()) qs.set('q', searchQ.trim());
 
-      const res = await fetch(`/api/tessera/work-items?${qs.toString()}`);
+      const [res, opsRes] = await Promise.all([
+        fetch(`/api/tessera/work-items?${qs.toString()}`),
+        fetch('/api/tessera/operations').catch(() => null),
+      ]);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Falha ao carregar quadro.');
       setItems(data.items || []);
       setWipLimits(data.wip_limits || {});
       setMembers(data.members || []);
       setProjects(data.projects || []);
+      if (opsRes && opsRes.ok) {
+        const ops = await opsRes.json();
+        setProjectsHealth(ops.projects_health || []);
+        setTeam(ops.team || []);
+      }
     } catch (err: any) {
       setBannerError(err.message || 'Erro de comunicação.');
     } finally {
@@ -176,13 +192,13 @@ export default function TesseraProjectsPage() {
         <div>
           <h2 className="font-elegant text-2xl text-[var(--color-atelier-grafite)] flex items-center gap-3">
             <FolderKanban className="w-5 h-5 text-[var(--tess-accent-text)]" />
-            <span>Core Work & Carteira Unificada</span>
+            <span>Projetos e Clientes</span>
             <span className="text-xs font-roboto tabular-nums font-normal text-[var(--color-atelier-grafite)]/70 px-2 py-0.5 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/12">
-              {items.length} itens
+              {items.length} demandas
             </span>
           </h2>
           <p className="text-xs text-[var(--color-atelier-grafite)]/70 mt-1">
-            Múltiplas visualizações sobre a mesma fonte canônica de verdade — Kanban com limites de WIP, Lista, Calendário e Carteira.
+            Acompanhe as entregas em quadro, lista ou calendário, ou veja a saúde por projeto, cliente e colaborador.
           </p>
         </div>
 
@@ -195,7 +211,7 @@ export default function TesseraProjectsPage() {
               }`}
             >
               <Columns3 className="w-3.5 h-3.5" />
-              <span>Kanban (WIP)</span>
+              <span>Quadro</span>
             </button>
             <button
               onClick={() => setViewMode('list')}
@@ -204,7 +220,7 @@ export default function TesseraProjectsPage() {
               }`}
             >
               <List className="w-3.5 h-3.5" />
-              <span>Lista / Tabela</span>
+              <span>Lista</span>
             </button>
             <button
               onClick={() => setViewMode('calendar')}
@@ -222,7 +238,7 @@ export default function TesseraProjectsPage() {
               }`}
             >
               <Briefcase className="w-3.5 h-3.5" />
-              <span>Carteira ({projects.length})</span>
+              <span>Projetos e Clientes ({projects.length})</span>
             </button>
           </div>
 
@@ -250,7 +266,7 @@ export default function TesseraProjectsPage() {
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--tess-accent)] hover:bg-[var(--tess-accent-hover)] text-[var(--tess-on-accent)] font-semibold text-xs transition"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Novo Item</span>
+            <span>Nova Demanda</span>
           </button>
 
           <button
@@ -639,71 +655,27 @@ export default function TesseraProjectsPage() {
             </div>
           )}
 
-          {/* 4. CARTEIRA DE PROJETOS */}
+          {/* 4. CARTEIRA POR PROJETO, CLIENTE E COLABORADOR */}
           {viewMode === 'portfolio' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {projects.map(p => {
-                const projItems = items.filter(i => i.project_id === p.id);
-                const blockedCount = projItems.filter(i => i.blocked_at).length;
-                return (
-                  <div
-                    key={p.id}
-                    className="p-5 tess-card space-y-3 flex flex-col justify-between"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-roboto tabular-nums uppercase tracking-[0.18em] text-[var(--tess-accent-text)] font-semibold px-2 py-0.5 rounded bg-[var(--tess-accent)]/10 border border-[var(--tess-accent)]/30">
-                          {p.service_type}
-                        </span>
-                        <span className="text-[11px] text-[var(--color-atelier-grafite)]/70">
-                          {projItems.length} itens ({blockedCount} bloq.)
-                        </span>
-                      </div>
-                      <h3 className="text-sm font-semibold text-[var(--color-atelier-grafite)]">{p.title}</h3>
-                      <p className="text-xs text-[var(--color-atelier-grafite)]/70">Cliente: {p.client_name}</p>
-                    </div>
-
-                    <div className="pt-3 border-t border-[var(--color-atelier-grafite)]/12 flex items-center justify-between text-xs">
-                      <span className="text-[var(--color-atelier-grafite)]/70">
-                        Fase: <strong className="text-[var(--color-atelier-grafite)]">{p.stage_label}</strong>
-                      </span>
-                      <button
-                        onClick={() => {
-                          setFilterProject(p.id);
-                          setViewMode('kanban');
-                        }}
-                        className="text-[var(--tess-accent-text)] hover:underline font-medium"
-                      >
-                        Filtrar Quadro →
-                      </button>
-                    </div>
-
-                    {/* Ações Inteligentes do Copiloto */}
-                    <div className="pt-2 flex items-center gap-2 border-t border-[var(--color-atelier-grafite)]/10 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setBriefModalProject({ id: p.id, name: p.title || p.client_name })}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 font-semibold text-[11px] transition-colors"
-                        title="Gerar boletim de status factual para WhatsApp"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>Boletim Cliente</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDecomposeModalProjectId(p.id)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-[var(--tess-accent)]/10 text-[var(--tess-accent-text)] hover:bg-[var(--tess-accent)]/20 font-semibold text-[11px] transition-colors"
-                        title="Decompor reunião ou notas em demandas calibradas"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Decompor com IA</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <PortfolioViewsSection
+              projects={projects}
+              members={members}
+              items={items}
+              projectsHealth={projectsHealth}
+              team={team}
+              onFilterProject={projectId => {
+                setFilterProject(projectId);
+                setViewMode('kanban');
+              }}
+              onFilterOwner={ownerId => {
+                setFilterOwner(ownerId);
+                setViewMode('kanban');
+              }}
+              onOpenHealth={project => setHealthModalProject(project)}
+              onOpenBrief={proj => setBriefModalProject(proj)}
+              onOpenDecompose={projectId => setDecomposeModalProjectId(projectId)}
+              onEditMemberProfile={memberId => setEditingMemberId(memberId)}
+            />
           )}
         </>
       )}
@@ -745,6 +717,24 @@ export default function TesseraProjectsPage() {
           onSuccess={loadBoard}
         />
       )}
+
+      <ProjectHealthModal
+        project={healthModalProject}
+        items={items}
+        onClose={() => setHealthModalProject(null)}
+        onOpenBoard={projectId => {
+          setFilterProject(projectId);
+          setViewMode('kanban');
+        }}
+        onOpenItem={itemId => setSelectedItemId(itemId)}
+      />
+
+      <MemberWorkProfileModal
+        isOpen={Boolean(editingMemberId)}
+        memberId={editingMemberId}
+        onClose={() => setEditingMemberId(null)}
+        onSaved={loadBoard}
+      />
     </div>
   );
 }

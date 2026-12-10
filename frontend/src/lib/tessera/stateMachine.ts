@@ -1,4 +1,5 @@
 // src/lib/tessera/stateMachine.ts
+import { SIMPLE_STATUS_LABELS } from './simpleLexicon';
 import { WorkItemStatus } from './types';
 
 export interface TransitionValidation {
@@ -71,17 +72,7 @@ export function validateTransition(
 }
 
 export function getStatusLabel(status: WorkItemStatus): string {
-  switch (status) {
-    case 'inbox': return 'Inbox';
-    case 'ready': return 'Pronto';
-    case 'in_progress': return 'Em Execução';
-    case 'internal_review': return 'Em Revisão QA';
-    case 'client_approval': return 'Aguardando Cliente';
-    case 'scheduled': return 'Agendado';
-    case 'done': return 'Concluído';
-    case 'canceled': return 'Cancelado';
-    default: return status;
-  }
+  return SIMPLE_STATUS_LABELS[status] || status;
 }
 
 export function getStatusTone(status: WorkItemStatus): {

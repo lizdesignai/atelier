@@ -3,6 +3,7 @@
 import { getDb } from '@/lib/db';
 import { notFound } from './errors';
 import { deliverablesOf, isValidDeliverableUrl, type TesseraWorkItem } from './types';
+import { resolveOperationalPolicy, type OperationalPolicy } from './operationalPolicy';
 
 export { deliverablesOf, isValidDeliverableUrl };
 
@@ -49,6 +50,7 @@ export interface OrgSettings {
   workDays: number[];
   timezone: string;
   wipLimits: Record<string, number>;
+  operationalPolicy: OperationalPolicy;
 }
 
 export async function getOrgSettings(orgId: string): Promise<OrgSettings> {
@@ -64,6 +66,7 @@ export async function getOrgSettings(orgId: string): Promise<OrgSettings> {
     workDays: Array.isArray(s.work_days) && s.work_days.length ? s.work_days.map(Number) : [1, 2, 3, 4, 5],
     timezone: row?.timezone || 'America/Sao_Paulo',
     wipLimits: s.wip_limits && typeof s.wip_limits === 'object' ? s.wip_limits : {},
+    operationalPolicy: resolveOperationalPolicy(s.operational_policy),
   };
 }
 

@@ -32,15 +32,16 @@ const ALLOWED_ROLES = ['admin', 'gestor', 'colaborador'];
 const MANAGER_ROLES = new Set(['admin', 'gestor']);
 
 const MANAGER_NAV_ITEMS = [
-  { label: 'Centro de Comando', path: '/tessera', icon: LayoutDashboard },
-  { label: 'Meu Focus', path: '/tessera/focus', icon: CheckSquare },
-  { label: 'Projetos & Carteira', path: '/tessera/projects', icon: FolderKanban },
-  { label: 'Revisão & QA', path: '/tessera/reviews', icon: Inbox },
-  { label: 'Inteligência & Economia', path: '/tessera/productivity', icon: Activity },
+  { label: 'Central de Operações', path: '/tessera', icon: LayoutDashboard },
+  { label: 'Meu Dia', path: '/tessera/focus', icon: CheckSquare },
+  { label: 'Projetos e Clientes', path: '/tessera/projects', icon: FolderKanban },
+  { label: 'Equipe', path: '/tessera/workload', icon: Users },
+  { label: 'Revisões', path: '/tessera/reviews', icon: Inbox },
+  { label: 'Desempenho e Finanças', path: '/tessera/productivity', icon: Activity },
 ];
 
 const COLLABORATOR_NAV_ITEMS = [
-  { label: 'Meu Focus', path: '/tessera/focus', icon: CheckSquare },
+  { label: 'Meu Dia', path: '/tessera/focus', icon: CheckSquare },
   { label: 'Minhas Entregas', path: '/tessera/projects', icon: FolderKanban },
 ];
 
@@ -134,9 +135,9 @@ export const TesseraShell: React.FC<TesseraShellProps> = ({ children }) => {
             />
           </div>
           <div className="min-w-0">
-            <span className="tess-eyebrow block truncate">Studio Veronna · Sistema Operacional</span>
+            <span className="tess-eyebrow block truncate">Studio Veronna · Operação</span>
             <h1 className="font-elegant text-3xl md:text-4xl leading-none mt-1 text-[var(--color-atelier-grafite)]">
-              Tessera <span className="italic text-xl md:text-2xl align-middle text-[var(--tess-bordo)]">gestão &amp; criação</span>
+              Tessera <span className="italic text-xl md:text-2xl align-middle text-[var(--tess-bordo)]">gestão simples &amp; entregas</span>
             </h1>
           </div>
         </div>
@@ -172,7 +173,7 @@ export const TesseraShell: React.FC<TesseraShellProps> = ({ children }) => {
             className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--tess-accent)] hover:bg-[var(--tess-accent-hover)] text-[var(--tess-on-accent)] font-bold text-xs tracking-wide shadow-[0_10px_24px_-8px_var(--tess-accent)] transition-all active:scale-95"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Novo Item</span>
+            <span>Nova Demanda</span>
           </button>
         </div>
       </header>

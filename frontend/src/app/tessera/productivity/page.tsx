@@ -24,6 +24,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { MemberWorkProfileModal } from '@/components/tessera/MemberWorkProfileModal';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { WORK_ITEM_TYPE_LABELS, type WorkItemType } from '@/lib/tessera/types';
 import type {
@@ -37,11 +38,11 @@ import type {
 type IntelTab = 'flow' | 'retainers' | 'fixed' | 'workforce' | 'timesheet';
 
 const TABS: Array<{ id: IntelTab; label: string; icon: React.ComponentType<any> }> = [
-  { id: 'flow', label: 'Pulso & Fluxo (P50/P85)', icon: Zap },
-  { id: 'retainers', label: 'Retainers & WL (MRR)', icon: DollarSign },
-  { id: 'fixed', label: 'Projetos Fechados & P85', icon: FolderKanban },
-  { id: 'workforce', label: 'Capacidade SPI & Equipe', icon: Users },
-  { id: 'timesheet', label: 'Timesheet & Custo da Demanda', icon: Clock },
+  { id: 'flow', label: 'Ritmo e Prazos', icon: Zap },
+  { id: 'retainers', label: 'Contratos Mensais', icon: DollarSign },
+  { id: 'fixed', label: 'Projetos por Escopo', icon: FolderKanban },
+  { id: 'workforce', label: 'Carga e Equipe', icon: Users },
+  { id: 'timesheet', label: 'Horas e Custos', icon: Clock },
 ];
 
 function formatBRL(v: number): string {
@@ -84,13 +85,7 @@ export default function TesseraProductivityPage() {
   const [tsSubView, setTsSubView] = useState<'collaborators' | 'demands' | 'timeline'>('collaborators');
   const [isTsLoading, setIsTsLoading] = useState(false);
 
-  // Modal de calibração de membro (Capacidade, Buffer e Custo-Hora)
-  const [editingMember, setEditingMember] = useState<WorkforceMemberRow | null>(null);
-  const [capInput, setCapInput] = useState('30');
-  const [bufInput, setBufInput] = useState('0');
-  const [rateInput, setRateInput] = useState('');
-  const [salaryInput, setSalaryInput] = useState('');
-  const [isSavingCalibration, setIsSavingCalibration] = useState(false);
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
 
   const loadIntelligence = useCallback(async () => {
     setIsLoading(true);
@@ -132,45 +127,6 @@ export default function TesseraProductivityPage() {
       loadTimesheet();
     }
   }, [activeTab, loadTimesheet]);
-
-  const openCalibration = (m: WorkforceMemberRow) => {
-    setEditingMember(m);
-    setCapInput(String(m.weekly_capacity_hours || 30));
-    setBufInput(String(m.deadline_buffer_days || 0));
-    setRateInput(m.hourly_cost_rate !== undefined ? String(m.hourly_cost_rate) : '');
-    setSalaryInput(m.monthly_base_salary ? String(m.monthly_base_salary) : '');
-  };
-
-  const handleSaveCalibration = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingMember) return;
-    setIsSavingCalibration(true);
-    try {
-      const payload: Record<string, any> = {
-        user_id: editingMember.id,
-        weekly_capacity_hours: Number(capInput),
-        deadline_buffer_days: Number(bufInput),
-      };
-      if (data?.can_view_salaries) {
-        if (rateInput.trim() !== '') payload.hourly_cost_rate = Number(rateInput);
-        if (salaryInput.trim() !== '') payload.monthly_base_salary = Number(salaryInput);
-      }
-
-      const res = await fetch('/api/tessera/intelligence', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Falha ao salvar calibração.');
-      setEditingMember(null);
-      await loadIntelligence();
-    } catch (err: any) {
-      alert(err.message || 'Erro ao salvar.');
-    } finally {
-      setIsSavingCalibration(false);
-    }
-  };
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-200">
@@ -705,11 +661,11 @@ export default function TesseraProductivityPage() {
 
                       <button
                         type="button"
-                        onClick={() => openCalibration(m)}
+                        onClick={() => setEditingMemberId(m.id)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl tess-surface border border-[var(--color-atelier-grafite)]/15 text-[11px] font-medium text-[var(--color-atelier-grafite)]/80 hover:text-[var(--color-atelier-grafite)] transition"
                       >
                         <Sliders className="w-3 h-3" />
-                        <span>Calibrar</span>
+                        <span>Editar perfil</span>
                       </button>
                     </div>
 
@@ -1351,123 +1307,12 @@ export default function TesseraProductivityPage() {
         </>
       ) : null}
 
-      {/* Modal de Calibração de Capacidade & Custo-Hora */}
-      {editingMember && (
-        <div
-          className="fixed inset-0 z-[100001] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md"
-          onClick={() => setEditingMember(null)}
-        >
-          <div
-            className="w-full max-w-md tess-solid rounded-[2rem] p-6 space-y-4"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[var(--color-atelier-grafite)]">
-                Calibrar Parâmetros: {editingMember.name}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingMember(null)}
-                className="text-[var(--color-atelier-grafite)]/55 hover:text-[var(--color-atelier-grafite)]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveCalibration} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-[var(--color-atelier-grafite)]/80 mb-1">
-                    Capacidade Semanal (h)
-                  </label>
-                  <input
-                    type="number"
-                    min={5}
-                    max={60}
-                    step={1}
-                    required
-                    value={capInput}
-                    onChange={e => setCapInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-[var(--color-atelier-grafite)]/80 mb-1">
-                    Buffer Interno (dias)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={10}
-                    step={1}
-                    required
-                    value={bufInput}
-                    onChange={e => setBufInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15"
-                  />
-                </div>
-              </div>
-
-              {data?.can_view_salaries && (
-                <div className="pt-2 border-t border-[var(--color-atelier-grafite)]/12 space-y-3">
-                  <p className="text-[11px] text-[var(--color-atelier-grafite)]/65">
-                    Exclusivo Admin · Grava diretamente em <code className="font-mono">fin_cost_rates</code> para cálculo de Unit Economics.
-                  </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-medium text-[var(--color-atelier-grafite)]/80 mb-1">
-                        Custo-Hora Direto (R$/h)
-                      </label>
-                      <input
-                        type="number"
-                        min={10}
-                        max={1000}
-                        step="0.5"
-                        value={rateInput}
-                        onChange={e => setRateInput(e.target.value)}
-                        placeholder="Ex: 65"
-                        className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-medium text-[var(--color-atelier-grafite)]/80 mb-1">
-                        Remuneração Mensal (R$)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100000}
-                        step="50"
-                        value={salaryInput}
-                        onChange={e => setSalaryInput(e.target.value)}
-                        placeholder="Opcional"
-                        className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--color-atelier-grafite)]/12">
-                <button
-                  type="button"
-                  onClick={() => setEditingMember(null)}
-                  className="px-3 py-1.5 rounded-xl text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingCalibration}
-                  className="px-4 py-1.5 rounded-xl bg-[var(--tess-accent)] hover:bg-[var(--tess-accent-hover)] text-[var(--tess-on-accent)] font-semibold"
-                >
-                  {isSavingCalibration ? 'Salvando...' : 'Salvar Calibração'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <MemberWorkProfileModal
+        isOpen={Boolean(editingMemberId)}
+        memberId={editingMemberId}
+        onClose={() => setEditingMemberId(null)}
+        onSaved={loadIntelligence}
+      />
 
       <TaskDrawer
         itemId={drawerItemId}

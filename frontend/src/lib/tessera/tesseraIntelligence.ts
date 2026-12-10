@@ -105,6 +105,7 @@ export interface WorkforceMemberRow {
   role: string;
   cargo: string | null;
   avatar_url: string | null;
+  skills: string[];
   weekly_capacity_hours: number;
   deadline_buffer_days: number;
   hours_today: number;
@@ -197,6 +198,7 @@ export async function getIntelligenceDashboard(
        p.base_salary,
        COALESCE(p.deadline_buffer_days, 0)::int AS deadline_buffer_days,
        COALESCE(m.weekly_capacity_hours, 30)::numeric AS weekly_capacity_hours,
+       COALESCE(m.skills, ARRAY[]::text[]) AS skills,
        cr.hourly_rate AS fin_hourly_rate,
        cr.monthly_base_salary AS fin_monthly_salary,
        cr.overhead_multiplier AS fin_overhead
@@ -767,6 +769,7 @@ export async function getIntelligenceDashboard(
       role: m.role,
       cargo: m.cargo || null,
       avatar_url: m.avatar_url || null,
+      skills: Array.isArray(m.skills) ? m.skills : [],
       weekly_capacity_hours: weeklyCap,
       deadline_buffer_days: Number(m.deadline_buffer_days || 0),
       hours_today: hoursToday,
@@ -833,6 +836,7 @@ export interface UpdateMemberCalibrationInput {
   deadline_buffer_days?: unknown;
   hourly_cost_rate?: unknown;
   monthly_base_salary?: unknown;
+  skills?: unknown;
 }
 
 /**
@@ -852,18 +856,24 @@ export async function updateMemberCalibration(
   );
   if (!memberRows.length) throw badRequest('Membro não encontrado.');
   const targetRole = memberRows[0].role as string;
+  let skills: string[] | undefined;
+  if (input.skills !== undefined) {
+    if (!Array.isArray(input.skills)) throw badRequest('skills deve ser uma lista de especialidades.');
+    skills = Array.from(new Set(input.skills.filter((skill): skill is string => typeof skill === 'string').map(skill => skill.trim().toLowerCase()).filter(skill => skill.length >= 2 && skill.length <= 60))).slice(0, 20);
+  }
 
-  if (input.weekly_capacity_hours !== undefined) {
-    const cap = Number(input.weekly_capacity_hours);
-    if (!Number.isFinite(cap) || cap < 5 || cap > 60) {
+  if (input.weekly_capacity_hours !== undefined || skills !== undefined) {
+    const cap = input.weekly_capacity_hours === undefined ? null : Number(input.weekly_capacity_hours);
+    if (cap !== null && (!Number.isFinite(cap) || cap < 5 || cap > 60)) {
       throw badRequest('weekly_capacity_hours deve estar entre 5 e 60 horas.');
     }
     await sql.query(
-      `INSERT INTO public.tessera_memberships (organization_id, user_id, role, weekly_capacity_hours)
-       VALUES ($1::uuid, $2::uuid, $3::text, $4::numeric)
+      `INSERT INTO public.tessera_memberships (organization_id, user_id, role, weekly_capacity_hours, skills)
+       VALUES ($1::uuid, $2::uuid, $3::text, COALESCE($4::numeric, 30), COALESCE($5::text[], ARRAY[]::text[]))
        ON CONFLICT (organization_id, user_id) DO UPDATE
-         SET weekly_capacity_hours = EXCLUDED.weekly_capacity_hours, updated_at = NOW();`,
-      [orgId, input.user_id, targetRole === 'admin' ? 'admin' : targetRole === 'gestor' ? 'gestor' : 'colaborador', cap],
+         SET weekly_capacity_hours = COALESCE($4::numeric, public.tessera_memberships.weekly_capacity_hours),
+             skills = COALESCE($5::text[], public.tessera_memberships.skills), updated_at = NOW();`,
+      [orgId, input.user_id, targetRole === 'admin' ? 'admin' : targetRole === 'gestor' ? 'gestor' : 'colaborador', cap, skills],
     );
   }
 

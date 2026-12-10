@@ -1,198 +1,205 @@
-// src/app/tessera/workload/page.tsx
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users, Clock, Flame, Calendar, CheckCircle2, AlertTriangle, Briefcase, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Briefcase, CalendarOff, CheckCircle2, RefreshCw, Sliders, Users } from 'lucide-react';
+import { MemberWorkProfileModal } from '@/components/tessera/MemberWorkProfileModal';
+import type { OperationalDeskPayload } from '@/lib/tessera/operationalDesk';
+import { WORK_SPECIALTY_OPTIONS } from '@/lib/tessera/workProfile';
+
+const SPECIALTY_LABEL = new Map(WORK_SPECIALTY_OPTIONS.map(o => [o.id, o.label]));
 
 export default function TesseraWorkloadPage() {
-  const [members, setMembers] = useState<any[]>([]);
-  const [tasks, setTasks] = useState<any[]>([]);
+  const [data, setData] = useState<OperationalDeskPayload | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/tessera/operations');
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Não foi possível carregar a equipe.');
+      setData(json as OperationalDeskPayload);
+    } catch (err: any) {
+      setError(err?.message || 'Erro de comunicação.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    // Buscar membros e demandas da organização (suporta envelope { data: { teamData, tasksData } })
-    fetch('/api/jtbd/data')
-      .then(res => res.json())
-      .then(raw => {
-        const payload = raw?.data || raw || {};
-        setMembers(payload.teamData || payload.team || []);
-        setTasks(payload.tasksData || payload.tasks || []);
-      })
-      .catch(console.error)
-      .finally(() => setIsLoading(false));
-  }, []);
+    load();
+  }, [load]);
+
+  const team = data?.team ?? [];
+  const warningPct = data?.policy.capacity_warning_pct ?? 85;
+  const overloadedCount = team.filter(m => m.utilization_pct >= warningPct).length;
+  const withSpaceCount = team.filter(m => !m.is_absent_today && m.utilization_pct < (data?.policy.sustainable_utilization_min_pct ?? 60)).length;
+  const absentCount = team.filter(m => m.is_absent_today).length;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in duration-200">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--color-atelier-grafite)]/12">
         <div>
-          <span className="tess-eyebrow">Tessera Intelligence · Operações</span>
+          <span className="tess-eyebrow">Tessera · Pessoas e Carga</span>
           <h2 className="font-elegant text-2xl md:text-3xl text-[var(--color-atelier-grafite)] flex items-center gap-3 mt-1">
             <Users className="w-6 h-6 text-[var(--tess-bordo)]" />
-            <span>Capacidade &amp; Workload da Equipe</span>
+            <span>Equipe, Carga e Projetos Atribuídos</span>
           </h2>
           <p className="text-xs text-[var(--color-atelier-grafite)]/70 mt-1">
-            Monitoramento de esforço ativo contra capacidade semanal (SLA de 6.0h/dia útil), evitando sobrecargas e desequilíbrios.
+            Mesma base oficial da Central de Operações: acompanhe disponibilidade, carteira de clientes/projetos e edite o Perfil de Trabalho.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="tess-card px-4 py-2 flex items-center gap-2 rounded-2xl text-xs">
-            <Briefcase size={16} className="text-[var(--color-atelier-terracota)]" />
-            <span className="text-[var(--color-atelier-grafite)]/60 font-medium">Demandas Ativas:</span>
-            <strong className="text-[var(--color-atelier-grafite)] font-bold">
-              {tasks.filter(t => t.status !== 'completed' && t.status !== 'archived').length}
-            </strong>
-          </div>
+        <button type="button" onClick={load} disabled={isLoading} className="inline-flex items-center gap-1.5 px-3.5 py-2 tess-card text-xs">
+          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Atualizar
+        </button>
+      </div>
+
+      {/* Resumo rápido */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="p-4 tess-card">
+          <p className="text-[11px] text-[var(--color-atelier-grafite)]/65">Pessoas na equipe</p>
+          <p className="text-2xl font-bold mt-1">{team.length}</p>
+        </div>
+        <div className="p-4 tess-card">
+          <p className="text-[11px] text-rose-700">Com carga alta</p>
+          <p className="text-2xl font-bold text-rose-700 mt-1">{overloadedCount}</p>
+        </div>
+        <div className="p-4 tess-card">
+          <p className="text-[11px] text-emerald-700">Com espaço nesta semana</p>
+          <p className="text-2xl font-bold text-emerald-700 mt-1">{withSpaceCount}</p>
+        </div>
+        <div className="p-4 tess-card">
+          <p className="text-[11px] text-amber-700">Em ausência hoje</p>
+          <p className="text-2xl font-bold text-amber-700 mt-1">{absentCount}</p>
         </div>
       </div>
 
+      {error && (
+        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700">{error}</div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {isLoading ? (
+        {isLoading && !data ? (
           <div className="col-span-full py-16 text-center text-xs text-[var(--color-atelier-grafite)]/55">
-            Carregando capacidade e distribuição de trabalho...
+            Carregando equipe e atribuições...
           </div>
-        ) : members.length === 0 ? (
+        ) : team.length === 0 ? (
           <div className="col-span-full py-16 text-center text-xs text-[var(--color-atelier-grafite)]/55">
-            Nenhum membro ativo mapeado.
+            Nenhum colaborador ativo encontrado.
           </div>
         ) : (
-          members.map(m => {
-            const memberTasks = tasks.filter(
-              t => t.assigned_to === m.id && t.status !== 'completed' && t.status !== 'archived'
-            );
-            const sevenDaysAheadMs = Date.now() + 7 * 86_400_000;
-            const weeklyTasks = memberTasks.filter(t => {
-              if (t.status === 'in_progress' || t.status === 'review' || t.urgency) return true;
-              const due = t.internal_deadline || t.deadline;
-              if (!due) return true;
-              return new Date(due).getTime() <= sevenDaysAheadMs;
-            });
-            const futureTasksCount = Math.max(0, memberTasks.length - weeklyTasks.length);
-
-            const plannedMinutes = weeklyTasks.reduce(
-              (acc, t) => acc + (t.estimated_minutes || t.estimated_time || 60),
-              0
-            );
-            const plannedHours = (plannedMinutes / 60).toFixed(1);
-            const capacityHours = Number(m.weekly_capacity_hours) || 30.0;
-            const rawPct = Math.round((plannedMinutes / (capacityHours * 60)) * 100);
-            const pct = Math.min(rawPct, 100);
-
-            const isOverloaded = rawPct > 85;
-            const isHigh = rawPct >= 65 && !isOverloaded;
-
-            const reviewCount = memberTasks.filter(t => t.status === 'review').length;
-            const inProgressCount = memberTasks.filter(
-              t => t.status === 'in_progress' || (t.status === 'pending' && t.started_at)
-            ).length;
+          team.map(m => {
+            const isOverloaded = m.utilization_pct >= warningPct;
+            const isHigh = m.utilization_pct >= 65 && !isOverloaded;
+            const statusLabel = m.is_absent_today ? 'Ausente' : isOverloaded ? 'Sobrecarregado' : isHigh ? 'Carga alta' : 'Equilibrado';
+            const statusTone = m.is_absent_today
+              ? 'bg-amber-100 text-amber-800'
+              : isOverloaded
+                ? 'bg-rose-100 text-rose-700'
+                : isHigh
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-emerald-100 text-emerald-700';
 
             return (
               <div key={m.id} className="p-5 tess-card space-y-4 rounded-3xl flex flex-col justify-between">
-                <div>
+                <div className="space-y-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-full bg-[var(--color-atelier-grafite)]/[0.07] border border-[var(--color-atelier-grafite)]/20 flex items-center justify-center font-medium text-xs text-[var(--color-atelier-grafite)] shrink-0 overflow-hidden shadow-xs">
-                        {m.avatar_url ? (
-                          <img src={m.avatar_url} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          m.nome?.charAt(0) || 'C'
-                        )}
+                      <div className="w-11 h-11 rounded-full bg-[var(--color-atelier-grafite)]/[0.07] border border-[var(--color-atelier-grafite)]/20 flex items-center justify-center font-medium text-xs shrink-0 overflow-hidden">
+                        {m.avatar_url ? <img src={m.avatar_url} alt="" className="w-full h-full object-cover" /> : m.name.charAt(0)}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-[var(--color-atelier-grafite)] truncate">{m.nome}</h3>
-                        <p className="text-xs text-[var(--color-atelier-grafite)]/60 capitalize truncate">
-                          {m.cargo || m.role}
-                        </p>
+                        <h3 className="text-sm font-bold text-[var(--color-atelier-grafite)] truncate">{m.name}</h3>
+                        <p className="text-xs text-[var(--color-atelier-grafite)]/60 capitalize truncate">{m.cargo || m.role}</p>
                       </div>
                     </div>
-
-                    <span
-                      className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shrink-0 ${
-                        isOverloaded
-                          ? 'bg-rose-100 text-rose-700'
-                          : isHigh
-                          ? 'bg-amber-100 text-amber-700'
-                          : 'bg-emerald-100 text-emerald-700'
-                      }`}
-                    >
-                      {isOverloaded ? 'Sobrecarga' : isHigh ? 'Carga Alta' : 'Saudável'}
-                    </span>
+                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 ${statusTone}`}>{statusLabel}</span>
                   </div>
 
-                  {/* Estatísticas Numéricas */}
-                  <div className="space-y-2 pt-4 mt-3 border-t border-[var(--color-atelier-grafite)]/10 text-xs">
-                    <div className="flex justify-between text-[var(--color-atelier-grafite)]/70">
-                      <span>Capacidade Semanal:</span>
-                      <strong className="text-[var(--color-atelier-grafite)] font-roboto tabular-nums">
-                        {capacityHours.toFixed(1)}h
-                      </strong>
+                  <div>
+                    <div className="flex items-center justify-between text-xs mb-1.5">
+                      <span className="text-[var(--color-atelier-grafite)]/70">Carga da semana</span>
+                      <span className="font-bold">{Math.round((m.planned_minutes / 60) * 10) / 10}h / {m.weekly_capacity_hours}h ({m.utilization_pct}%)</span>
                     </div>
-
-                    <div className="flex justify-between text-[var(--color-atelier-grafite)]/70">
-                      <span>Carga da Semana (7d):</span>
-                      <strong className="text-[var(--color-atelier-grafite)] font-roboto tabular-nums">
-                        {plannedHours}h ({weeklyTasks.length} {weeklyTasks.length === 1 ? 'demanda' : 'demandas'})
-                      </strong>
+                    <div className="h-2 rounded-full bg-[var(--color-atelier-grafite)]/10 overflow-hidden">
+                      <div className={`h-full rounded-full ${isOverloaded ? 'bg-rose-500' : isHigh ? 'bg-amber-500' : 'bg-[var(--tess-accent)]'}`} style={{ width: `${Math.min(m.utilization_pct, 100)}%` }} />
                     </div>
-
-                    {futureTasksCount > 0 && (
-                      <div className="flex justify-between text-[var(--color-atelier-grafite)]/55">
-                        <span>Horizonte Futuro (+7d):</span>
-                        <strong className="font-roboto tabular-nums">{futureTasksCount} agendada(s)</strong>
-                      </div>
-                    )}
-
-                    {inProgressCount > 0 && (
-                      <div className="flex justify-between text-[var(--tess-accent-text)] font-medium">
-                        <span>Em Execução Agora:</span>
-                        <strong className="font-roboto tabular-nums">{inProgressCount}</strong>
-                      </div>
-                    )}
-
-                    {reviewCount > 0 && (
-                      <div className="flex justify-between text-amber-600 font-medium">
-                        <span>Em Revisão QA:</span>
-                        <strong className="font-roboto tabular-nums">{reviewCount}</strong>
-                      </div>
-                    )}
+                    <div className="flex items-center justify-between text-[11px] text-[var(--color-atelier-grafite)]/65 mt-1.5">
+                      <span>Simultâneas: <strong>{m.active_wip}/{m.max_wip}</strong></span>
+                      <span>Abertas: <strong>{m.open_items_count}</strong> ({m.overdue_items_count} atrasadas)</span>
+                    </div>
                   </div>
 
-                  {/* Barra de Progresso */}
-                  <div className="mt-3 space-y-1">
-                    <div className="w-full bg-[var(--color-atelier-grafite)]/[0.08] h-2 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          isOverloaded
-                            ? 'bg-rose-500'
-                            : isHigh
-                            ? 'bg-amber-500'
-                            : 'bg-[var(--tess-bordo)]'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
+                  {m.is_absent_today && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800 flex items-center gap-1.5">
+                      <CalendarOff className="w-3.5 h-3.5 shrink-0" /> {m.absence_label}
                     </div>
-                    <div className="flex justify-between text-[10px] text-[var(--color-atelier-grafite)]/50 pt-0.5">
-                      <span>Ocupação semanal (zona ideal 65%–75%)</span>
-                      <span className="font-bold tabular-nums">{rawPct}%</span>
+                  )}
+
+                  {m.skills.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {m.skills.slice(0, 6).map(sk => (
+                        <span key={sk} className="px-2 py-0.5 rounded-full text-[10px] bg-[var(--color-atelier-grafite)]/[0.06] text-[var(--color-atelier-grafite)]/80">
+                          {SPECIALTY_LABEL.get(sk) || sk}
+                        </span>
+                      ))}
                     </div>
+                  )}
+
+                  <div className="space-y-1.5 pt-2 border-t border-[var(--color-atelier-grafite)]/10 text-[11px]">
+                    <p className="font-semibold text-[var(--color-atelier-grafite)]/75 flex items-center gap-1">
+                      <Briefcase className="w-3 h-3" /> Carteira atribuída
+                    </p>
+                    {m.assigned_clients.length === 0 && m.assigned_projects.length === 0 ? (
+                      <p className="text-[var(--color-atelier-grafite)]/55">Sem clientes ou projetos fixos vinculados.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {m.assigned_clients.map(c => (
+                          <span key={c.id} className="px-2 py-0.5 rounded-lg bg-[var(--tess-accent)]/10 text-[var(--tess-accent-text)]">
+                            Cliente: {c.name}
+                          </span>
+                        ))}
+                        {m.assigned_projects.map(p => (
+                          <span key={p.id} className="px-2 py-0.5 rounded-lg bg-[var(--color-atelier-grafite)]/[0.07] text-[var(--color-atelier-grafite)]">
+                            {p.title}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Ação rápida para ver tarefas do membro no Quadro */}
-                <Link
-                  href={`/tessera/projects?owner_id=${m.id}`}
-                  className="mt-2 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[var(--color-atelier-grafite)]/[0.04] hover:bg-[var(--color-atelier-grafite)]/[0.08] text-[11px] font-bold text-[var(--color-atelier-grafite)]/75 hover:text-[var(--color-atelier-grafite)] transition-all"
-                >
-                  <span>Ver Demandas no Quadro</span>
-                  <ArrowUpRight size={13} />
-                </Link>
+                <div className="pt-3 border-t border-[var(--color-atelier-grafite)]/10 flex items-center justify-between gap-2 text-xs">
+                  <button type="button" onClick={() => setEditingMemberId(m.id)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--color-atelier-grafite)]/[0.07] hover:bg-[var(--color-atelier-grafite)]/[0.12] font-medium">
+                    <Sliders className="w-3.5 h-3.5" /> Editar perfil
+                  </button>
+                  <Link href={`/tessera/projects?owner_id=${m.id}`} className="inline-flex items-center gap-1 text-[var(--tess-accent-text)] hover:underline font-medium">
+                    Ver demandas <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
             );
           })
         )}
       </div>
+
+      {data && team.length > 0 && overloadedCount === 0 && (
+        <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" /> Toda a equipe está operando abaixo do limite de sobrecarga ({warningPct}%).
+        </div>
+      )}
+
+      <MemberWorkProfileModal
+        isOpen={Boolean(editingMemberId)}
+        memberId={editingMemberId}
+        onClose={() => setEditingMemberId(null)}
+        onSaved={load}
+      />
     </div>
   );
 }
