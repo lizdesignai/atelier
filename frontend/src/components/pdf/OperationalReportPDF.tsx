@@ -2,6 +2,7 @@ import React from 'react';
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import type { OperationalDeskPayload } from '@/lib/tessera/operationalDesk';
 import type { OperationalForecastPayload } from '@/lib/tessera/operationalForecast';
+import type { OperationalGovernancePayload } from '@/lib/tessera/operationalGovernance';
 import { SIMPLE_HEALTH_LABELS } from '@/lib/tessera/simpleLexicon';
 
 const styles = StyleSheet.create({
@@ -25,9 +26,11 @@ const styles = StyleSheet.create({
 export default function OperationalReportPDF({
   payload,
   forecast = null,
+  governance = null,
 }: {
   payload: OperationalDeskPayload;
   forecast?: OperationalForecastPayload | null;
+  governance?: OperationalGovernancePayload | null;
 }) {
   const generatedAt = new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'long',
@@ -195,6 +198,35 @@ export default function OperationalReportPDF({
               {forecast.status === 'published' && forecast.item_forecasts.slice(0, 3).map(item => (
                 <Text key={item.work_item_id} style={styles.muted}>
                   • {item.title}: risco {item.risk.delay_probability_pct}% · previsão {item.duration.predicted_minutes_p50} min (seguro {item.duration.predicted_minutes_p85} min)
+                </Text>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {governance && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>
+              Governança e Aceitação das Sugestões ({governance.window_days} dias)
+            </Text>
+            <View style={styles.card}>
+              <Text>
+                Aceitação:{' '}
+                {governance.acceptance.acceptance_rate_pct !== null
+                  ? `${governance.acceptance.acceptance_rate_pct}%`
+                  : 'Sem decisões'}{' '}
+                ({governance.acceptance.accepted_count} aceita(s), {governance.acceptance.rejected_count} recusada(s)) · Lembretes enviados: {governance.acceptance.nudges_sent_count}
+              </Text>
+              <Text style={styles.muted}>
+                Evolução das previsões: {governance.calibration_trend.trend_label} ({governance.calibration_trend.snapshots_count} registro(s) diário(s)
+                {governance.calibration_trend.latest_mae_minutes !== null
+                  ? `; erro médio atual ±${governance.calibration_trend.latest_mae_minutes} min`
+                  : ''}
+                )
+              </Text>
+              {governance.acceptance.top_rejection_reasons.slice(0, 3).map(item => (
+                <Text key={item.reason} style={styles.muted}>
+                  • Motivo de recusa: {item.reason} ({item.count}x)
                 </Text>
               ))}
             </View>

@@ -26,6 +26,7 @@ import { TaskDrawer } from './TaskDrawer';
 import { TriageQueueSection } from './TriageQueueSection';
 import { OperationalDeskPanel } from './OperationalDeskPanel';
 import { OperationalForecastPanel } from './OperationalForecastPanel';
+import { OperationalGovernanceCard } from './OperationalGovernanceCard';
 
 export const CommandCenterView: React.FC = () => {
   const router = useRouter();
@@ -240,6 +241,8 @@ export const CommandCenterView: React.FC = () => {
       <OperationalDeskPanel />
 
       <OperationalForecastPanel />
+
+      <OperationalGovernanceCard />
 
       {/* 2. Cartões de Estado de Fluxo (TOC & Capacity) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">

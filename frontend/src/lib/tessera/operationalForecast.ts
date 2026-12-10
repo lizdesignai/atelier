@@ -16,7 +16,19 @@ import {
 import { evaluateTemporalBacktest } from './forecastValidation';
 import { getOrgSettings, sqlClient } from './itemQueries';
 import { loadRoutingContext } from './operationalDesk';
+import { recordDailyForecastSnapshot } from './operationalGovernance';
 import { getOperationalReadiness, type OperationalReadiness } from './operationalReadiness';
+
+const FORECAST_CACHE_TTL_MS = 60_000;
+const forecastCache = new Map<string, { expiresAt: number; payload: OperationalForecastPayload }>();
+
+export function clearOperationalForecastCache(orgId?: string): void {
+  if (orgId) {
+    forecastCache.delete(orgId);
+    return;
+  }
+  forecastCache.clear();
+}
 
 export interface OperationalForecastPayload {
   status: 'published' | 'calibrating';
@@ -79,7 +91,17 @@ async function fetchHistoricalSamples(orgId: string, lookbackDays: number): Prom
   }));
 }
 
-export async function getOperationalForecast(orgId: string): Promise<OperationalForecastPayload> {
+export async function getOperationalForecast(
+  orgId: string,
+  options?: { bypassCache?: boolean },
+): Promise<OperationalForecastPayload> {
+  if (!options?.bypassCache) {
+    const cached = forecastCache.get(orgId);
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.payload;
+    }
+  }
+
   const sql = sqlClient();
   const settings = await getOrgSettings(orgId);
   const policy = settings.operationalPolicy;
@@ -175,7 +197,7 @@ export async function getOperationalForecast(orgId: string): Promise<Operational
       ? `Previsões em calibração: complete mais registros de tempo real e histórico (${readiness.score}/100 de prontidão).`
       : backtest.gate_reason;
 
-  return {
+  const result: OperationalForecastPayload = {
     status: isPublished ? 'published' : 'calibrating',
     status_message: statusMessage,
     readiness,
@@ -184,6 +206,11 @@ export async function getOperationalForecast(orgId: string): Promise<Operational
     item_forecasts: itemForecasts,
     generated_at: now.toISOString(),
   };
+
+  await recordDailyForecastSnapshot(orgId, result);
+  forecastCache.set(orgId, { expiresAt: Date.now() + FORECAST_CACHE_TTL_MS, payload: result });
+
+  return result;
 }
 
 export async function previewDraftForecast(

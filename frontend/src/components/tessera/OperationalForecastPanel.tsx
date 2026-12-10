@@ -28,10 +28,10 @@ export function OperationalForecastPanel() {
   const [data, setData] = useState<OperationalForecastPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = async (forceRefresh = false) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/tessera/operations/forecast');
+      const res = await fetch(forceRefresh ? '/api/tessera/operations/forecast?refresh=1' : '/api/tessera/operations/forecast');
       if (res.ok) setData(await res.json());
     } finally {
       setLoading(false);
@@ -39,7 +39,7 @@ export function OperationalForecastPanel() {
   };
 
   useEffect(() => {
-    load();
+    load(false);
   }, []);
 
   return (
@@ -61,7 +61,7 @@ export function OperationalForecastPanel() {
               {data.status === 'published' ? 'Publicado (validado no histórico)' : 'Calibrando histórico'}
             </span>
           )}
-          <button type="button" onClick={load} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl tess-surface border border-[var(--color-atelier-grafite)]/12 text-xs">
+          <button type="button" onClick={() => load(true)} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl tess-surface border border-[var(--color-atelier-grafite)]/12 text-xs">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Atualizar
           </button>
         </div>

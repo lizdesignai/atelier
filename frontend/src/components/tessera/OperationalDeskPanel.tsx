@@ -76,13 +76,15 @@ export function OperationalDeskPanel() {
     if (!data) return;
     setExporting(true);
     try {
-      const [{ pdf }, forecastRes] = await Promise.all([
+      const [{ pdf }, forecastRes, governanceRes] = await Promise.all([
         import('@react-pdf/renderer'),
         fetch('/api/tessera/operations/forecast').catch(() => null),
+        fetch('/api/tessera/operations/governance?days=60').catch(() => null),
       ]);
       const forecast = forecastRes && forecastRes.ok ? await forecastRes.json() : null;
+      const governance = governanceRes && governanceRes.ok ? await governanceRes.json() : null;
       const OperationalReportPDF = (await import('@/components/pdf/OperationalReportPDF')).default;
-      const blob = await pdf(<OperationalReportPDF payload={data} forecast={forecast} />).toBlob();
+      const blob = await pdf(<OperationalReportPDF payload={data} forecast={forecast} governance={governance} />).toBlob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
