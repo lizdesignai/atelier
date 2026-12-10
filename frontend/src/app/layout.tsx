@@ -1,13 +1,18 @@
 // src/app/layout.tsx
-import { Roboto } from "next/font/google";
+import localFont from "next/font/local";
 import { ClerkProvider } from '@clerk/nextjs';
 import "./globals.css";
 import ClientShell from "./ClientShell";
 
-const roboto = Roboto({ 
-  weight: ['300', '400', '500', '700'],
-  subsets: ['latin'],
+const roboto = localFont({
+  src: [
+    { path: "../../public/fonts/Roboto-Light.ttf", weight: "300", style: "normal" },
+    { path: "../../public/fonts/Roboto-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../../public/fonts/Roboto-Medium.ttf", weight: "500", style: "normal" },
+    { path: "../../public/fonts/Roboto-Bold.ttf", weight: "700", style: "normal" },
+  ],
   variable: '--font-roboto',
+  display: 'swap',
 });
 
 export const metadata = {
