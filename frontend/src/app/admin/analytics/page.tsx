@@ -8,7 +8,7 @@ import { dbInsert } from "../../../lib/dbClient";
 import { AtelierPMEngine } from "../../../lib/AtelierPMEngine"; 
 import { useGlobalStore } from "../../../contexts/GlobalStore"; // 🧠 INJEÇÃO DA MEMÓRIA GLOBAL
 import { NotificationEngine } from "../../../lib/NotificationEngine"; // 🔔 INJEÇÃO DO MOTOR DE NOTIFICAÇÕES
-import { BrainCircuit, Loader2, X, Cpu, Play, CheckSquare, Check, Activity, FolderKanban, GitMerge, Crown, DollarSign, Users, SlidersHorizontal, LayoutDashboard, Target, Plus } from "lucide-react";
+import { BrainCircuit, Loader2, X, Cpu, CheckSquare, Check, Activity, FolderKanban, GitMerge, Crown, DollarSign, Users, SlidersHorizontal, LayoutDashboard, Target, Plus } from "lucide-react";
 import Link from "next/link";
 import { useProfile } from "../../../hooks/useProfile";
 import { normalizeImageUrl } from "../../../lib/imageUtils";
@@ -150,7 +150,6 @@ export default function AnalyticsPage() {
   const [routingRules, setRoutingRules] = useState<any[]>([]);
 
   const [systemAlerts, setSystemAlerts] = useState<any[]>([]);
-  const [engineMode, setEngineMode] = useState<'manual' | 'auto'>('manual');
   const [isOracleOpen, setIsOracleOpen] = useState(false); 
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
@@ -370,49 +369,9 @@ export default function AnalyticsPage() {
 
 
 
-  useEffect(() => {
-    if (engineMode === 'auto' && !isLocalLoading && !isProcessing) {
-      const hasOrphans = tasks.some(t => !t.assigned_to && t.status === 'pending');
-      if (hasOrphans) {
-        handleAutoDispatch();
-      }
-    }
-  }, [engineMode, tasks, isLocalLoading]);
-
-  useEffect(() => {
-    const bootEngine = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        await AtelierPMEngine.runDailyRiskMitigation(session.user.id);
-        await AtelierPMEngine.calibrateUnitEconomics(session.user.id);
-      }
-    };
-    bootEngine();
-  }, []); 
-
   // ============================================================================
   // 🚀 GATILHOS DE MUTAÇÃO OTIMISTA
   // ============================================================================
-  const handleAutoDispatch = async () => {
-    setIsProcessing(true);
-    try {
-      await AtelierPMEngine.distributeUnassignedTasks();
-      
-      await NotificationEngine.notifyManagement(
-        "🤖 Atribuição Automática Concluída",
-        "O Assistente alocou com sucesso as tarefas pendentes para a equipe.",
-        "success",
-        "/admin/analytics"
-      );
-
-      showToast("Automação executada: As tarefas pendentes foram alocadas.");
-      await fetchOperationalData(); 
-    } catch (e) {
-      showToast("Erro na distribuição autónoma.");
-    } finally {
-      setIsProcessing(false);
-    }
-  };
 
   const handleCompleteTask = async (taskId: string) => {
     setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'completed' } : t));
@@ -1530,30 +1489,32 @@ const db = b.deadline ? new Date(b.deadline).getTime() : Infinity;
                     <div className="flex items-center justify-between mb-4">
                       <h3 className="font-roboto text-[11px] uppercase font-bold tracking-widest text-[var(--color-atelier-grafite)]/40">Gestão de Fluxo</h3>
                     </div>
-                    <div className="bg-gray-50 rounded-2xl p-5 border border-gray-100 flex flex-col gap-5 shadow-sm">
-                       <div className="flex items-center justify-between">
+                    <div className="bg-gray-50 rounded-2xl p-5 border border-gray-100 flex flex-col gap-4 shadow-sm">
+                       <div className="flex items-start justify-between gap-3">
                           <div className="flex flex-col">
-                            <span className="text-[13px] font-bold text-[var(--color-atelier-grafite)]">Modo de Distribuição</span>
-                            <span className="text-[10px] text-[var(--color-atelier-grafite)]/50 mt-0.5">Alocação de tarefas órfãs</span>
+                            <span className="text-[13px] font-bold text-[var(--color-atelier-grafite)]">Governança Unificada (Tessera)</span>
+                            <span className="text-[11px] text-[var(--color-atelier-grafite)]/70 mt-1 leading-relaxed">
+                              Novas demandas criadas no Analytics já respeitam ausências, limite de tarefas simultâneas e carga semanal pelo Tessera. Demandas sem responsável aguardam aprovação com simulação antes→depois na Central de Operações.
+                            </span>
                           </div>
-                          <span className={`px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-widest ${engineMode === 'auto' ? 'bg-[var(--color-atelier-terracota)] text-white' : 'bg-gray-200 text-gray-600'}`}>
-                            {engineMode === 'auto' ? 'Automático' : 'HITL (Manual)'}
+                          <span className="px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-widest bg-[var(--color-atelier-terracota)] text-white shrink-0">
+                            Tessera
                           </span>
                        </div>
 
-                       <div className="flex bg-white border border-gray-200 p-1 rounded-xl shadow-inner">
-                          <button onClick={() => setEngineMode('manual')} className={`flex-1 py-2 rounded-lg font-roboto text-[10px] font-bold uppercase tracking-widest transition-all ${engineMode === 'manual' ? 'bg-[var(--color-atelier-grafite)] text-white shadow-sm' : 'text-[var(--color-atelier-grafite)]/50 hover:bg-gray-50'}`}>Manual</button>
-                          <button onClick={() => setEngineMode('auto')} className={`flex-1 py-2 rounded-lg font-roboto text-[10px] font-bold uppercase tracking-widest transition-all ${engineMode === 'auto' ? 'bg-[var(--color-atelier-terracota)] text-white shadow-sm' : 'text-[var(--color-atelier-grafite)]/50 hover:bg-gray-50'}`}>Auto</button>
-                       </div>
-                       
-                       <button 
-                         onClick={handleAutoDispatch}
-                         disabled={isProcessing}
-                         className="w-full py-3.5 bg-[var(--color-atelier-grafite)] text-white rounded-xl text-[11px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-[var(--color-atelier-terracota)] transition-colors shadow-sm disabled:opacity-50"
+                       <Link
+                         href="/tessera"
+                         className="w-full py-3.5 bg-[var(--color-atelier-grafite)] text-white rounded-xl text-[11px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-[var(--color-atelier-terracota)] transition-colors shadow-sm"
                        >
-                         {isProcessing ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} fill="currentColor"/>}
-                         Atribuir Tarefas Automaticamente
-                       </button>
+                         <Cpu size={14} />
+                         Abrir Central de Operações
+                       </Link>
+                       <Link
+                         href="/tessera/workload"
+                         className="w-full py-2.5 bg-white border border-gray-200 text-[var(--color-atelier-grafite)] rounded-xl text-[10px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-gray-100 transition-colors"
+                       >
+                         Ver Carga da Equipe
+                       </Link>
                     </div>
                  </div>
 

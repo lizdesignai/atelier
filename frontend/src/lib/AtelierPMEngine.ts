@@ -271,138 +271,72 @@ export class AtelierPMEngine {
 
   /**
    * ============================================================================
-   * 1. LOAD BALANCING & AUTO-ASSIGN INTELIGENTE
+   * 1. LOAD BALANCING & AUTO-ASSIGN (Delegado ao Tessera)
    * ============================================================================
    */
-  static async getOptimalAssignee(taskType: string, projectId: string, defaultAssigneeId: string | null, estimatedMinutes: number = 60): Promise<string | null> {
+  static async getOptimalAssignee(
+    taskType: string,
+    projectId: string,
+    defaultAssigneeId: string | null,
+    estimatedMinutes: number = 60,
+  ): Promise<string | null> {
     try {
-      const { data: team } = await (supabase.from('profiles') as any).select('id, skills').in('role', ['admin', 'gestor', 'colaborador']);
-      if (!team || team.length === 0) return defaultAssigneeId;
-
-      const skilledMembers = team.filter((m: any) => m.skills && m.skills.includes(taskType));
-      const candidates = skilledMembers.length > 0 ? skilledMembers : team;
-
-      let bestCandidateId = defaultAssigneeId;
-      let lowestEffectiveLoad = Number.MAX_VALUE;
-      const next7Days = addDays(new Date(), 7).toISOString();
-
-      for (const candidate of candidates) {
-        const { data: pendingTasks } = await (supabase
-          .from('tasks') as any)
-          .select('project_id, estimated_time')
-          .eq('assigned_to', candidate.id)
-          .in('status', ['pending', 'in_progress'])
-          .lte('deadline', next7Days);
-
-        let rawLoad = 0;
-        let hasContext = false;
-
-        pendingTasks?.forEach((t: any) => {
-          rawLoad += (t.estimated_time || 60);
-          if (t.project_id === projectId) hasContext = true;
-        });
-
-        const effectiveLoad = hasContext ? Math.max(0, rawLoad - this.CONFIG.CAPACITY.CONTEXT_SWITCH_BONUS) : rawLoad;
-
-        if (effectiveLoad < lowestEffectiveLoad) {
-          lowestEffectiveLoad = effectiveLoad;
-          bestCandidateId = candidate.id;
-        }
+      if (typeof window === 'undefined') {
+        return null;
       }
 
-      return bestCandidateId || defaultAssigneeId;
-    } catch (error) {
-      return defaultAssigneeId;
+      const safeMinutes = Number.isFinite(estimatedMinutes)
+        ? Math.max(5, Math.min(2400, Math.round(estimatedMinutes)))
+        : 60;
+      const params = new URLSearchParams({
+        type: (taskType || 'task').trim().toLowerCase(),
+        estimate_minutes: String(safeMinutes),
+      });
+      if (projectId && projectId.trim() !== '') {
+        params.set('project_id', projectId);
+      }
+
+      const res = await fetch(`/api/tessera/operations/route-preview?${params.toString()}`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!res.ok) return null;
+
+      const payload = await res.json();
+      const decision = payload?.decision;
+      if (
+        decision?.mode === 'assign' &&
+        typeof decision.candidate_id === 'string' &&
+        decision.candidate_id.trim() !== ''
+      ) {
+        return decision.candidate_id;
+      }
+
+      return null;
+    } catch {
+      return null;
     }
   }
 
   /**
    * ============================================================================
-   * 1.5 FOCO DIÁRIO ABSOLUTO (Daily Focus Engine)
+   * 1.5 FOCO DIÁRIO ABSOLUTO (Desativado - Governado pelo Tessera)
    * ============================================================================
    */
   static async executeDailyWorkloadAllocation() {
-    try {
-      const endOfToday = endOfDay(new Date()).toISOString();
-
-      const { data: futureTasks } = await (supabase
-        .from('tasks') as any)
-        .select('id')
-        .eq('status', 'pending')
-        .gt('deadline', endOfToday);
-
-      if (futureTasks && futureTasks.length > 0) {
-        await (supabase.from('tasks') as any)
-          .update({ status: 'draft' })
-          .in('id', futureTasks.map((t: any) => t.id));
-      }
-
-      const { data: todayTasks } = await (supabase
-        .from('tasks') as any)
-        .select('id')
-        .eq('status', 'draft')
-        .lte('deadline', endOfToday);
-
-      if (todayTasks && todayTasks.length > 0) {
-        await (supabase.from('tasks') as any)
-          .update({ status: 'pending' })
-          .in('id', todayTasks.map((t: any) => t.id));
-      }
-
-    } catch (error) {
-      console.error("[PM Engine] Erro na calibração de Foco Diário:", error);
-    }
+    console.info('[AtelierPMEngine] executeDailyWorkloadAllocation desativado: status e foco são governados pelo Tessera.');
+    return;
   }
 
   /**
    * ============================================================================
-   * 1.8 DISTRIBUIÇÃO MANUAL / FORÇADA 
+   * 1.8 DISTRIBUIÇÃO MANUAL / FORÇADA (Desativado - Governado pelo Tessera)
    * ============================================================================
    */
-  static async distributeUnassignedTasks() {
-    try {
-      const { data: unassignedTasks, error: taskError } = await (supabase
-        .from('tasks') as any)
-        .select('*')
-        .is('assigned_to', null)
-        .in('status', ['pending', 'in_progress', 'needs_revision']);
-
-      if (taskError) throw taskError;
-      if (!unassignedTasks || unassignedTasks.length === 0) return true;
-
-      const { data: teamMembers, error: teamError } = await (supabase
-        .from('profiles') as any)
-        .select('id, role')
-        .in('role', ['admin', 'gestor', 'colaborador']);
-
-      if (teamError) throw teamError;
-      if (!teamMembers || teamMembers.length === 0) return false;
-
-      const updates = [];
-      let memberIndex = 0;
-
-      for (const task of unassignedTasks) {
-        const assignee = teamMembers[memberIndex].id;
-        const buffer = await this.getBufferDays(assignee);
-        const internal = task.deadline ? addDays(new Date(task.deadline), -buffer).toISOString() : null;
-
-        updates.push({
-          id: task.id,
-          assigned_to: assignee,
-          internal_deadline: internal,
-          status: task.status || 'pending' 
-        });
-        memberIndex = (memberIndex + 1) % teamMembers.length;
-      }
-
-      const { error: updateError } = await (supabase.from('tasks') as any).upsert(updates);
-      if (updateError) throw updateError;
-      
-      return true;
-    } catch (error) {
-      console.error("[PM Engine] Erro na distribuição forçada:", error);
-      throw error;
-    }
+  static async distributeUnassignedTasks(): Promise<boolean> {
+    console.info('[AtelierPMEngine] distributeUnassignedTasks desativado: distribuição de tarefas órfãs foi movida para a Central de Operações (/tessera).');
+    return false;
   }
 
   /**
