@@ -2,25 +2,25 @@
 <!-- Teto rigoroso: 70 linhas | Sem elogios vazios; calibrado por @project-pulse -->
 
 ## 1. Coerencia Produto x Codigo
-- **Tessera (Fases 0-3):** consolidou fonte unica de carga, roteamento com trava de seguranca, lexico simples e previsao com validacao temporal sem data leakage.
-- **Conflito de motores:** telas legadas (`/admin/jtbd`, `/admin/analytics`, `/admin/projetos`, `MonthlyPlanningDashboard`) ainda executam `AtelierPMEngine` (`distributeUnassignedTasks`, `executeDailyWorkloadAllocation`, `getOptimalAssignee`) no client-side, podendo atropelar aprovacoes, ausencias e limites do Tessera.
-- **Dispersao de escopo:** Motion Studio, Comunidade, Booking/Clerk, Cockpit, Financeiro e Tessera dividem o mesmo app Next.js, diluindo foco de manutencao.
+- **Tessera (Fases 0-4):** fonte unica de carga e roteamento no servidor (`ADR-04`), previsao temporal validada sem data leakage (`ADR-05`), telemetria de aceitacao agregada por estudio sem ranking individual e historico diario de backtest persistido em `tessera_forecast_snapshots`.
+- **Integracao legada saneada:** `/admin/analytics`, `/admin/jtbd`, `/admin/projetos`, Presenca e Studio Veronna seguem integrados sem escritas concorrentes do `AtelierPMEngine`; novas demandas legadas consultam `/api/tessera/operations/route-preview` e respeitam `hold_for_review`.
+- **Dispersao de escopo:** Motion Studio, Comunidade, Booking/Clerk, Cockpit, Financeiro e Tessera ainda dividem o mesmo app Next.js, exigindo fronteiras rigidas por dominio.
 
 ## 2. Hotspots, Pontos Cegos & Riscos Silenciosos
-- **Monolitos criticos (ADR-01 exige <300L):** `admin/motion-studio/page.tsx` (7.151L), `cockpit/page.tsx` (3.363L), `comunidade/page.tsx` (3.229L), `admin/page.tsx` (2.757L), `lib/motion-studio/svgPipeline.ts` (2.626L), `ProjectsManager.tsx` (2.259L). No Tessera: `tesseraIntelligence.ts` (1.557L), `TaskDrawer.tsx` (1.377L), `productivity/page.tsx` (1.268L).
-- **Higiene de Git fragil:** 10 dos ultimos 12 commits tem mensagem `"."` e mega-lotes de ate 122 arquivos / +18.748 linhas (`c8b76c9`, `cefd367`), inviabilizando rollback ou `git bisect`.
-- **Build cego:** `Roboto` via `next/font/google` em `frontend/src/app/layout.tsx` quebra `next build` no `verify-fast` sem rede externa.
-- **Banco e adocao:** migracoes `013` e `014` pendentes no Neon (falta indice `idx_tessera_audit_ops_decisions`); Fase 3 permanece em `calibrating` ate a equipe registrar `actual_minutes` reais (>=30 entregas) no Focus.
+- **Monolitos criticos (ADR-01 exige <300L):** `admin/motion-studio/page.tsx` (7.151L), `cockpit/page.tsx` (3.363L), `comunidade/page.tsx` (3.229L), `admin/page.tsx` (2.757L), `lib/motion-studio/svgPipeline.ts` (2.626L), `ProjectsManager.tsx` (2.259L), `admin/analytics/page.tsx` (~1.560L). No Tessera: `tesseraIntelligence.ts` (1.557L), `TaskDrawer.tsx` (1.377L), `productivity/page.tsx` (1.268L), `CommandCenterView.tsx` (~615L).
+- **Adocao de apontamento:** previsao estatistica permanece em `calibrating` ate a equipe registrar `actual_minutes` reais (>=30 entregas concluidas) no Focus; o snapshot diario ja registra essa evolucao.
+- **Helpers legados restantes (Grupo B):** `AtelierPMEngine` ainda executa `prioritizeDailyTriage` e `unlockDependencies` via proxy client-side em `tasks`; manter observacao para migracao futura ao backend.
 
 ## 3. Trade-offs & Dissonancias Abertas
-- Consultas paralelas de capacidade/projetos em `tesseraIntelligence.ts` e `operationalDesk.ts` (~375L) ainda exigem convergencia.
-- Treino em memoria da Fase 3 (<600 itens) evita infra extra agora, mas pedira cache/snapshots persistidos na Fase 4; rotas `/api/tessera/operations/*` ainda nao tem testes de integracao HTTP.
+- Consultas paralelas de capacidade/projetos em `tesseraIntelligence.ts` e `operationalDesk.ts` (~375L) ainda devem convergir para reduzir duplicacao de leitura.
+- Cache em memoria (TTL 60s) em `operationalForecast.ts` evita re-treino repetido em sessoes quentes de serverless, mas nao e compartilhado entre instancias distintas (aceitavel na escala atual <600 amostras).
+- Rotas `/api/tessera/operations/*` agora tem testes unitarios/HTTP com mocks; testes end-to-end contra Neon real ficam para a proxima onda.
 
 ## 4. Top 3 Alavancas 80/20
-1. **Desligar/redirecionar escritas do `AtelierPMEngine`** em `/admin/jtbd` e `/admin/analytics` para o nucleo do Tessera, eliminando dois motores disputando atribuicoes.
-2. **Trocar `Roboto` (`next/font/google` em `layout.tsx`)** por fonte self-hosted/local + aplicar `013` e `014` no Neon para ter `verify-fast` 100% verde e indices ativos.
-3. **Adotar commits atomicos descritivos** e aposentar rotas legadas redundantes antes de iniciar a Fase 4.
+1. **Fatiar os 3 monolitos do Tessera** (`tesseraIntelligence.ts`, `TaskDrawer.tsx`, `productivity/page.tsx`) e convergir leituras com `operationalDesk.ts`.
+2. **Validar fluxo completo em localhost** e incentivar registro de tempo real no Focus para destravar publicacao das previsoes (`calibrating` -> `published`).
+3. **Migrar Grupo B restante de `AtelierPMEngine`** (`prioritizeDailyTriage`, `unlockDependencies`, `syncTaskContent`) para endpoints tipados do Tessera/Presenca.
 
 ## 5. Pulso Atual
-- **Coesao/Modularidade:** Alta nos novos modulos Tessera Fase 2/3 (<280L); critica nos monolitos legados (ate 7.151L).
-- **Risco Principal:** `AtelierPMEngine` legado disputando atribuicoes com o Tessera + `next build` bloqueado por `next/font` + mega-commits `"."`.
+- **Coesao/Modularidade:** Alta nos modulos Tessera Fases 0-4 (<290L cada); critica nos monolitos legados.
+- **Risco Principal:** divida de modularidade nos monolitos (ate 7.151L) e baixa taxa inicial de `actual_minutes` reais no Focus.

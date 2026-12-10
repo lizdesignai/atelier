@@ -2,24 +2,25 @@
 <!-- Teto rigoroso: 40 linhas | Sobrescreva a cada handoff -->
 
 ## Foco Atual
-- Validar Fases 2-3 em localhost, decidir `013`/`014` no Neon, neutralizar `AtelierPMEngine` legado + `Roboto` em `layout.tsx` e iniciar Fase 4.
+- Hardening Pre-Fase 4 e Fase 4 concluidos e validados; proximo passo e conferencia manual em localhost e fatiamento de monolitos do Tessera (ADR-01).
 
 ## Feito Nesta Sessao
-- Fechamento da Fase 2 + pilares: aprovacao/rejeicao com simulacao antes/depois, lembrete 12h, `MemberWorkProfileModal`, roteamento automatico com trava, `/tessera/workload` unificada, visoes Projeto/Cliente/Colaborador, lexico simples e PDF executivo 3 paginas.
-- Fase 3 completa: modelos Ridge/conformal + logistica L2 (`forecastFeatures`, `forecastModels`, `forecastValidation`, `operationalForecast`), APIs `forecast` / `forecast-preview`, `OperationalForecastPanel` e previa em `NewWorkItemModal`.
-- `@project-pulse` executado: `INTELLIGENCE.md` calibrado com hotspots reais (monolitos, mega-commits `"."`, conflito `AtelierPMEngine` e bloqueio `Roboto`).
+- Hardening Pre-Fase 4: `AtelierPMEngine` legado neutralizado (`executeDailyWorkloadAllocation` e `distributeUnassignedTasks` em no-op, `/api/cron/engine` desativado, `getOptimalAssignee` delegado para `/api/tessera/operations/route-preview`, drawers/boot limpos em `/admin/jtbd` e `/admin/analytics`), `Roboto` migrado para `next/font/local` + `@font-face` corrigido, `013`/`014` aplicadas no Neon e 5 commits atomicos criados.
+- Fase 4 completa: migracao `015_tessera_governance_snapshots.sql` aplicada no Neon, `operationalGovernance.ts` (telemetria de aceitacao sem ranking individual + tendencia de calibracao + snapshot diario idempotente), cache TTL 60s com `?refresh=1` em `operationalForecast.ts`, `GET /api/tessera/operations/governance`, `OperationalGovernanceCard.tsx`, secao de governanca na Pagina 3 do `OperationalReportPDF.tsx`, e suites `operationalGovernance.test.ts` + `operationsApiRoutes.test.ts`.
 
 ## Arquivos em Jogo
-- `frontend/src/lib/tessera/{workProfile,simpleLexicon,operationalPolicy,operationalRouting,operationalInsights,operationalDesk,operationalForecast,forecastFeatures,forecastModels,forecastValidation,tesseraItems,stateMachine}.ts`
-- `frontend/src/app/api/tessera/{team/profile,operations/{approve,reject,nudge,route-preview,forecast,forecast-preview}}/route.ts`
-- `frontend/src/components/tessera/{OperationalDeskPanel,OperationalSuggestionCard,OperationalForecastPanel,MemberWorkProfileModal,ProjectHealthModal,PortfolioViewsSection,CommandCenterView,NewWorkItemModal,TesseraShell}.tsx`
-- `frontend/src/app/tessera/{workload,projects,productivity}/page.tsx`, `frontend/src/components/pdf/OperationalReportPDF.tsx`, `frontend/db/migrations/013..014`
+- `frontend/db/migrations/015_tessera_governance_snapshots.sql`
+- `frontend/src/lib/tessera/{operationalGovernance,operationalForecast}.ts`
+- `frontend/src/app/api/tessera/operations/{forecast,governance}/route.ts`
+- `frontend/src/components/tessera/{OperationalGovernanceCard,OperationalForecastPanel,OperationalDeskPanel,CommandCenterView}.tsx`
+- `frontend/src/components/pdf/OperationalReportPDF.tsx`
+- `frontend/src/lib/__tests__/{atelierPMEngineGuard,operationalGovernance,operationsApiRoutes}.test.ts`
 
 ## Status de Verificacao
-- Vitest: 6 arquivos / 26 testes PASS (`forecastModels`, `operationalRouting`, `workProfile`, `operationalReadiness`, `operationalDesk`, `tessera_wave1`).
-- `tsc --noEmit`: PASS (`0` erros).
-- `verify-fast`: Secret Scan PASS, TypeScript PASS; Build FAIL apenas por falha preexistente `next/font` (`Roboto` em `frontend/src/app/layout.tsx`).
-- `git diff --check`: PASS (`0`).
+- Vitest (`npm test`): **26/26 arquivos / 201/201 testes PASS**.
+- `verify-fast`: **VERDE (`exit 0`)** — Secret Scan PASS, `tsc --noEmit` PASS (`11,7s`), `next build` PASS (`88s`).
+- Neon DB (`db:migrate:status`): `001`–`015` todas `[APLICADA]`.
+- Git: commits atomicos descritivos em `main` (sem `git push`).
 
 ## Proximo Passo Atomico
-- Testar `/tessera`, `/tessera/workload` e `/tessera/projects` em localhost, confirmar migracoes `013`/`014` e abrir `/plan /grill-me` para neutralizar `AtelierPMEngine` + `Roboto` antes da Fase 4.
+- Validar manualmente em localhost (`/tessera`, `/tessera/workload`, `/tessera/projects`, `/admin/analytics`, `/admin/jtbd`) e iniciar novo chat limpo para fatiar `tesseraIntelligence.ts` / `TaskDrawer.tsx` e convergir consultas com `operationalDesk.ts`.
