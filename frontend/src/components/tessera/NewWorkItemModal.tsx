@@ -2,8 +2,27 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, CheckCircle2, Clock, User, Flag, Folder, FileText } from 'lucide-react';
+import { X, Sparkles, AlertTriangle } from 'lucide-react';
 import { WorkItemPriority, WorkItemType } from '@/lib/tessera/types';
+
+interface RoutePreviewDecision {
+  mode: 'assign' | 'hold_for_review';
+  candidate_id: string | null;
+  candidate_name: string | null;
+  projected_utilization_pct: number | null;
+  reason: string;
+  hold_reason: string | null;
+}
+
+interface ForecastPreviewData {
+  published: boolean;
+  confidence: 'high' | 'medium' | 'low';
+  duration: {
+    predicted_minutes_p50: number;
+    predicted_minutes_p85: number;
+    basis_label: string;
+  } | null;
+}
 
 interface NewWorkItemModalProps {
   isOpen: boolean;
@@ -33,6 +52,8 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [fetchedMembers, setFetchedMembers] = useState<Array<{ id: string; name: string }>>([]);
   const [fetchedProjects, setFetchedProjects] = useState<Array<{ id: string; title: string }>>([]);
+  const [routePreview, setRoutePreview] = useState<RoutePreviewDecision | null>(null);
+  const [forecastPreview, setForecastPreview] = useState<ForecastPreviewData | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -45,6 +66,61 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
       })
       .catch(() => {});
   }, [isOpen, members.length, projects.length]);
+
+  useEffect(() => {
+    if (!isOpen || ownerId || (!projectId && !type)) {
+      setRoutePreview(null);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      const qs = new URLSearchParams({
+        type,
+        estimate_minutes: String(Math.max(5, Number(estimateMinutes) || 60)),
+      });
+      if (projectId) qs.set('project_id', projectId);
+      fetch(`/api/tessera/operations/route-preview?${qs.toString()}`)
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          if (active && data?.decision) setRoutePreview(data.decision);
+        })
+        .catch(() => {
+          if (active) setRoutePreview(null);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isOpen, ownerId, projectId, type, estimateMinutes]);
+
+  useEffect(() => {
+    if (!isOpen || !type) {
+      setForecastPreview(null);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      const qs = new URLSearchParams({
+        type,
+        priority,
+        estimate_minutes: String(Math.max(5, Number(estimateMinutes) || 60)),
+      });
+      if (projectId) qs.set('project_id', projectId);
+      fetch(`/api/tessera/operations/forecast-preview?${qs.toString()}`)
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          if (active && data?.preview) setForecastPreview(data.preview);
+        })
+        .catch(() => {
+          if (active) setForecastPreview(null);
+        });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isOpen, projectId, type, priority, estimateMinutes]);
 
   const memberList = members.length > 0 ? members : fetchedMembers;
   const projectList = projects.length > 0 ? projects : fetchedProjects;
@@ -104,8 +180,8 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-atelier-grafite)]/12 bg-[var(--color-atelier-creme)]/40">
           <div>
-            <h3 className="text-base font-medium text-[var(--color-atelier-grafite)]">Criar Novo Item de Trabalho (Work Item)</h3>
-            <p className="text-xs text-[var(--color-atelier-grafite)]/70 mt-0.5">Entrada canônica no fluxo operacional com critérios e responsável explícito</p>
+            <h3 className="text-base font-medium text-[var(--color-atelier-grafite)]">Nova Demanda</h3>
+            <p className="text-xs text-[var(--color-atelier-grafite)]/70 mt-0.5">Se não escolher ninguém, o sistema direciona automaticamente conforme o projeto e a carga da equipe</p>
           </div>
           <button 
             onClick={onClose}
@@ -187,16 +263,31 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
             </div>
           </div>
 
+          {forecastPreview?.published && forecastPreview.confidence !== 'low' && forecastPreview.duration && (
+            <div className="rounded-xl px-3.5 py-2 text-[11px] bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[var(--color-atelier-grafite)]/80">
+                Histórico de entregas parecidas: costuma levar <strong>{forecastPreview.duration.predicted_minutes_p50} min</strong> (prazo seguro: {forecastPreview.duration.predicted_minutes_p85} min).
+              </span>
+              <button
+                type="button"
+                onClick={() => setEstimateMinutes(forecastPreview.duration!.predicted_minutes_p50)}
+                className="px-2.5 py-1 rounded-lg bg-[var(--tess-accent)]/12 text-[var(--tess-accent-text)] font-semibold hover:bg-[var(--tess-accent)]/20"
+              >
+                Usar estimativa
+              </button>
+            </div>
+          )}
+
           {/* Grid: Responsável e Projeto */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/85 mb-1.5">Responsável Primário</label>
+              <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/85 mb-1.5">Responsável</label>
               <select
                 value={ownerId}
                 onChange={e => setOwnerId(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 text-xs text-[var(--color-atelier-grafite)] focus:outline-none focus:border-[var(--tess-accent)]"
               >
-                <option value="">Não atribuído (Entrar na Inbox)</option>
+                <option value="">Automático (conforme projeto e carga)</option>
                 {memberList.map(m => (
                   <option key={m.id} value={m.id}>{m.name}</option>
                 ))}
@@ -218,9 +309,33 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
             </div>
           </div>
 
+          {!ownerId && routePreview && (
+            <div
+              className={`rounded-xl px-3.5 py-2.5 text-xs flex items-start gap-2 border ${
+                routePreview.mode === 'assign'
+                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300'
+              }`}
+            >
+              {routePreview.mode === 'assign' ? (
+                <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              )}
+              <div>
+                <p className="font-semibold">
+                  {routePreview.mode === 'assign' && routePreview.candidate_name
+                    ? `Será direcionada automaticamente para ${routePreview.candidate_name}`
+                    : 'Ficará aguardando aprovação na Central de Operações'}
+                </p>
+                <p className="opacity-85 mt-0.5">{routePreview.reason}</p>
+              </div>
+            </div>
+          )}
+
           {/* Prazo */}
           <div>
-            <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/85 mb-1.5">Prazo Prometido (Due Date)</label>
+            <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/85 mb-1.5">Prazo combinado</label>
             <input
               type="datetime-local"
               value={dueAt}
@@ -229,10 +344,10 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
             />
           </div>
 
-          {/* Critérios de Aceite (Definition of Done) */}
+          {/* Critérios de Aceite */}
           <div>
             <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/85 mb-1.5">
-              Critérios de Aceite (Definition of Done)
+              O que precisa estar pronto para entregar
             </label>
             <textarea
               rows={2}
@@ -257,7 +372,7 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
               disabled={isSubmitting}
               className="px-5 py-2 rounded-xl bg-[var(--tess-accent)] hover:bg-[var(--tess-accent-hover)] text-[var(--tess-on-accent)] font-medium text-xs shadow-lg shadow-[var(--tess-accent)]/20 transition disabled:opacity-50"
             >
-              {isSubmitting ? 'Criando...' : 'Criar Item de Trabalho'}
+              {isSubmitting ? 'Criando...' : 'Criar Demanda'}
             </button>
           </div>
         </form>

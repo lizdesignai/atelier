@@ -24,6 +24,8 @@ import { StatusBadge } from './StatusBadge';
 import { PriorityBadge } from './PriorityBadge';
 import { TaskDrawer } from './TaskDrawer';
 import { TriageQueueSection } from './TriageQueueSection';
+import { OperationalDeskPanel } from './OperationalDeskPanel';
+import { OperationalForecastPanel } from './OperationalForecastPanel';
 
 export const CommandCenterView: React.FC = () => {
   const router = useRouter();
@@ -174,13 +176,13 @@ export const CommandCenterView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--color-atelier-grafite)]/12">
         <div>
           <h2 className="font-elegant text-2xl text-[var(--color-atelier-grafite)] flex items-center gap-3">
-            <span>Centro de Comando</span>
+            <span>Central de Operações</span>
             <span className="text-xs font-roboto tabular-nums font-normal text-[var(--tess-accent-text)] px-2 py-0.5 rounded-full bg-[var(--tess-accent)]/15 border border-[var(--tess-accent)]/30">
-              Live Ops
+              Ao vivo
             </span>
           </h2>
           <p className="text-xs text-[var(--color-atelier-grafite)]/70 mt-1">
-            Visão consolidada de decisões pendentes, projetos em risco e fluxo de capacidade do Studio.
+            O que precisa de atenção, distribuição da equipe e entregas do estúdio em um só lugar.
           </p>
         </div>
 
@@ -200,7 +202,7 @@ export const CommandCenterView: React.FC = () => {
                   : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
               }`}
             >
-              Visão Executiva
+              Visão Geral
             </button>
             <button
               type="button"
@@ -211,7 +213,7 @@ export const CommandCenterView: React.FC = () => {
                   : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
               }`}
             >
-              <span>Fila Triage</span>
+              <span>Fila de entrada</span>
               {triageCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-roboto tabular-nums bg-[var(--tess-danger)] text-white font-bold">
                   {triageCount}
@@ -234,6 +236,10 @@ export const CommandCenterView: React.FC = () => {
         <TriageQueueSection onOpenDrawer={id => setDrawerItemId(id)} onChanged={loadData} />
       ) : (
         <>
+
+      <OperationalDeskPanel />
+
+      <OperationalForecastPanel />
 
       {/* 2. Cartões de Estado de Fluxo (TOC & Capacity) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
