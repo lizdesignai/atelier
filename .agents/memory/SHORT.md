@@ -2,25 +2,27 @@
 <!-- Teto rigoroso: 40 linhas | Sobrescreva a cada handoff -->
 
 ## Foco Atual
-- Hardening Pre-Fase 4 e Fase 4 concluidos e validados; proximo passo e conferencia manual em localhost e fatiamento de monolitos do Tessera (ADR-01).
+- Convergência operacional, fatiamento de `tesseraIntelligence.ts` e `TaskDrawer.tsx` (ADR-01) e captura de `actual_minutes` concluídos; próximo passo é validação em localhost e fatiamento de `productivity/page.tsx`.
 
 ## Feito Nesta Sessao
-- Hardening Pre-Fase 4: `AtelierPMEngine` legado neutralizado (`executeDailyWorkloadAllocation` e `distributeUnassignedTasks` em no-op, `/api/cron/engine` desativado, `getOptimalAssignee` delegado para `/api/tessera/operations/route-preview`, drawers/boot limpos em `/admin/jtbd` e `/admin/analytics`), `Roboto` migrado para `next/font/local` + `@font-face` corrigido, `013`/`014` aplicadas no Neon e 5 commits atomicos criados.
-- Fase 4 completa: migracao `015_tessera_governance_snapshots.sql` aplicada no Neon, `operationalGovernance.ts` (telemetria de aceitacao sem ranking individual + tendencia de calibracao + snapshot diario idempotente), cache TTL 60s com `?refresh=1` em `operationalForecast.ts`, `GET /api/tessera/operations/governance`, `OperationalGovernanceCard.tsx`, secao de governanca na Pagina 3 do `OperationalReportPDF.tsx`, e suites `operationalGovernance.test.ts` + `operationsApiRoutes.test.ts`.
+- Criado `operationalSnapshot.ts` (`157L`) como fonte SQL única de equipe, capacidade planejada, WIP, atrasos (`COALESCE(internal_due_at, due_at) < NOW()`) e projetos ativos, convergindo `operationalDesk.ts` (`254L`) + `operationalDeskRecommendations.ts` (`142L`) e `intelligenceDashboard.ts` (`262L`).
+- Fatiado `tesseraIntelligence.ts` (`1.671L` → `12L` barrel) em 7 módulos `<300L`: `intelligenceTypes.ts` (`277L`), `intelligenceEconomics.ts` (`277L`), `intelligenceDashboard.ts` (`262L`), `intelligenceMetrics.ts` (`100L`), `memberCalibration.ts` (`105L`), `timesheetAggregator.ts` (`280L`) e `timesheetBreakdown.ts` (`192L`).
+- Destravada captura real de `actual_minutes` (ADR-05): `transitionItem` agora fecha sessões abertas ao mover para `done`/`internal_review` e aceita `actual_minutes` opcional (5–2400 min, sem sobrescrever cronômetro) via `CompletionDurationModal.tsx` (`113L`) em `focus/page.tsx` e `TaskDrawer.tsx`.
+- Fatiado `TaskDrawer.tsx` (`1.487L` → `196L` shell) em `drawer/`: `drawerTypes.ts` (`46L`), `useTaskDrawerState.ts` (`316L`), `TaskDrawerHeader.tsx` (`271L`), `TaskDrawerOverviewTab.tsx` (`337L`), `TaskDrawerCollabTabs.tsx` (`153L`) e `TaskDrawerLogTabs.tsx` (`184L`).
+- Adicionada suíte `operationalSnapshotParity.test.ts` (3 testes) cobrindo paridade de snapshot e captura de `actual_minutes`.
 
 ## Arquivos em Jogo
-- `frontend/db/migrations/015_tessera_governance_snapshots.sql`
-- `frontend/src/lib/tessera/{operationalGovernance,operationalForecast}.ts`
-- `frontend/src/app/api/tessera/operations/{forecast,governance}/route.ts`
-- `frontend/src/components/tessera/{OperationalGovernanceCard,OperationalForecastPanel,OperationalDeskPanel,CommandCenterView}.tsx`
-- `frontend/src/components/pdf/OperationalReportPDF.tsx`
-- `frontend/src/lib/__tests__/{atelierPMEngineGuard,operationalGovernance,operationsApiRoutes}.test.ts`
+- `frontend/src/lib/tessera/{operationalSnapshot,operationalDesk,operationalDeskRecommendations,tesseraIntelligence,tesseraItems}.ts`
+- `frontend/src/lib/tessera/{intelligenceTypes,intelligenceEconomics,intelligenceDashboard,intelligenceMetrics,memberCalibration,timesheetAggregator,timesheetBreakdown}.ts`
+- `frontend/src/app/api/tessera/work-items/[id]/transition/route.ts`
+- `frontend/src/app/tessera/focus/page.tsx`
+- `frontend/src/components/tessera/{CompletionDurationModal,TaskDrawer}.tsx` e `frontend/src/components/tessera/drawer/*`
+- `frontend/src/lib/__tests__/operationalSnapshotParity.test.ts`
 
 ## Status de Verificacao
-- Vitest (`npm test`): **26/26 arquivos / 201/201 testes PASS**.
-- `verify-fast`: **VERDE (`exit 0`)** — Secret Scan PASS, `tsc --noEmit` PASS (`11,7s`), `next build` PASS (`88s`).
-- Neon DB (`db:migrate:status`): `001`–`015` todas `[APLICADA]`.
-- Git: commits atomicos descritivos em `main` (sem `git push`).
+- Vitest (`npm test -- --run`): **27/27 arquivos / 204/204 testes PASS**.
+- `verify-fast`: **VERDE (`exit 0`, 103,7s)** — Secret Scan PASS, `tsc --noEmit` PASS (`16,3s`), `next build` PASS (`86,8s`).
+- Git: working tree com alterações locais não commitadas sobre `main` (`733b26f`), sem `git push`.
 
 ## Proximo Passo Atomico
-- Validar manualmente em localhost (`/tessera`, `/tessera/workload`, `/tessera/projects`, `/admin/analytics`, `/admin/jtbd`) e iniciar novo chat limpo para fatiar `tesseraIntelligence.ts` / `TaskDrawer.tsx` e convergir consultas com `operationalDesk.ts`.
+- Conferir em localhost (`/tessera`, `/tessera/workload`, `/tessera/productivity`, `/tessera/focus` e `TaskDrawer`), revisar/commitar as alterações desta sessão e iniciar o fatiamento de `frontend/src/app/tessera/productivity/page.tsx` (`1.268L`).
