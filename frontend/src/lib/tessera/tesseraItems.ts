@@ -537,7 +537,14 @@ const OWNER_TRANSITIONS = new Set([
 const FORWARD_FROM_REVIEW = new Set<WorkItemStatus>(['client_approval', 'scheduled', 'done']);
 const NEEDS_UNBLOCKED = new Set<WorkItemStatus>(['in_progress', 'internal_review', 'client_approval', 'scheduled', 'done']);
 
-export async function transitionItem(orgId: string, id: string, to: unknown, actor: Actor, reason?: unknown): Promise<TesseraWorkItem> {
+export async function transitionItem(
+  orgId: string,
+  id: string,
+  to: unknown,
+  actor: Actor,
+  reason?: unknown,
+  actualMinutes?: unknown,
+): Promise<TesseraWorkItem> {
   if (!has(STATUSES, to)) throw badRequest('Status de destino inválido.');
   const target = to as WorkItemStatus;
   const item = await fetchItem(orgId, id);
@@ -565,6 +572,17 @@ export async function transitionItem(orgId: string, id: string, to: unknown, act
   });
   if (!v.allowed) throw unprocessable(v.reason || 'Transição não permitida.', 'invalid_transition');
 
+  const parsedActualMinutes =
+    actualMinutes !== undefined && actualMinutes !== null && actualMinutes !== ''
+      ? parseMinutes(actualMinutes, 'actual_minutes', 5)
+      : null;
+  const applyPromptActual =
+    parsedActualMinutes !== null &&
+    Number(item.actual_minutes || 0) === 0 &&
+    (target === 'done' || target === 'internal_review')
+      ? parsedActualMinutes
+      : null;
+
   const why = typeof reason === 'string' ? reason.trim().slice(0, 500) || null : null;
   const rows = await sql.query(
     `WITH upd AS (
@@ -572,6 +590,7 @@ export async function transitionItem(orgId: string, id: string, to: unknown, act
           SET status_id = $4::text,
               start_at = CASE WHEN $4::text = 'in_progress' THEN COALESCE(start_at, NOW()) ELSE start_at END,
               completed_at = CASE WHEN $4::text = 'done' THEN NOW() WHEN $4::text <> 'done' THEN NULL END,
+              actual_minutes = CASE WHEN $7::int IS NOT NULL AND COALESCE(actual_minutes, 0) = 0 THEN $7::int ELSE actual_minutes END,
               version = version + 1, updated_at = NOW()
         WHERE id = $1::uuid AND organization_id = $2::uuid AND status_id = $3::text
         RETURNING *),
@@ -583,16 +602,23 @@ export async function transitionItem(orgId: string, id: string, to: unknown, act
          FROM upd),
      aud AS (
        INSERT INTO public.tessera_audit_events (organization_id, entity_type, entity_id, action, actor_id, changes)
-       SELECT organization_id, 'work_item', id, 'transition', $5::uuid, jsonb_build_object('from', $3::text, 'to', $4::text, 'reason', $6::text) FROM upd),
+       SELECT organization_id, 'work_item', id, 'transition', $5::uuid,
+              jsonb_build_object('from', $3::text, 'to', $4::text, 'reason', $6::text)
+              || CASE WHEN $7::int IS NOT NULL
+                      THEN jsonb_build_object('actual_minutes', $7::int, 'actual_minutes_source', 'completion_prompt')
+                      ELSE '{}'::jsonb END
+         FROM upd),
      obx AS (
        INSERT INTO public.tessera_domain_outbox (event_name, payload)
        SELECT 'WorkItemStatusChanged', jsonb_build_object('work_item_id', id, 'from', $3::text, 'to', $4::text, 'actor_id', ($5::uuid)::text) FROM upd)
      SELECT id FROM upd;`,
-    [id, orgId, from, target, actor.id, why],
+    [id, orgId, from, target, actor.id, why, applyPromptActual],
   );
   if (!rows.length) throw conflict('O status do item mudou durante a operação. Recarregue e tente de novo.', 'status_conflict');
 
-  if (from === 'in_progress') await closeOpenSessionsForItem(id);
+  if (from === 'in_progress' || target === 'done' || target === 'internal_review') {
+    await closeOpenSessionsForItem(id);
+  }
   const updated = await fetchItem(orgId, id);
   await applyLifecycleSideEffects(updated, from, target, { actorId: actor.id });
 

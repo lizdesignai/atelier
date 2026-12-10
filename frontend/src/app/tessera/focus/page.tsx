@@ -21,6 +21,7 @@ import {
 import { StatusBadge } from '@/components/tessera/StatusBadge';
 import { PriorityBadge } from '@/components/tessera/PriorityBadge';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
+import { CompletionDurationModal } from '@/components/tessera/CompletionDurationModal';
 import type { FocusBoardResponse } from '@/lib/tessera/workTypes';
 import type { OrgMember } from '@/lib/tessera/itemQueries';
 
@@ -59,6 +60,10 @@ export default function TesseraFocusPage() {
   const [forceModalItem, setForceModalItem] = useState<{ id: string; title: string } | null>(null);
   const [forceReason, setForceReason] = useState('');
   const [isForcing, setIsForcing] = useState(false);
+
+  // Prompt opcional de duração quando actual_minutes === 0 e sem sessão ativa
+  const [durationPromptItem, setDurationPromptItem] = useState<{ id: string; title: string } | null>(null);
+  const [isSubmittingDuration, setIsSubmittingDuration] = useState(false);
 
   const notify = (type: 'ok' | 'err', text: string) => {
     setBanner({ type, text });
@@ -115,20 +120,44 @@ export default function TesseraFocusPage() {
     }
   };
 
-  const handleQuickSendToReview = async (itemId: string) => {
+  const submitQuickSendToReview = async (itemId: string, actualMinutes: number | null = null) => {
+    setIsSubmittingDuration(true);
     try {
       const res = await fetch(`/api/tessera/work-items/${itemId}/transition`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to_status: 'internal_review', reason: 'Enviado para revisão via Meu Focus' }),
+        body: JSON.stringify({
+          to_status: 'internal_review',
+          reason: 'Enviado para revisão via Meu Focus',
+          ...(actualMinutes ? { actual_minutes: actualMinutes } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Não foi possível enviar para revisão.');
+      setDurationPromptItem(null);
       notify('ok', 'Item enviado para a Inbox de QA & Revisão!');
       loadFocus();
     } catch (err: any) {
       notify('err', err.message);
+    } finally {
+      setIsSubmittingDuration(false);
     }
+  };
+
+  const handleQuickSendToReview = async (itemId: string) => {
+    const hasActiveSessionOnItem = board?.active_session?.work_item_id === itemId;
+    const allItems = [
+      ...(board?.today || []).map(entry => entry.item),
+      ...(board?.upcoming || []).map(entry => entry.item),
+      ...(board?.blocked || []),
+      ...(board?.waiting || []),
+    ];
+    const targetItem = allItems.find(it => it.id === itemId);
+    if (!hasActiveSessionOnItem && targetItem && (targetItem.actual_minutes || 0) === 0) {
+      setDurationPromptItem({ id: targetItem.id, title: targetItem.title });
+      return;
+    }
+    await submitQuickSendToReview(itemId, null);
   };
 
   const handleConfirmForceToday = async (e: React.FormEvent) => {
@@ -658,6 +687,17 @@ export default function TesseraFocusPage() {
           </div>
         </div>
       )}
+
+      <CompletionDurationModal
+        open={Boolean(durationPromptItem)}
+        itemTitle={durationPromptItem?.title || ''}
+        targetLabel="Revisão QA"
+        submitting={isSubmittingDuration}
+        onCancel={() => setDurationPromptItem(null)}
+        onConfirm={mins => {
+          if (durationPromptItem) submitQuickSendToReview(durationPromptItem.id, mins);
+        }}
+      />
 
       {/* Drawer de Detalhe */}
       <TaskDrawer

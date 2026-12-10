@@ -22,6 +22,7 @@ export async function POST(
       body.to_status ?? body.to,
       { id: auth.user.id, isManager: auth.isManager },
       body.reason,
+      body.actual_minutes,
     );
 
     return NextResponse.json({ item });
