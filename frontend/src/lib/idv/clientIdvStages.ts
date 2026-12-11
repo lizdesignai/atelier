@@ -187,3 +187,95 @@ export function formatUtcEditorialDate(iso?: string | null): string | null {
   if (!monthName || !d || !y) return null;
   return `${String(d).padStart(2, '0')} de ${monthName} de ${y}`;
 }
+
+export interface EditorialCountdown {
+  daysLeft: number;
+  headline: string;
+  dateFormatted: string;
+}
+
+export function computeEditorialCountdown(params: {
+  meetingDate?: string | null;
+  presentationTargetDate?: string | null;
+  deliveryTargetDate?: string | null;
+  nowUtcMs?: number;
+}): EditorialCountdown | null {
+  const candidates: Array<{ iso?: string | null; suffix: string }> = [
+    { iso: params.meetingDate, suffix: 'para sua Revelação' },
+    { iso: params.presentationTargetDate, suffix: 'para sua Apresentação' },
+    { iso: params.deliveryTargetDate, suffix: 'para a Entrega Final' },
+  ];
+
+  const now = new Date();
+  const todayUtcMs =
+    typeof params.nowUtcMs === 'number'
+      ? params.nowUtcMs
+      : Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+
+  for (const c of candidates) {
+    if (!c.iso) continue;
+    const part = String(c.iso).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(part)) continue;
+    const targetMs = Date.parse(`${part}T00:00:00Z`);
+    if (Number.isNaN(targetMs)) continue;
+    const daysLeft = Math.round((targetMs - todayUtcMs) / 86_400_000);
+    if (daysLeft < 0) continue;
+    const dateFormatted = formatUtcShortDate(part) || part;
+    const headline =
+      daysLeft === 0
+        ? `Hoje é dia ${c.suffix.replace(/^para\s+(sua|a)\s+/i, 'de ')}`
+        : daysLeft === 1
+          ? `Falta 1 dia ${c.suffix}`
+          : `Faltam ${daysLeft} dias ${c.suffix}`;
+    return { daysLeft, headline, dateFormatted };
+  }
+
+  return null;
+}
+
+export interface PresentationMilestone {
+  title: string;
+  dateFormatted: string | null;
+  ownerName: string | null;
+  ownerAvatar: string | null;
+}
+
+export function resolvePresentationMilestone(
+  project: { meeting_date?: string | null; presentation_target_date?: string | null } | null | undefined,
+  workItems: Array<{
+    title?: string | null;
+    stage_id?: string | null;
+    due_at?: string | null;
+    internal_due_at?: string | null;
+    owner_name?: string | null;
+    owner_avatar?: string | null;
+    metadata?: Record<string, any> | null;
+  }>,
+): PresentationMilestone | null {
+  const presentItems = workItems.filter(w => {
+    const ph = String(w.metadata?.idv_phase || w.stage_id || '').toLowerCase();
+    return ph === 'present' || ph === 'client_review';
+  });
+  const presentItem =
+    presentItems.find(w => String(w.title || '').toLowerCase().includes('apresenta')) ||
+    presentItems[0] ||
+    null;
+
+  const dateFormatted = formatUtcShortDate(
+    project?.meeting_date ||
+      presentItem?.due_at ||
+      presentItem?.internal_due_at ||
+      project?.presentation_target_date,
+  );
+  const ownerName = presentItem?.owner_name || null;
+  const ownerAvatar = presentItem?.owner_avatar || null;
+
+  if (!dateFormatted && !ownerName) return null;
+  return {
+    title: presentItem?.title || 'Apresentação Executiva da Marca',
+    dateFormatted,
+    ownerName,
+    ownerAvatar,
+  };
+}
+

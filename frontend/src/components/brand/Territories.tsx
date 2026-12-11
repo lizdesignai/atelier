@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Loader2, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
+import { SlideToSeal } from '@/components/shared/SlideToSeal';
 
 interface Territory {
   id: string;
@@ -121,14 +122,13 @@ export function Territories({ evaluationId, territories, status, chosenTerritory
             className="w-full h-32 bg-white border border-[var(--color-atelier-grafite)]/10 rounded-2xl p-4 text-sm font-roboto resize-none focus:border-[var(--color-atelier-terracota)]/50 outline-none mb-6 shadow-inner"
           />
 
-          <button 
-            onClick={handleSubmit}
-            disabled={isSubmitting || userFeedback.trim().length < 10}
-            className="w-full py-4 bg-[var(--color-atelier-grafite)] text-white rounded-xl font-roboto font-bold uppercase tracking-widest text-xs hover:bg-[var(--color-atelier-terracota)] transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={18} />}
-            Confirmar Território e Iniciar Construção
-          </button>
+          <SlideToSeal
+            label="Deslizar para Selar Território"
+            sealedLabel="Território Selado"
+            loading={isSubmitting}
+            disabled={userFeedback.trim().length < 10}
+            onSeal={handleSubmit}
+          />
         </div>
       )}
 

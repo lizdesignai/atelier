@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, CheckCircle2, Clock, Lock } from 'lucide-react';
+import { ArrowRight, Calendar, CheckCircle2, Clock, Lock } from 'lucide-react';
 import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import {
   CLIENT_IDV_STAGES,
@@ -10,6 +10,7 @@ import {
   normalizeClientIdvPhase,
   type ClientIdvStageDef,
   type ClientIdvStageId,
+  type PresentationMilestone,
 } from '@/lib/idv/clientIdvStages';
 
 export interface ClientPendingAction {
@@ -40,6 +41,7 @@ interface ClientIdvStageCanvasProps {
   selectedStage: ClientIdvStageDef;
   stageItems: ClientWorkItemView[];
   pendingActions: ClientPendingAction[];
+  presentationMilestone: PresentationMilestone | null;
   onTriggerStageAction: (stage: ClientIdvStageDef) => void;
 }
 
@@ -62,6 +64,7 @@ export function ClientIdvStageCanvas({
   selectedStage,
   stageItems,
   pendingActions,
+  presentationMilestone,
   onTriggerStageAction,
 }: ClientIdvStageCanvasProps) {
   const stageStatus = getClientStageStatus(selectedStage.id, currentStageId);
@@ -148,6 +151,26 @@ export function ClientIdvStageCanvas({
           <p className="text-xs text-[var(--color-veronna-grafite)]/75 leading-relaxed">
             {selectedStage.description}
           </p>
+
+          {presentationMilestone && (
+            <div className="px-3.5 py-2 rounded-xl bg-[#FAF7F2] border border-[var(--color-veronna-navy)]/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-2 min-w-0">
+                <Calendar size={12} className="text-[var(--color-veronna-navy)] shrink-0" />
+                <span className="font-semibold text-[var(--color-veronna-navy)]">Apresentação:</span>
+                <span className="text-[var(--color-veronna-grafite)] tabular-nums">
+                  {presentationMilestone.dateFormatted || 'A agendar'}
+                </span>
+              </div>
+              {presentationMilestone.ownerName && (
+                <AssigneeBadge
+                  name={presentationMilestone.ownerName}
+                  avatarUrl={presentationMilestone.ownerAvatar}
+                  size="xs"
+                  className="text-[var(--color-veronna-grafite)] font-medium"
+                />
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-1.5">

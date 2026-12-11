@@ -1,183 +1,23 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import React, { Suspense } from 'react';
 import { FolderKanban, Loader2 } from 'lucide-react';
 import { ClientIdvHeader } from '@/components/client-idv/ClientIdvHeader';
 import { ClientIdvJourneyTrail } from '@/components/client-idv/ClientIdvJourneyTrail';
-import { ClientIdvModalHost, type ClientIdvModalKind } from '@/components/client-idv/ClientIdvModalHost';
-import {
-  ClientIdvStageCanvas,
-  resolveItemStageId,
-  type ClientPendingAction,
-} from '@/components/client-idv/ClientIdvStageCanvas';
+import { ClientIdvMagazineStageCard } from '@/components/client-idv/ClientIdvMagazineCard';
+import { ClientIdvSneakPeekCard } from '@/components/client-idv/ClientIdvSneakPeekCard';
+import { ClientIdvMobileExperience } from '@/components/client-idv/ClientIdvMobileExperience';
+import { ClientIdvMobileSheets } from '@/components/client-idv/ClientIdvMobileSheets';
+import { ClientIdvModalHost } from '@/components/client-idv/ClientIdvModalHost';
+import { ClientIdvQuickDeck } from '@/components/client-idv/ClientIdvQuickDeck';
+import { ClientIdvStageCanvas } from '@/components/client-idv/ClientIdvStageCanvas';
 import { ClientIdvStudioPanel } from '@/components/client-idv/ClientIdvStudioPanel';
-import { useDynamicTitle } from '@/hooks/useDynamicTitle';
-import {
-  CLIENT_IDV_STAGES,
-  computeHonestProgress,
-  normalizeClientIdvPhase,
-  type ClientIdvStageDef,
-  type ClientIdvStageId,
-} from '@/lib/idv/clientIdvStages';
-import type { ClientIdvPortalPayload } from '@/lib/idv/clientIdvPortalQueries';
-
-function showToast(message: string) {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('showToast', { detail: message }));
-  }
-}
+import { useClientIdvPortal } from '@/components/client-idv/useClientIdvPortal';
 
 function ClientIdvPortalShell() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const previewProjectId = searchParams.get('project_id');
+  const p = useClientIdvPortal();
 
-  const [payload, setPayload] = useState<ClientIdvPortalPayload | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [selectedStageId, setSelectedStageId] = useState<ClientIdvStageId>('discover');
-  const [activeModal, setActiveModal] = useState<ClientIdvModalKind>(null);
-  const [direcionarTab, setDirecionarTab] = useState<'curadoria' | 'territorios' | 'direcionamento'>('direcionamento');
-
-  const fetchPortal = useCallback(async () => {
-    try {
-      const qs = previewProjectId ? `?project_id=${encodeURIComponent(previewProjectId)}` : '';
-      const res = await fetch(`/api/client/idv-portal${qs}`, { cache: 'no-store' });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Erro ao carregar jornada.');
-      const data = json.data as ClientIdvPortalPayload;
-
-      if (data.redirectTo) {
-        router.replace(data.redirectTo);
-        return;
-      }
-
-      setPayload(data);
-      if (data.project) {
-        const normalized = normalizeClientIdvPhase(data.project.idv_phase || data.project.fase);
-        setSelectedStageId(normalized);
-      }
-    } catch (err: any) {
-      showToast(err?.message || 'Erro ao sincronizar projeto.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [previewProjectId, router]);
-
-  useEffect(() => {
-    fetchPortal();
-  }, [fetchPortal]);
-
-  useDynamicTitle({
-    projectName: payload?.client?.nome || payload?.client?.empresa || undefined,
-    tabName: 'Identidade Visual',
-  });
-
-  const currentStageId = useMemo(
-    () => normalizeClientIdvPhase(payload?.project?.idv_phase || payload?.project?.fase),
-    [payload?.project?.idv_phase, payload?.project?.fase],
-  );
-
-  const workItems = payload?.workItems || [];
-  const progress = useMemo(() => computeHonestProgress(workItems), [workItems]);
-
-  const openDirecionar = useCallback((tab: 'curadoria' | 'territorios' | 'direcionamento') => {
-    setDirecionarTab(tab);
-    setActiveModal('direcionar');
-  }, []);
-
-  const pendingActions = useMemo<ClientPendingAction[]>(() => {
-    if (!payload?.project) return [];
-    const list: ClientPendingAction[] = [];
-    const { isDirecionamentoPending, isTerritoryPending, hasPendingCuradoria } = payload.signals;
-
-    if (isDirecionamentoPending) {
-      list.push({
-        id: 'direcionamento',
-        stageId: 'define',
-        badge: 'Etapa 02 · Direcionamento Criativo',
-        title: 'Aprovação do Direcionamento Criativo',
-        description: 'O PDF com atmosfera estética e diretrizes da marca está pronto.',
-        guidance: 'Revise o documento e envie seu parecer.',
-        buttonLabel: 'Revisar Direcionamento',
-        onTrigger: () => openDirecionar('direcionamento'),
-      });
-    }
-
-    if (isTerritoryPending) {
-      list.push({
-        id: 'territorios',
-        stageId: 'define',
-        badge: 'Etapa 02 · Territórios Visuais',
-        title: 'Escolha do Território Conceitual',
-        description: 'As propostas conceituais criadas para a marca aguardam sua seleção.',
-        guidance: 'Explore os universos e escolha o caminho ideal.',
-        buttonLabel: 'Escolher Território',
-        onTrigger: () => openDirecionar('territorios'),
-      });
-    }
-
-    if (hasPendingCuradoria) {
-      list.push({
-        id: 'curadoria',
-        stageId: 'define',
-        badge: 'Etapa 02 · Curadoria Visual',
-        title: 'Avaliação da Curadoria de Referências',
-        description: 'Referências estéticas aguardam sua nota para calibrar paleta e tipografia.',
-        guidance: 'Responda às referências selecionadas.',
-        buttonLabel: 'Avaliar Curadoria',
-        onTrigger: () => openDirecionar('curadoria'),
-      });
-    }
-
-    if (currentStageId === 'present') {
-      list.push({
-        id: 'revelar',
-        stageId: 'present',
-        badge: 'Etapa 04 · Apresentação Executiva',
-        title: 'Cerimônia de Revelação da Marca',
-        description: 'Sua nova identidade visual está pronta para apresentação e aprovação.',
-        guidance: 'Acesse a cerimônia e registre sua decisão.',
-        buttonLabel: 'Abrir Apresentação',
-        onTrigger: () => setActiveModal('revelar'),
-      });
-    }
-
-    return list;
-  }, [payload, currentStageId, openDirecionar]);
-
-  const pendingStageIds = useMemo(
-    () => new Set<ClientIdvStageId>(pendingActions.map(a => a.stageId)),
-    [pendingActions],
-  );
-
-  const selectedStage = useMemo(
-    () => CLIENT_IDV_STAGES.find(s => s.id === selectedStageId) || CLIENT_IDV_STAGES[0],
-    [selectedStageId],
-  );
-
-  const stageItems = useMemo(
-    () => workItems.filter(item => resolveItemStageId(item) === selectedStage.id),
-    [workItems, selectedStage.id],
-  );
-
-  const handleTriggerStageAction = useCallback(
-    (stage: ClientIdvStageDef) => {
-      if (stage.actionKind === 'descobrir') setActiveModal('descobrir');
-      else if (stage.actionKind === 'direcionar') openDirecionar('direcionamento');
-      else if (stage.actionKind === 'revelar') setActiveModal('revelar');
-      else if (stage.actionKind === 'cofre') {
-        if (payload?.project?.brand_os_url) {
-          window.open(payload.project.brand_os_url, '_blank', 'noopener,noreferrer');
-        } else {
-          showToast('Os ativos finais do Cofre estão sendo finalizados pelo estúdio.');
-        }
-      }
-    },
-    [openDirecionar, payload?.project?.brand_os_url],
-  );
-
-  if (isLoading) {
+  if (p.isLoading) {
     return (
       <div className="flex flex-1 h-full items-center justify-center gap-3">
         <Loader2 size={24} className="animate-spin text-[var(--color-veronna-navy)]" />
@@ -188,15 +28,15 @@ function ClientIdvPortalShell() {
     );
   }
 
-  if (!payload?.project) {
+  if (!p.payload?.project) {
     return (
       <div className="flex flex-col items-center justify-center flex-1 h-full gap-3 text-center px-6 opacity-75">
         <FolderKanban size={36} className="text-[var(--color-veronna-navy)]" />
         <h1 className="font-elegant text-3xl text-[var(--color-veronna-grafite)]">
-          Seu projeto de Identidade Visual está em preparação
+          Sua marca está prestes a iniciar a jornada
         </h1>
         <p className="text-xs text-[var(--color-veronna-grafite)]/65 max-w-md">
-          Assim que o estúdio ativar sua trilha criativa, você acompanhará aqui cada etapa em tempo real.
+          Assim que o estúdio ativar sua trilha criativa, você acompanhará aqui cada capítulo em tempo real.
         </p>
       </div>
     );
@@ -204,52 +44,162 @@ function ClientIdvPortalShell() {
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-  const clientFirstName = payload.client?.nome?.trim().split(/\s+/)[0] || 'Cliente';
+  const clientFirstName = p.payload.client?.nome?.trim().split(/\s+/)[0] || 'Cliente';
+  const brandName = p.payload.client?.empresa || p.payload.client?.nome || 'Sua Marca';
+  const safeDesktopIdx = Math.min(p.desktopCoverIndex, p.studioUpdates.length);
+  const coverPhoto = p.studioUpdates.find(u => u.image_url)?.image_url || null;
+  const stagePending =
+    p.pendingActions.find(a => a.stageId === p.selectedStage.id) || p.pendingActions[0] || null;
 
   return (
     <div className="flex flex-col gap-3 w-full max-w-[1400px] mx-auto lg:h-full lg:min-h-0 lg:overflow-hidden px-2 sm:px-4 pt-1 pb-20 lg:pb-12">
-      <ClientIdvHeader
+      <ClientIdvMobileExperience
         greeting={greeting}
         clientFirstName={clientFirstName}
-        isPreview={payload.isPreview}
-        project={payload.project}
-        progress={progress}
-        pendingCount={pendingActions.length}
-        latestDirecionamento={payload.signals.latestDirecionamento}
-        isDirecionamentoPending={payload.signals.isDirecionamentoPending}
-        onOpenDirecionar={openDirecionar}
+        brandName={brandName}
+        isPreview={p.payload.isPreview}
+        countdown={p.countdown}
+        currentStageId={p.currentStageId}
+        selectedStage={p.selectedStage}
+        pendingStageIds={p.pendingStageIds}
+        pendingActions={p.pendingActions}
+        activeItem={p.activeSpotlightItem}
+        presentationMilestone={p.presentationMilestone}
+        studioUpdates={p.studioUpdates}
+        onSelectStage={p.setSelectedStageId}
+        onTriggerStageAction={p.handleTriggerStageAction}
+        onReactToUpdate={p.handleReactToUpdate}
+        onOpenSheet={tab => {
+          p.setSheetTab(tab);
+          p.setSheetOpen(true);
+        }}
       />
 
-      <ClientIdvJourneyTrail
-        currentStageId={currentStageId}
-        selectedStageId={selectedStageId}
-        pendingStageIds={pendingStageIds}
-        onSelectStage={setSelectedStageId}
-      />
-
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:overflow-hidden">
-        <ClientIdvStageCanvas
-          currentStageId={currentStageId}
-          selectedStage={selectedStage}
-          stageItems={stageItems}
-          pendingActions={pendingActions}
-          onTriggerStageAction={handleTriggerStageAction}
+      <div className="hidden lg:flex lg:flex-col lg:flex-1 lg:min-h-0 lg:overflow-hidden gap-3">
+        <ClientIdvHeader
+          greeting={greeting}
+          clientFirstName={clientFirstName}
+          isPreview={p.payload.isPreview}
+          brandName={brandName}
+          countdown={p.countdown}
+          pendingCount={p.pendingActions.length}
         />
 
-        <ClientIdvStudioPanel
-          workItems={workItems}
-          currentStageId={currentStageId}
-          progress={progress}
-          onSelectStage={setSelectedStageId}
+        <ClientIdvJourneyTrail
+          currentStageId={p.currentStageId}
+          selectedStageId={p.selectedStageId}
+          pendingStageIds={p.pendingStageIds}
+          onSelectStage={p.setSelectedStageId}
         />
+
+        <div className="flex-1 min-h-0 grid grid-cols-12 gap-5 items-stretch overflow-hidden">
+          <div className="col-span-4 flex flex-col items-center justify-center gap-2 min-h-0 overflow-hidden py-1">
+            <div className="h-full max-h-full aspect-[9/16] max-w-full flex items-center justify-center">
+              {safeDesktopIdx === 0 ? (
+                <ClientIdvMagazineStageCard
+                  brandName={brandName}
+                  stage={p.selectedStage}
+                  currentStageId={p.currentStageId}
+                  activeItem={p.activeSpotlightItem}
+                  pendingAction={stagePending}
+                  presentationMilestone={p.presentationMilestone}
+                  coverImageUrl={coverPhoto}
+                  onTrigger={
+                    p.selectedStage.actionKind
+                      ? () => p.handleTriggerStageAction(p.selectedStage)
+                      : undefined
+                  }
+                />
+              ) : (
+                <ClientIdvSneakPeekCard
+                  update={p.studioUpdates[safeDesktopIdx - 1]}
+                  onReact={p.handleReactToUpdate}
+                />
+              )}
+            </div>
+
+            {p.studioUpdates.length > 0 && (
+              <div className="shrink-0 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => p.setDesktopCoverIndex(0)}
+                  className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider cursor-pointer ${
+                    safeDesktopIdx === 0
+                      ? 'bg-[var(--color-veronna-navy)] text-white'
+                      : 'bg-white/80 text-[var(--color-veronna-grafite)]/70'
+                  }`}
+                >
+                  Capa
+                </button>
+                {p.studioUpdates.slice(0, 4).map((u, idx) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => p.setDesktopCoverIndex(idx + 1)}
+                    className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider cursor-pointer ${
+                      safeDesktopIdx === idx + 1
+                        ? 'bg-[var(--color-veronna-navy)] text-white'
+                        : 'bg-white/80 text-[var(--color-veronna-grafite)]/70'
+                    }`}
+                  >
+                    Bastidor {idx + 1}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="col-span-8 grid grid-cols-12 gap-4 min-h-0 overflow-hidden">
+            <ClientIdvStageCanvas
+              currentStageId={p.currentStageId}
+              selectedStage={p.selectedStage}
+              stageItems={p.stageItems}
+              pendingActions={p.pendingActions}
+              presentationMilestone={p.presentationMilestone}
+              onTriggerStageAction={p.handleTriggerStageAction}
+            />
+
+            <ClientIdvStudioPanel
+              workItems={p.workItems}
+              currentStageId={p.currentStageId}
+              progress={p.progress}
+              onSelectStage={p.setSelectedStageId}
+              onOpenDocuments={() => {
+                p.setSheetTab('documentos');
+                p.setSheetOpen(true);
+              }}
+            />
+          </div>
+        </div>
       </div>
 
+      <ClientIdvQuickDeck
+        mode={p.quickDeckMode}
+        curadoriaItems={p.payload.curadoriaItems}
+        territoryEvaluation={p.payload.territoryEvaluation}
+        onClose={() => p.setQuickDeckMode(null)}
+        onCompleted={p.fetchPortal}
+        onOpenFullDirecionar={tab => p.openDirecionar(tab)}
+      />
+
+      <ClientIdvMobileSheets
+        open={p.sheetOpen}
+        activeTab={p.sheetTab}
+        onChangeTab={p.setSheetTab}
+        onClose={() => p.setSheetOpen(false)}
+        workItems={p.workItems}
+        project={p.payload.project}
+        latestDirecionamento={p.payload.signals.latestDirecionamento}
+        onSelectStage={p.setSelectedStageId}
+        onOpenDirecionar={p.openDirecionar}
+      />
+
       <ClientIdvModalHost
-        activeModal={activeModal}
-        direcionarTab={direcionarTab}
+        activeModal={p.activeModal}
+        direcionarTab={p.direcionarTab}
         onClose={() => {
-          setActiveModal(null);
-          fetchPortal();
+          p.setActiveModal(null);
+          p.fetchPortal();
         }}
       />
     </div>

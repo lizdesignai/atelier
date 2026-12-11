@@ -31,6 +31,39 @@ export interface ClientIdvPortalPayload {
     hasPendingCuradoria: boolean;
     latestDirecionamento: any | null;
   };
+  studioUpdates: Array<{
+    id: string;
+    stage_id: string;
+    caption: string;
+    image_url: string | null;
+    client_reaction: string | null;
+    client_note: string | null;
+    reacted_at: string | null;
+    created_at: string;
+    author_name: string | null;
+    author_avatar: string | null;
+  }>;
+  curadoriaItems: Array<{
+    id: string;
+    title: string | null;
+    image_url: string | null;
+    score: number | null;
+    client_feedback: string | null;
+    status: string | null;
+  }>;
+  territoryEvaluation: {
+    id: string;
+    status: string;
+    chosen_territory_id?: string | null;
+    feedback?: string | null;
+    territories: Array<{
+      id: string;
+      name: string;
+      description: string;
+      concept?: string;
+      images?: string[];
+    }>;
+  } | null;
 }
 
 export async function loadClientIdvPortalData(params: {
@@ -82,10 +115,10 @@ export async function loadClientIdvPortalData(params: {
 
   if (!isStaff && project) {
     const productType = getProductTypeFromProject(project);
-    if (productType === 'instagram') {
+    if (productType === 'instagram' || productType === 'mapa') {
       return {
         isPreview: false,
-        redirectTo: '/cockpit',
+        redirectTo: productType === 'instagram' ? '/cockpit' : '/mapa',
         client: null,
         project: null,
         workItems: [],
@@ -95,21 +128,9 @@ export async function loadClientIdvPortalData(params: {
           hasPendingCuradoria: false,
           latestDirecionamento: null,
         },
-      };
-    }
-    if (productType === 'mapa') {
-      return {
-        isPreview: false,
-        redirectTo: '/mapa',
-        client: null,
-        project: null,
-        workItems: [],
-        signals: {
-          isDirecionamentoPending: false,
-          isTerritoryPending: false,
-          hasPendingCuradoria: false,
-          latestDirecionamento: null,
-        },
+        studioUpdates: [],
+        curadoriaItems: [],
+        territoryEvaluation: null,
       };
     }
   }
@@ -130,6 +151,9 @@ export async function loadClientIdvPortalData(params: {
         hasPendingCuradoria: false,
         latestDirecionamento: null,
       },
+      studioUpdates: [],
+      curadoriaItems: [],
+      territoryEvaluation: null,
     };
   }
 
@@ -146,7 +170,7 @@ export async function loadClientIdvPortalData(params: {
   }
 
   const profileTargetId = project.client_id || userId;
-  const [profileRows, workRows, territoryRows, directionRows, planningRows] = await Promise.all([
+  const [profileRows, workRows, territoryRows, directionRows, planningRows, studioUpdateRows] = await Promise.all([
     sql`
       SELECT id, nome, empresa, avatar_url
       FROM public.profiles
@@ -176,22 +200,34 @@ export async function loadClientIdvPortalData(params: {
         w.created_at ASC
     `.catch(() => []),
     sql`
-      SELECT id, status, territories
+      SELECT id, status, territories, chosen_territory_id, feedback
       FROM public.territory_evaluations
       WHERE project_id = ${project.id}::uuid
       ORDER BY created_at DESC
       LIMIT 1
     `.catch(() => []),
     sql`
-      SELECT id, score, status
+      SELECT id, title, image_url, score, client_feedback, status
       FROM public.design_directions
       WHERE project_id = ${project.id}::uuid
+      ORDER BY created_at ASC
     `.catch(() => []),
     sql`
       SELECT id, title, pillar, status, planning_file_url, created_at
       FROM public.content_planning
       WHERE project_id = ${project.id}::uuid
       ORDER BY created_at DESC
+    `.catch(() => []),
+    sql`
+      SELECT
+        u.id, u.stage_id, u.caption, u.image_url,
+        u.client_reaction, u.client_note, u.reacted_at, u.created_at,
+        p.nome AS author_name, p.avatar_url AS author_avatar
+      FROM public.idv_studio_updates u
+      LEFT JOIN public.profiles p ON p.id = u.author_id
+      WHERE u.project_id = ${project.id}::uuid
+      ORDER BY u.created_at DESC
+      LIMIT 12
     `.catch(() => []),
   ]);
 
@@ -238,5 +274,16 @@ export async function loadClientIdvPortalData(params: {
       hasPendingCuradoria,
       latestDirecionamento,
     },
+    studioUpdates: (studioUpdateRows || []) as any[],
+    curadoriaItems: (directionRows || []) as any[],
+    territoryEvaluation: evalRow
+      ? {
+          id: String(evalRow.id),
+          status: String(evalRow.status || 'pending'),
+          chosen_territory_id: evalRow.chosen_territory_id || null,
+          feedback: evalRow.feedback || null,
+          territories: Array.isArray(evalRow.territories) ? evalRow.territories : [],
+        }
+      : null,
   };
 }

@@ -8,6 +8,7 @@ import { IdvBriefingTab } from '@/components/projetos/IdvBriefingTab';
 import { IdvDeliveryVaultTab } from '@/components/projetos/IdvDeliveryVaultTab';
 import { IdvDirecionarTab } from '@/components/projetos/IdvDirecionarTab';
 import { IdvOverviewTrailTab } from '@/components/projetos/IdvOverviewTrailTab';
+import { IdvStudioUpdateModal } from '@/components/projetos/IdvStudioUpdateModal';
 import { IdvWorkspaceHeader, type IdvTabId } from '@/components/projetos/IdvWorkspaceHeader';
 import { showIdvToast, useIdvWorkspace } from '@/components/projetos/useIdvWorkspace';
 
@@ -15,6 +16,7 @@ function IdvWorkspaceShell() {
   const ws = useIdvWorkspace();
   const [activeTab, setActiveTab] = useState<IdvTabId>('trilha');
   const [selectedWorkItemId, setSelectedWorkItemId] = useState<string | null>(null);
+  const [isStudioUpdateOpen, setIsStudioUpdateOpen] = useState(false);
 
   useDynamicTitle({
     projectName: ws.currentProject?.profiles?.nome,
@@ -85,6 +87,7 @@ function IdvWorkspaceShell() {
                 onContractClear={ws.handleContractClear}
                 onGenerateTrail={ws.handleGenerateTrail}
                 onOpenWorkItem={id => setSelectedWorkItemId(id)}
+                onOpenStudioUpdate={() => setIsStudioUpdateOpen(true)}
               />
             )}
 
@@ -153,6 +156,16 @@ function IdvWorkspaceShell() {
         variant="modal"
         onClose={() => setSelectedWorkItemId(null)}
         onUpdated={ws.refreshWorkspace}
+      />
+
+      <IdvStudioUpdateModal
+        open={isStudioUpdateOpen}
+        projectId={ws.activeProjectId}
+        currentPhase={String(ws.currentProject.idv_phase || ws.currentProject.fase || 'develop')}
+        onClose={() => setIsStudioUpdateOpen(false)}
+        onPublished={() => {
+          showIdvToast('Bastidor publicado no portal do cliente.');
+        }}
       />
     </div>
   );

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowRight, ChevronDown, Clock, Edit3,
+  ArrowRight, Camera, ChevronDown, Clock, Edit3,
   FolderKanban, Loader2, Lock, Sparkles,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/tessera/StatusBadge';
@@ -24,6 +24,7 @@ interface IdvOverviewTrailTabProps {
   onContractClear: () => void;
   onGenerateTrail: () => void;
   onOpenWorkItem: (id: string) => void;
+  onOpenStudioUpdate?: () => void;
 }
 
 const PHASE_LABELS: Record<string, string> = {
@@ -58,6 +59,7 @@ export function IdvOverviewTrailTab({
   onContractClear,
   onGenerateTrail,
   onOpenWorkItem,
+  onOpenStudioUpdate,
 }: IdvOverviewTrailTabProps) {
   const currentPhase = String(project.idv_phase || project.fase || 'discover').toLowerCase();
 
@@ -133,6 +135,16 @@ export function IdvOverviewTrailTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onOpenStudioUpdate && (
+              <button
+                type="button"
+                onClick={onOpenStudioUpdate}
+                className="px-3.5 py-1.5 rounded-full bg-white border border-[var(--color-veronna-navy)]/15 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)] hover:border-[var(--color-veronna-navy)] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Camera size={12} />
+                <span>Postar Bastidor</span>
+              </button>
+            )}
             {workItems.length === 0 ? (
               <button
                 type="button"

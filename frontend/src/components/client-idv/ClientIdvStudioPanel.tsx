@@ -15,6 +15,7 @@ interface ClientIdvStudioPanelProps {
   currentStageId: ClientIdvStageId;
   progress: { total: number; done: number; percent: number };
   onSelectStage: (stageId: ClientIdvStageId) => void;
+  onOpenDocuments: () => void;
 }
 
 export function ClientIdvStudioPanel({
@@ -22,6 +23,7 @@ export function ClientIdvStudioPanel({
   currentStageId,
   progress,
   onSelectStage,
+  onOpenDocuments,
 }: ClientIdvStudioPanelProps) {
   const [tab, setTab] = useState<'focus' | 'trail'>('focus');
 
@@ -241,14 +243,23 @@ export function ClientIdvStudioPanel({
       </div>
 
       <div className="shrink-0 px-5 py-3 border-t border-[var(--color-veronna-navy)]/8 flex items-center justify-between gap-3">
-        <span className="text-[10.5px] font-semibold text-[var(--color-veronna-grafite)]/65 tabular-nums">
-          {progress.done} de {progress.total} entregas concluídas
-        </span>
-        <div className="w-28 h-1.5 rounded-full bg-[var(--color-veronna-navy)]/10 overflow-hidden">
-          <div
-            className="h-full bg-[var(--color-veronna-navy)] rounded-full transition-all duration-500"
-            style={{ width: `${progress.percent}%` }}
-          />
+        <button
+          type="button"
+          onClick={onOpenDocuments}
+          className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)] hover:underline cursor-pointer"
+        >
+          Documentos
+        </button>
+        <div className="flex items-center gap-2.5">
+          <span className="text-[10.5px] font-semibold text-[var(--color-veronna-grafite)]/65 tabular-nums">
+            {progress.done}/{progress.total}
+          </span>
+          <div className="w-24 h-1.5 rounded-full bg-[var(--color-veronna-navy)]/10 overflow-hidden">
+            <div
+              className="h-full bg-[var(--color-veronna-navy)] rounded-full transition-all duration-500"
+              style={{ width: `${progress.percent}%` }}
+            />
+          </div>
         </div>
       </div>
     </aside>

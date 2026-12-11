@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   CLIENT_IDV_STAGES,
+  computeEditorialCountdown,
   computeHonestProgress,
   formatUtcEditorialDate,
   formatUtcShortDate,
   getClientStageStatus,
   normalizeClientIdvPhase,
+  resolvePresentationMilestone,
 } from '../clientIdvStages';
 
 describe('clientIdvStages', () => {
@@ -51,5 +53,58 @@ describe('clientIdvStages', () => {
     expect(formatUtcShortDate('2026-11-05T00:00:00Z')).toBe('05/11/2026');
     expect(formatUtcEditorialDate('2026-11-05T23:59:59Z')).toBe('05 de novembro de 2026');
     expect(formatUtcShortDate(null)).toBeNull();
+  });
+
+  it('calcula contagem regressiva editorial em UTC puro e resolve marco de Apresentação com responsável', () => {
+    const nowUtcMs = Date.UTC(2026, 11, 11);
+    expect(
+      computeEditorialCountdown({
+        meetingDate: '2026-12-15T18:00:00Z',
+        nowUtcMs,
+      }),
+    ).toEqual({
+      daysLeft: 4,
+      headline: 'Faltam 4 dias para sua Revelação',
+      dateFormatted: '15/12/2026',
+    });
+
+    expect(
+      computeEditorialCountdown({
+        presentationTargetDate: '2026-12-12',
+        nowUtcMs,
+      })?.headline,
+    ).toBe('Falta 1 dia para sua Apresentação');
+
+    expect(
+      computeEditorialCountdown({
+        deliveryTargetDate: '2026-12-11',
+        nowUtcMs,
+      })?.headline,
+    ).toBe('Hoje é dia de Entrega Final');
+
+    expect(
+      computeEditorialCountdown({
+        meetingDate: '2026-12-01',
+        nowUtcMs,
+      }),
+    ).toBeNull();
+
+    const milestone = resolvePresentationMilestone(
+      { meeting_date: '2026-12-20T17:00:00Z' },
+      [
+        {
+          title: 'Apresentação ao Cliente',
+          stage_id: 'present',
+          owner_name: 'Henrik Gois',
+          owner_avatar: 'https://example.com/h.jpg',
+        },
+      ],
+    );
+    expect(milestone).toEqual({
+      title: 'Apresentação ao Cliente',
+      dateFormatted: '20/12/2026',
+      ownerName: 'Henrik Gois',
+      ownerAvatar: 'https://example.com/h.jpg',
+    });
   });
 });

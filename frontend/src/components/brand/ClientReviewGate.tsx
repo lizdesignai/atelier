@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Edit3, RefreshCw, Clock, ArrowRight } from 'lucide-react';
+import { SlideToSeal } from '@/components/shared/SlideToSeal';
 
 interface ClientReviewGateProps {
   onDecision: (decision: string, feedback: string) => void;
@@ -27,16 +28,16 @@ export function ClientReviewGate({ onDecision, pdfUrl, isSubmitting }: ClientRev
               Analise a apresentação com calma e compartilhe sua decisão estruturada.
             </p>
           </div>
-          <div className="flex items-center gap-2 bg-[var(--color-atelier-terracota)]/10 text-[var(--color-atelier-terracota)] px-4 py-2 rounded-full font-roboto font-bold text-xs uppercase tracking-widest">
+          <div className="flex items-center gap-2 bg-[var(--color-veronna-navy)]/10 text-[var(--color-veronna-navy)] px-4 py-2 rounded-full font-roboto font-bold text-xs uppercase tracking-widest">
             <Clock size={14} />
             Aguardando Decisão
           </div>
         </div>
 
         {pdfUrl && (
-          <div className="flex justify-between items-center bg-[#E2ECF3] p-4 rounded-xl border border-[var(--color-atelier-grafite)]/10">
+          <div className="flex justify-between items-center bg-[#FAF7F2] p-4 rounded-xl border border-[var(--color-veronna-navy)]/12">
             <span className="font-elegant text-lg text-[var(--color-atelier-grafite)]">Apresentação Oficial (PDF)</span>
-            <a href={pdfUrl} target="_blank" rel="noreferrer" className="text-sm font-bold tracking-widest text-[var(--color-atelier-terracota)] uppercase flex items-center gap-2 hover:underline">
+            <a href={pdfUrl} target="_blank" rel="noreferrer" className="text-sm font-bold tracking-widest text-[var(--color-veronna-navy)] uppercase flex items-center gap-2 hover:underline">
               Visualizar <ArrowRight size={14} />
             </a>
           </div>
@@ -98,14 +99,14 @@ export function ClientReviewGate({ onDecision, pdfUrl, isSubmitting }: ClientRev
         )}
 
         {selectedDecision && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 flex justify-end">
-            <button 
-              onClick={handleSubmit}
-              disabled={isSubmitting || (selectedDecision !== 'approve' && feedback.trim() === '')}
-              className="bg-[var(--color-atelier-terracota)] text-white px-8 py-3 rounded-full font-roboto text-xs uppercase tracking-widest font-bold disabled:opacity-50 hover:bg-[#A07050] transition-colors"
-            >
-              {isSubmitting ? 'Enviando...' : 'Confirmar Decisão'}
-            </button>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 max-w-md ml-auto w-full">
+            <SlideToSeal
+              label="Deslizar para Selar Decisão"
+              sealedLabel="Decisão Registrada"
+              loading={Boolean(isSubmitting)}
+              disabled={selectedDecision !== 'approve' && feedback.trim() === ''}
+              onSeal={handleSubmit}
+            />
           </motion.div>
         )}
       </div>
