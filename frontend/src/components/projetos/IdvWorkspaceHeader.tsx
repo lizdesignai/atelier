@@ -92,13 +92,13 @@ export function IdvWorkspaceHeader({
   }, [projects, searchTerm]);
 
   return (
-    <header className="space-y-6 relative z-30">
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 pb-6 border-b border-[var(--color-veronna-navy)]/12">
+    <header className="space-y-3 relative z-30 shrink-0">
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3 pb-3.5 border-b border-[var(--color-veronna-navy)]/12">
         <div className="flex items-start sm:items-center gap-4 min-w-0 relative">
           <ClientAvatar
             name={clientDisplayName}
             avatarUrl={currentProject.profiles?.avatar_url}
-            size="lg"
+            size="md"
           />
 
           <div className="space-y-1.5 min-w-0">
@@ -130,7 +130,7 @@ export function IdvWorkspaceHeader({
               onClick={() => setMenuOpen(o => !o)}
               className="group text-left inline-flex items-center gap-2.5 max-w-full cursor-pointer"
             >
-              <h1 className="font-elegant text-3xl sm:text-4xl lg:text-[2.85rem] text-[var(--color-veronna-grafite)] leading-none tracking-[-0.02em] truncate group-hover:text-[var(--color-veronna-navy)] transition-colors">
+              <h1 className="font-elegant text-2xl sm:text-3xl lg:text-[2.2rem] text-[var(--color-veronna-grafite)] leading-none tracking-[-0.02em] truncate group-hover:text-[var(--color-veronna-navy)] transition-colors">
                 {clientDisplayName}
               </h1>
               <ChevronDown
@@ -265,7 +265,7 @@ export function IdvWorkspaceHeader({
         </div>
       </div>
 
-      <nav aria-label="Áreas de Identidade Visual" className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-full bg-white border border-[var(--color-veronna-navy)]/10 w-fit shadow-[0_6px_20px_rgba(20,44,72,0.03)]">
+      <nav aria-label="Áreas de Identidade Visual" className="flex flex-wrap items-center gap-1.5 p-1 rounded-full bg-white border border-[var(--color-veronna-navy)]/10 w-fit shadow-[0_6px_20px_rgba(20,44,72,0.03)]">
         {WORKSPACE_TABS.map(tab => {
           const active = activeTab === tab.id;
           return (
@@ -273,7 +273,7 @@ export function IdvWorkspaceHeader({
               key={tab.id}
               type="button"
               onClick={() => onSelectTab(tab.id)}
-              className={`px-4 py-2 rounded-full text-xs transition-all inline-flex items-center gap-2 cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs transition-all inline-flex items-center gap-2 cursor-pointer ${
                 active
                   ? 'bg-[var(--color-veronna-navy)] text-white font-semibold shadow-2xs'
                   : 'text-[var(--color-veronna-grafite)]/70 hover:text-[var(--color-veronna-grafite)] hover:bg-[#FAF7F2]'

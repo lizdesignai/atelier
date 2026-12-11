@@ -106,6 +106,9 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     pathname.startsWith("/sign-up") ||
     pathname.startsWith("/auth/callback");
 
+  const isViewportLockedRoute =
+    pathname === "/admin/projetos" || pathname.startsWith("/admin/projetos/");
+
   useEffect(() => {
     let timer: NodeJS.Timeout;
     const checkAuth = async () => {
@@ -203,7 +206,15 @@ export default function ClientShell({ children }: { children: React.ReactNode })
             )}
 
             <main className={`flex-1 overflow-hidden flex flex-col ${isAuthenticationRoute || isSidebarHidden ? "p-0" : "px-4 md:px-12 pt-14 md:pt-4 pb-24 md:py-8"}`}>
-              <div className={isAuthenticationRoute || isSidebarHidden ? "w-full h-full overflow-y-auto" : "flex-1 overflow-y-auto custom-scrollbar"}>
+              <div
+                className={
+                  isAuthenticationRoute || isSidebarHidden
+                    ? "w-full h-full overflow-y-auto"
+                    : isViewportLockedRoute
+                      ? "flex-1 min-h-0 flex flex-col overflow-hidden"
+                      : "flex-1 overflow-y-auto custom-scrollbar"
+                }
+              >
                 {children}
               </div>
             </main>

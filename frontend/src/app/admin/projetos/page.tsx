@@ -23,7 +23,7 @@ function IdvWorkspaceShell() {
 
   if (ws.isLoadingProjects) {
     return (
-      <div className="flex flex-col h-[calc(100vh-120px)] items-center justify-center gap-3">
+      <div className="flex flex-col flex-1 h-full items-center justify-center gap-3">
         <Loader2 size={26} className="animate-spin text-[var(--color-veronna-navy)]" />
         <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-veronna-navy)]/55">
           Carregando Studio Veronna · Identidade Visual
@@ -34,7 +34,7 @@ function IdvWorkspaceShell() {
 
   if (!ws.currentProject || !ws.activeProjectId) {
     return (
-      <div className="flex flex-col items-center justify-center h-[calc(100vh-120px)] gap-3 opacity-55">
+      <div className="flex flex-col items-center justify-center flex-1 h-full gap-3 opacity-55">
         <FolderKanban size={36} className="text-[var(--color-veronna-navy)]" />
         <h2 className="font-elegant text-3xl text-[var(--color-veronna-grafite)]">
           Nenhum projeto de Identidade Visual ativo
@@ -49,7 +49,7 @@ function IdvWorkspaceShell() {
   const projectName = ws.currentProject.profiles?.nome || ws.currentProject.profiles?.empresa || 'Cliente';
 
   return (
-    <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-8 pt-4 pb-28 space-y-8">
+    <div className="flex flex-col gap-3 w-full max-w-[1380px] mx-auto h-full min-h-0 overflow-hidden px-1 sm:px-4 pt-1 pb-12">
       <IdvWorkspaceHeader
         projects={ws.projects}
         currentProject={ws.currentProject}
@@ -63,82 +63,90 @@ function IdvWorkspaceShell() {
         onReactivateProject={() => ws.handleStatusTransition('reactivate')}
       />
 
-      {ws.isLoadingWorkspace ? (
-        <div className="py-16 flex items-center justify-center gap-2 text-xs text-[var(--color-veronna-navy)]/60">
-          <Loader2 size={18} className="animate-spin" />
-          <span>Sincronizando Trilha & Dossiê...</span>
-        </div>
-      ) : (
-        <>
-          {activeTab === 'trilha' && (
-            <IdvOverviewTrailTab
-              project={ws.currentProject}
-              workItems={ws.workItems}
-              deadlineDate={ws.deadlineDate}
-              contractUrl={ws.contractUrl}
-              isUploadingContract={ws.isUploadingContract}
-              isGeneratingTrail={ws.isGeneratingTrail}
-              onDeadlineChange={ws.handleDeadlineChange}
-              onStageChange={ws.handleStageChange}
-              onContractUpload={ws.handleContractUpload}
-              onContractClear={ws.handleContractClear}
-              onGenerateTrail={ws.handleGenerateTrail}
-              onOpenWorkItem={id => setSelectedWorkItemId(id)}
-            />
-          )}
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {ws.isLoadingWorkspace ? (
+          <div className="flex-1 flex items-center justify-center gap-2 text-xs text-[var(--color-veronna-navy)]/60">
+            <Loader2 size={18} className="animate-spin" />
+            <span>Sincronizando Trilha & Dossiê...</span>
+          </div>
+        ) : (
+          <>
+            {activeTab === 'trilha' && (
+              <IdvOverviewTrailTab
+                project={ws.currentProject}
+                workItems={ws.workItems}
+                deadlineDate={ws.deadlineDate}
+                contractUrl={ws.contractUrl}
+                isUploadingContract={ws.isUploadingContract}
+                isGeneratingTrail={ws.isGeneratingTrail}
+                onDeadlineChange={ws.handleDeadlineChange}
+                onStageChange={ws.handleStageChange}
+                onContractUpload={ws.handleContractUpload}
+                onContractClear={ws.handleContractClear}
+                onGenerateTrail={ws.handleGenerateTrail}
+                onOpenWorkItem={id => setSelectedWorkItemId(id)}
+              />
+            )}
 
-          {activeTab === 'briefing' && (
-            <IdvBriefingTab
-              projectName={projectName}
-              clientBriefing={ws.clientBriefing}
-              briefingAiInsight={ws.briefingAiInsight}
-              competitorsData={ws.competitorsData}
-              isGeneratingInsight={ws.isGeneratingBriefingInsight}
-              isSyncingCompetitors={ws.isSyncingCompetitors}
-              isGeneratingPdf={ws.isGeneratingPdf}
-              onReturnBriefing={ws.handleReturnBriefing}
-              onGenerateInsight={ws.handleGenerateBriefingInsight}
-              onSyncCompetitors={ws.handleSyncCompetitors}
-              onDownloadPdf={ws.handleDownloadBriefingPdf}
-            />
-          )}
+            {activeTab === 'briefing' && (
+              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1 pb-4">
+                <IdvBriefingTab
+                  projectName={projectName}
+                  clientBriefing={ws.clientBriefing}
+                  briefingAiInsight={ws.briefingAiInsight}
+                  competitorsData={ws.competitorsData}
+                  isGeneratingInsight={ws.isGeneratingBriefingInsight}
+                  isSyncingCompetitors={ws.isSyncingCompetitors}
+                  isGeneratingPdf={ws.isGeneratingPdf}
+                  onReturnBriefing={ws.handleReturnBriefing}
+                  onGenerateInsight={ws.handleGenerateBriefingInsight}
+                  onSyncCompetitors={ws.handleSyncCompetitors}
+                  onDownloadPdf={ws.handleDownloadBriefingPdf}
+                />
+              </div>
+            )}
 
-          {activeTab === 'direcionar' && (
-            <IdvDirecionarTab
-              projectId={ws.activeProjectId}
-              projectName={projectName}
-              clientMoodboard={ws.clientMoodboard}
-              adminRefs={ws.adminRefs}
-              curadoriaAiInsight={ws.curadoriaAiInsight}
-              isGeneratingInsight={ws.isGeneratingCuradoriaInsight}
-              isGeneratingPdf={ws.isGeneratingCuradoriaPdf}
-              isSendingRef={ws.isSendingRef}
-              newRefTitle={ws.newRefTitle}
-              newRefImagePreviews={ws.newRefImagePreviews}
-              setNewRefTitle={ws.setNewRefTitle}
-              onMultiImageUpload={ws.handleMultiImageUploadRef}
-              onRemoveRefImage={ws.handleRemoveRefImage}
-              onAddAdminRef={ws.handleAddAdminRef}
-              onRemoveAdminRef={ws.handleRemoveAdminRef}
-              onGenerateCuradoriaInsight={ws.handleGenerateCuradoriaInsight}
-              onDownloadCuradoriaPdf={ws.handleDownloadCuradoriaPdf}
-              onTaskUpdate={ws.refreshWorkspace}
-            />
-          )}
+            {activeTab === 'direcionar' && (
+              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1 pb-4">
+                <IdvDirecionarTab
+                  projectId={ws.activeProjectId}
+                  projectName={projectName}
+                  clientMoodboard={ws.clientMoodboard}
+                  adminRefs={ws.adminRefs}
+                  curadoriaAiInsight={ws.curadoriaAiInsight}
+                  isGeneratingInsight={ws.isGeneratingCuradoriaInsight}
+                  isGeneratingPdf={ws.isGeneratingCuradoriaPdf}
+                  isSendingRef={ws.isSendingRef}
+                  newRefTitle={ws.newRefTitle}
+                  newRefImagePreviews={ws.newRefImagePreviews}
+                  setNewRefTitle={ws.setNewRefTitle}
+                  onMultiImageUpload={ws.handleMultiImageUploadRef}
+                  onRemoveRefImage={ws.handleRemoveRefImage}
+                  onAddAdminRef={ws.handleAddAdminRef}
+                  onRemoveAdminRef={ws.handleRemoveAdminRef}
+                  onGenerateCuradoriaInsight={ws.handleGenerateCuradoriaInsight}
+                  onDownloadCuradoriaPdf={ws.handleDownloadCuradoriaPdf}
+                  onTaskUpdate={ws.refreshWorkspace}
+                />
+              </div>
+            )}
 
-          {activeTab === 'entrega' && (
-            <IdvDeliveryVaultTab
-              project={ws.currentProject}
-              isCofreUnlocked={ws.isCofreUnlocked}
-              onUnlockVault={() => {
-                ws.setIsForceUnlocked(true);
-                showIdvToast('Acesso ao Cofre liberado manualmente.');
-              }}
-              onUpdateProject={ws.refreshWorkspace}
-            />
-          )}
-        </>
-      )}
+            {activeTab === 'entrega' && (
+              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1 pb-4">
+                <IdvDeliveryVaultTab
+                  project={ws.currentProject}
+                  isCofreUnlocked={ws.isCofreUnlocked}
+                  onUnlockVault={() => {
+                    ws.setIsForceUnlocked(true);
+                    showIdvToast('Acesso ao Cofre liberado manualmente.');
+                  }}
+                  onUpdateProject={ws.refreshWorkspace}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       <TaskDrawer
         itemId={selectedWorkItemId}
@@ -151,13 +159,13 @@ function IdvWorkspaceShell() {
 
 export default function ProjetosAdminPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex h-[calc(100vh-120px)] items-center justify-center text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-veronna-navy)]/50">
-          Carregando Identidade Visual...
-        </div>
-      }
-    >
+      <Suspense
+        fallback={
+          <div className="flex flex-1 h-full items-center justify-center text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-veronna-navy)]/50">
+            Carregando Identidade Visual...
+          </div>
+        }
+      >
       <IdvWorkspaceShell />
     </Suspense>
   );
