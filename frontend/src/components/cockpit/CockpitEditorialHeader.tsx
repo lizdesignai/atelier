@@ -48,11 +48,12 @@ export function CockpitEditorialHeader({
   const [isEditingHandle, setIsEditingHandle] = useState(false);
   const [handleDraft, setHandleDraft] = useState('');
 
-  const metrics = instagramAnalytics?.metrics || {};
-  const followersCount = Number(metrics.followersCount || 0);
-  const followerGain = Number(metrics.followerGain || 0);
-  const engagementRate = metrics.avgEngagementRate ?? 0;
-  const postsCount = Number(metrics.postsCount || 0);
+  const hasRealMetrics = Boolean(instagramAnalytics?.hasRealData && instagramAnalytics?.metrics);
+  const metrics = hasRealMetrics ? instagramAnalytics.metrics : null;
+  const followersCount = metrics ? Number(metrics.followersCount ?? 0) : null;
+  const followerGain = metrics && typeof metrics.followerGain === 'number' ? metrics.followerGain : null;
+  const engagementRate = metrics && typeof metrics.avgEngagementRate === 'number' ? metrics.avgEngagementRate : null;
+  const postsCount = metrics ? Number(metrics.postsCount ?? 0) : null;
 
   const startEdit = () => {
     setHandleDraft(currentUsername || '');
@@ -213,45 +214,57 @@ export function CockpitEditorialHeader({
 
         {/* KPIs Executivos em Linha + Gatilho de Telemetria Sob Demanda */}
         <div className="flex flex-wrap items-center justify-between xl:justify-end gap-5 pt-3 xl:pt-0 border-t xl:border-t-0 border-[var(--color-veronna-navy)]/8">
-          <div className="flex items-center gap-5 sm:gap-7">
-            <div>
-              <span className="block text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-grafite)]/50">
-                Seguidores
-              </span>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="font-elegant text-2xl font-bold text-[var(--color-veronna-grafite)] tabular-nums leading-none">
-                  {followersCount > 0 ? followersCount.toLocaleString('pt-BR') : '—'}
+          {hasRealMetrics && followersCount !== null ? (
+            <div className="flex items-center gap-5 sm:gap-7">
+              <div>
+                <span className="block text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-grafite)]/50">
+                  Seguidores
                 </span>
-                {followerGain !== 0 && (
-                  <span className="text-[10px] font-semibold tabular-nums text-[#1F513F]">
-                    {followerGain > 0 ? `+${followerGain}` : followerGain}
+                <div className="flex items-baseline gap-1.5 mt-0.5">
+                  <span className="font-elegant text-2xl font-bold text-[var(--color-veronna-grafite)] tabular-nums leading-none">
+                    {followersCount.toLocaleString('pt-BR')}
                   </span>
-                )}
+                  {followerGain !== null && followerGain !== 0 && (
+                    <span className={`text-[10px] font-semibold tabular-nums ${followerGain > 0 ? 'text-[#1F513F]' : 'text-[var(--color-veronna-bordo)]'}`}>
+                      {followerGain > 0 ? `+${followerGain}` : followerGain}
+                    </span>
+                  )}
+                </div>
               </div>
+
+              {engagementRate !== null && (
+                <>
+                  <div className="h-7 w-[1px] bg-[var(--color-veronna-navy)]/10" />
+                  <div>
+                    <span className="block text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-grafite)]/50">
+                      Engajamento
+                    </span>
+                    <span className="block font-elegant text-2xl font-bold text-[var(--color-veronna-grafite)] tabular-nums leading-none mt-0.5">
+                      {engagementRate}%
+                    </span>
+                  </div>
+                </>
+              )}
+
+              {postsCount !== null && postsCount > 0 && (
+                <>
+                  <div className="hidden sm:block h-7 w-[1px] bg-[var(--color-veronna-navy)]/10" />
+                  <div className="hidden sm:block">
+                    <span className="block text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-grafite)]/50">
+                      Publicações
+                    </span>
+                    <span className="block font-elegant text-2xl font-bold text-[var(--color-veronna-grafite)] tabular-nums leading-none mt-0.5">
+                      {postsCount.toLocaleString('pt-BR')}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
-
-            <div className="h-7 w-[1px] bg-[var(--color-veronna-navy)]/10" />
-
-            <div>
-              <span className="block text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-grafite)]/50">
-                Engajamento
-              </span>
-              <span className="block font-elegant text-2xl font-bold text-[var(--color-veronna-grafite)] tabular-nums leading-none mt-0.5">
-                {followersCount > 0 || Number(engagementRate) > 0 ? `${engagementRate}%` : '—'}
-              </span>
-            </div>
-
-            <div className="hidden sm:block h-7 w-[1px] bg-[var(--color-veronna-navy)]/10" />
-
-            <div className="hidden sm:block">
-              <span className="block text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-grafite)]/50">
-                Publicações
-              </span>
-              <span className="block font-elegant text-2xl font-bold text-[var(--color-veronna-grafite)] tabular-nums leading-none mt-0.5">
-                {postsCount > 0 ? postsCount.toLocaleString('pt-BR') : '—'}
-              </span>
-            </div>
-          </div>
+          ) : (
+            <span className="text-xs italic text-[var(--color-veronna-grafite)]/55">
+              Aguardando primeira sincronização real
+            </span>
+          )}
 
           <div className="flex items-center gap-2">
             <button
@@ -264,14 +277,16 @@ export function CockpitEditorialHeader({
               <RefreshCw size={13} className={isSyncingInstagram ? 'animate-spin text-[var(--color-veronna-navy)]' : ''} />
             </button>
 
-            <button
-              type="button"
-              onClick={onOpenTelemetry}
-              className="px-4 py-2 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[10.5px] font-bold uppercase tracking-[0.14em] transition-all active:scale-[0.98] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Activity size={12} />
-              <span>Telemetria</span>
-            </button>
+            {hasRealMetrics && (
+              <button
+                type="button"
+                onClick={onOpenTelemetry}
+                className="px-4 py-2 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[10.5px] font-bold uppercase tracking-[0.14em] transition-all active:scale-[0.98] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Activity size={12} />
+                <span>Telemetria</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '@/components/tessera/StatusBadge';
 import { PriorityBadge } from '@/components/tessera/PriorityBadge';
+import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { NewWorkItemModal } from '@/components/tessera/NewWorkItemModal';
 import { ClientBriefModal } from '@/components/tessera/ClientBriefModal';
@@ -459,6 +460,8 @@ export default function TesseraProjectsPage() {
                                 {item.title}
                               </h4>
 
+                              <ClientTagsPills tags={item.client_tags} mode="critical" size="xs" />
+
                               {item.blocked_at && (
                                 <div className="px-2 py-1 rounded bg-[var(--tess-danger)]/15 border border-[var(--tess-danger)]/30 text-[10px] text-[var(--tess-danger)] flex items-center gap-1 truncate">
                                   <Lock className="w-3 h-3 shrink-0" />
@@ -547,7 +550,12 @@ export default function TesseraProjectsPage() {
                             <td className="py-3 px-3">
                               <PriorityBadge priority={item.priority} size="sm" />
                             </td>
-                            <td className="py-3 px-3 text-[var(--color-atelier-grafite)]/85">{item.project_title || 'Studio'}</td>
+                            <td className="py-3 px-3 text-[var(--color-atelier-grafite)]/85">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span>{item.project_title || 'Studio'}</span>
+                                <ClientTagsPills tags={item.client_tags} mode="critical" size="xs" />
+                              </div>
+                            </td>
                             <td className="py-3 px-3 text-[var(--color-atelier-grafite)]/85">{item.owner_name || '—'}</td>
                             <td className="py-3 px-3 text-[var(--color-atelier-grafite)]/70 font-roboto tabular-nums text-[11px]">
                               {(item.checklist_total || 0) > 0

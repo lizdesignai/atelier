@@ -6,7 +6,7 @@ import {
   badRequest, conflict, forbidden, isUuid, notFound, unprocessable,
 } from './errors';
 import {
-  type Actor, deliverablesOf, fetchItem, getOrgSettings, isOrgMember, isValidDeliverableUrl, ITEM_SELECT, legacyFeedbackCommentsOf, sqlClient,
+  type Actor, attachClientTagsToItems, deliverablesOf, fetchItem, getOrgSettings, isOrgMember, isValidDeliverableUrl, ITEM_SELECT, legacyFeedbackCommentsOf, sqlClient,
 } from './itemQueries';
 import { closeOpenSessionsForItem } from './tesseraSessions';
 import { applyLifecycleSideEffects, syncDeliverablesToAtelier } from './lifecycleBridge';
@@ -62,7 +62,7 @@ export async function listItems(orgId: string, f: ListFilters = {}): Promise<Tes
       LIMIT ${limit};`,
     params,
   );
-  return rows as TesseraWorkItem[];
+  return attachClientTagsToItems(rows as TesseraWorkItem[]);
 }
 
 export async function getBoard(orgId: string, f: ListFilters = {}): Promise<BoardResponse> {

@@ -2,7 +2,9 @@
 'use client';
 
 import React from 'react';
-import { Loader2, Save } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, Loader2, Save } from 'lucide-react';
+import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import {
   CANONICAL_WORK_ITEM_TYPES,
   CREATIVE_DELIVERABLE_TYPES,
@@ -77,9 +79,21 @@ export function TaskDrawerOverviewTab({
         </div>
         <div>
           <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/70 mb-1">Projeto</label>
-          <div className="px-3 py-2 tess-card text-xs text-[var(--color-atelier-grafite)]/85 truncate">
-            {data.item.project_title || 'Interno / Studio'}
+          <div className="px-3 py-2 tess-card text-xs text-[var(--color-atelier-grafite)]/85 flex items-center justify-between gap-2">
+            <span className="truncate">{data.item.project_title || 'Interno / Studio'}</span>
+            {data.item.client_id && (
+              <Link
+                href={`/admin/clientes/${data.item.client_id}`}
+                title="Abrir Dossiê CRM"
+                className="text-[var(--color-veronna-navy)] hover:text-[var(--color-veronna-bordo)] shrink-0"
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
           </div>
+          {data.item.client_tags && data.item.client_tags.length > 0 && (
+            <ClientTagsPills tags={data.item.client_tags} mode="all" size="xs" className="mt-1.5" />
+          )}
         </div>
       </div>
 

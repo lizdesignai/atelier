@@ -3,7 +3,7 @@
 // (só aprova itens elegíveis; os demais voltam com o motivo, e cada aprovação gera seu próprio registro).
 import { badRequest, conflict, forbidden, isUuid, unprocessable } from './errors';
 import {
-  type Actor, deliverablesOf, fetchItem, ITEM_SELECT, sqlClient,
+  type Actor, attachClientTagsToItems, deliverablesOf, fetchItem, ITEM_SELECT, sqlClient,
 } from './itemQueries';
 import { notifyManagementOnServer, notifyUserOnServer } from '@/lib/serverNotifications';
 import { applyLifecycleSideEffects } from './lifecycleBridge';
@@ -40,8 +40,9 @@ export async function getReviewInbox(orgId: string): Promise<ReviewInboxItem[]> 
               WHERE w.organization_id = $1::uuid AND w.status_id = 'internal_review' AND w.archived_at IS NULL) x;`,
     [orgId],
   );
+  const enrichedRows = await attachClientTagsToItems(rows as any[]);
   const now = Date.now();
-  const list = (rows as any[]).map((r): ReviewInboxItem => {
+  const list = enrichedRows.map((r): ReviewInboxItem => {
     const delivs = deliverablesOf(r);
     return {
       ...r,

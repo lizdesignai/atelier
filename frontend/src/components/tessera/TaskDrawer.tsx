@@ -2,7 +2,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckSquare, Clock, FileText, History, MessageSquare, X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, CheckSquare, Clock, FileText, History, MessageSquare, X } from 'lucide-react';
+import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import { StatusBadge } from './StatusBadge';
 import { PriorityBadge } from './PriorityBadge';
 import { CompletionDurationModal } from './CompletionDurationModal';
@@ -113,6 +115,28 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
           <div className="p-6 text-xs text-[var(--tess-danger)]">{st.error}</div>
         ) : data ? (
           <>
+            {(data.item.client_name || (data.item.client_tags && data.item.client_tags.length > 0)) && (
+              <div className="px-6 py-2 bg-[#FAF7F2] border-b border-[var(--color-atelier-grafite)]/10 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  {data.item.client_name && (
+                    <span className="text-[11px] font-semibold text-[var(--color-veronna-navy)] truncate">
+                      {data.item.client_name}
+                    </span>
+                  )}
+                  <ClientTagsPills tags={data.item.client_tags} mode="all" size="xs" />
+                </div>
+                {data.item.client_id && (
+                  <Link
+                    href={`/admin/clientes/${data.item.client_id}`}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)]/75 hover:text-[var(--color-veronna-navy)] shrink-0"
+                  >
+                    <span>Dossiê CRM</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </Link>
+                )}
+              </div>
+            )}
+
             <TaskDrawerHeader
               data={data}
               liveElapsed={st.liveElapsed}

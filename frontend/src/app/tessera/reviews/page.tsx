@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { PriorityBadge } from '@/components/tessera/PriorityBadge';
+import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import type { ReviewInboxItem } from '@/lib/tessera/workTypes';
 
@@ -357,14 +358,23 @@ export default function TesseraReviewsPage() {
                       {item.title}
                     </h3>
 
-                    <p className="text-[11px] text-[var(--color-atelier-grafite)]/70">
-                      Projeto: <strong className="text-[var(--color-atelier-grafite)]">{item.project_title || 'Studio'}</strong> •
-                      Responsável: <strong className="text-[var(--color-atelier-grafite)]">{item.owner_name || 'Sem dono'}</strong> •
-                      Checklist:{' '}
-                      <strong>
-                        {item.checklist_completed || 0}/{item.checklist_total || 0}
-                      </strong>
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-atelier-grafite)]/70">
+                      <span>
+                        Projeto: <strong className="text-[var(--color-atelier-grafite)]">{item.project_title || 'Studio'}</strong>
+                      </span>
+                      <ClientTagsPills tags={item.client_tags} mode="critical" size="xs" />
+                      <span>•</span>
+                      <span>
+                        Responsável: <strong className="text-[var(--color-atelier-grafite)]">{item.owner_name || 'Sem dono'}</strong>
+                      </span>
+                      <span>•</span>
+                      <span>
+                        Checklist:{' '}
+                        <strong>
+                          {item.checklist_completed || 0}/{item.checklist_total || 0}
+                        </strong>
+                      </span>
+                    </div>
 
                     {item.deliverables.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-1">

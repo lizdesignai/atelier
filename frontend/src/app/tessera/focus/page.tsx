@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '@/components/tessera/StatusBadge';
 import { PriorityBadge } from '@/components/tessera/PriorityBadge';
+import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { CompletionDurationModal } from '@/components/tessera/CompletionDurationModal';
 import type { FocusBoardResponse } from '@/lib/tessera/workTypes';
@@ -461,18 +462,26 @@ export default function TesseraFocusPage() {
                           </span>
                         </div>
                         <h3 className="text-sm font-semibold text-[var(--color-atelier-grafite)]">{it.title}</h3>
-                        <p className="text-[11px] text-[var(--color-atelier-grafite)]/70">
-                          Projeto: <strong className="text-[var(--color-atelier-grafite)]/85">{it.project_title || 'Studio'}</strong> •
-                          Restante: <strong className="text-[var(--tess-accent-text)]">{entry.remainingMinutes}m</strong>
-                          {entry.spansDays ? ' (Excede 1 jornada diária)' : ''}
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-atelier-grafite)]/70">
+                          <span>
+                            Projeto: <strong className="text-[var(--color-atelier-grafite)]/85">{it.project_title || 'Studio'}</strong>
+                          </span>
+                          <ClientTagsPills tags={it.client_tags} mode="critical" size="xs" />
+                          <span>•</span>
+                          <span>
+                            Restante: <strong className="text-[var(--tess-accent-text)]">{entry.remainingMinutes}m</strong>
+                            {entry.spansDays ? ' (Excede 1 jornada diária)' : ''}
+                          </span>
                           {it.internal_due_at && (
                             <>
-                              {' '}
-                              • Prazo Interno:{' '}
-                              <strong>{new Date(it.internal_due_at).toLocaleDateString('pt-BR')}</strong>
+                              <span>•</span>
+                              <span>
+                                Prazo Interno:{' '}
+                                <strong>{new Date(it.internal_due_at).toLocaleDateString('pt-BR')}</strong>
+                              </span>
                             </>
                           )}
-                        </p>
+                        </div>
                         {entry.forced && it.urgency_reason && (
                           <p className="text-[11px] text-[var(--tess-accent-text)] italic">
                             Motivo da urgência: “{it.urgency_reason}”
@@ -546,10 +555,11 @@ export default function TesseraFocusPage() {
                           <PriorityBadge priority={it.priority} size="sm" />
                           <span className="text-xs font-medium text-[var(--color-atelier-grafite)]">{it.title}</span>
                         </div>
-                        <p className="text-[11px] text-[var(--color-atelier-grafite)]/70">
-                          {it.project_title || 'Studio'} • Restante: {entry.remainingMinutes}m • Score{' '}
-                          {entry.score}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-atelier-grafite)]/70">
+                          <span>{it.project_title || 'Studio'}</span>
+                          <ClientTagsPills tags={it.client_tags} mode="critical" size="xs" />
+                          <span>• Restante: {entry.remainingMinutes}m • Score {entry.score}</span>
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">

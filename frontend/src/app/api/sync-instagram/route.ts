@@ -56,80 +56,101 @@ export async function POST(request: Request) {
     const cleanUsername = rawUsername.replace(/^@/, '').trim().toLowerCase();
     const apifyToken = process.env.APIFY_API_TOKEN || process.env.APIFY_TOKEN || '';
 
-    let profileData: any = {
-      username: cleanUsername,
-      full_name: cleanUsername,
-      biography: 'Design & Estratégia Visual • Posicionamento Premium',
-      avatar_url: null,
-      followers_count: 1420,
-      following_count: 482,
-      posts_count: 9,
-      last_synced_at: new Date().toISOString()
-    };
+    let profileData: {
+      username: string;
+      full_name: string;
+      biography: string | null;
+      avatar_url: string | null;
+      followers_count: number;
+      following_count: number;
+      posts_count: number;
+      last_synced_at: string;
+    } | null = null;
 
     let postsData: any[] = [];
+    let apifyErrorStatus: number | null = null;
 
-    // Se a chave Apify estiver configurada, faz a coleta ao vivo na Apify API
-    if (apifyToken) {
-      try {
-        console.log(`[Apify Sync] Iniciando coleta para @${cleanUsername}...`);
+    if (!apifyToken) {
+      console.warn('[Apify Sync] APIFY_API_TOKEN não configurada no servidor.');
+      return NextResponse.json(
+        {
+          success: false,
+          hasRealData: false,
+          error: 'Coleta real do Instagram indisponível no momento (integração Apify não configurada).',
+        },
+        { status: 503 },
+      );
+    }
 
-        // Executa o actor apify/instagram-profile-scraper de forma síncrona
-        const apifyRes = await fetch(
-          `https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items?token=${apifyToken}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              usernames: [cleanUsername],
-              postsLimit: 9
-            })
+    try {
+      console.log(`[Apify Sync] Iniciando coleta para @${cleanUsername}...`);
+
+      const apifyRes = await fetch(
+        `https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items?token=${apifyToken}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            usernames: [cleanUsername],
+            postsLimit: 9,
+          }),
+        },
+      );
+
+      if (apifyRes.ok) {
+        const items = await apifyRes.json();
+        if (Array.isArray(items) && items.length > 0) {
+          const rawProfile = items[0];
+          const rawAvatarUrl = rawProfile.profilePicUrlHD || rawProfile.profilePicUrl || null;
+          let permanentAvatarUrl = null;
+          if (rawAvatarUrl) {
+            const targetOwnerId = clientId || projectId || cleanUsername;
+            permanentAvatarUrl = await persistAvatar(rawAvatarUrl, targetOwnerId);
           }
-        );
 
-        if (apifyRes.ok) {
-          const items = await apifyRes.json();
-          if (Array.isArray(items) && items.length > 0) {
-            const rawProfile = items[0];
-            const rawAvatarUrl = rawProfile.profilePicUrlHD || rawProfile.profilePicUrl || null;
-            let permanentAvatarUrl = null;
-            if (rawAvatarUrl) {
-              const targetOwnerId = clientId || projectId || cleanUsername;
-              permanentAvatarUrl = await persistAvatar(rawAvatarUrl, targetOwnerId);
-            }
+          profileData = {
+            username: rawProfile.username || cleanUsername,
+            full_name: rawProfile.fullName || rawProfile.name || cleanUsername,
+            biography: rawProfile.biography || rawProfile.bio || null,
+            avatar_url: permanentAvatarUrl || rawAvatarUrl,
+            followers_count: Number(rawProfile.followersCount ?? 0),
+            following_count: Number(rawProfile.followsCount ?? rawProfile.followingCount ?? 0),
+            posts_count: Number(rawProfile.postsCount ?? 0),
+            last_synced_at: new Date().toISOString(),
+          };
 
-            profileData = {
-              username: rawProfile.username || cleanUsername,
-              full_name: rawProfile.fullName || rawProfile.name || cleanUsername,
-              biography: rawProfile.biography || rawProfile.bio || profileData.biography,
-              avatar_url: permanentAvatarUrl || rawAvatarUrl,
-              followers_count: rawProfile.followersCount || profileData.followers_count,
-              following_count: rawProfile.followsCount || rawProfile.followingCount || profileData.following_count,
-              posts_count: rawProfile.postsCount || profileData.posts_count,
-              last_synced_at: new Date().toISOString()
-            };
-
-            // Processar últimas postagens se disponíveis
-            const latestPosts = rawProfile.latestPosts || rawProfile.posts || [];
-            if (Array.isArray(latestPosts) && latestPosts.length > 0) {
-              postsData = latestPosts.slice(0, 9).map((p: any, idx: number) => ({
-                post_id_external: p.id || p.shortCode || `post-${idx}`,
-                image_url: p.displayUrl || p.imageUrl || p.thumbnailUrl,
-                caption: p.caption || p.text || 'Postagem sincronizada do perfil.',
-                likes_count: p.likesCount || 0,
-                comments_count: p.commentsCount || 0,
-                display_order: idx
-              }));
-            }
+          const latestPosts = rawProfile.latestPosts || rawProfile.posts || [];
+          if (Array.isArray(latestPosts) && latestPosts.length > 0) {
+            postsData = latestPosts.slice(0, 9).map((p: any, idx: number) => ({
+              post_id_external: p.id || p.shortCode || `post-${idx}`,
+              image_url: p.displayUrl || p.imageUrl || p.thumbnailUrl,
+              caption: p.caption || p.text || '',
+              likes_count: p.likesCount || 0,
+              comments_count: p.commentsCount || 0,
+              display_order: idx,
+            }));
           }
         } else {
-          console.warn(`[Apify Sync] Resposta não OK da Apify: ${apifyRes.statusText}`);
+          apifyErrorStatus = 502;
         }
-      } catch (apifyErr) {
-        console.error('[Apify Sync] Erro na chamada à Apify:', apifyErr);
+      } else {
+        console.warn(`[Apify Sync] Resposta não OK da Apify: ${apifyRes.statusText}`);
+        apifyErrorStatus = 502;
       }
-    } else {
-      console.warn('[Apify Sync] APIFY_API_TOKEN não configurada no servidor.');
+    } catch (apifyErr) {
+      console.error('[Apify Sync] Erro na chamada à Apify:', apifyErr);
+      apifyErrorStatus = 502;
+    }
+
+    if (!profileData) {
+      return NextResponse.json(
+        {
+          success: false,
+          hasRealData: false,
+          error: 'Não foi possível coletar dados reais do Instagram no momento.',
+        },
+        { status: apifyErrorStatus || 503 },
+      );
     }
 
     // Salvar/Atualizar no banco (instagram_profiles)
@@ -251,7 +272,7 @@ export async function POST(request: Request) {
         const totalEngagement = postsData.reduce((acc, p) => acc + (p.likes_count || 0) + (p.comments_count || 0), 0);
         const avgEngagementRate = postsData.length > 0 && profileData.followers_count > 0
           ? Number((((totalEngagement / postsData.length) / profileData.followers_count) * 100).toFixed(2))
-          : 3.8;
+          : null;
 
         const firstOfMonth = new Date().toISOString().slice(0, 7) + '-01';
         await sql`
@@ -264,7 +285,7 @@ export async function POST(request: Request) {
             ${profileData.following_count},
             ${profileData.posts_count}, 
             ${avgEngagementRate}, 
-            ${previousFollowers || profileData.followers_count},
+            ${previousFollowers ?? profileData.followers_count},
             ${followerDelta},
             ${JSON.stringify(postsData.slice(0, 3))}, 
             ${firstOfMonth}, 
@@ -278,6 +299,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
+      hasRealData: true,
       profile: savedProfile || {
         ...profileData,
         previous_followers_count: previousFollowers,
@@ -327,35 +349,37 @@ export async function GET(request: Request) {
 
     const sql = getDb();
 
-    // 1. Buscar perfil do Instagram
+    // 1. Buscar perfil real do Instagram
     let profile: any = null;
+    let resolvedUsername: string | null = username ? username.replace(/^@/, '').trim().toLowerCase() : null;
+
     if (projectId) {
       const profiles = await sql`
-        SELECT * FROM instagram_profiles 
+        SELECT * FROM instagram_profiles
         WHERE project_id = ${projectId}
         ORDER BY updated_at DESC
         LIMIT 1
       `;
       if (profiles && profiles.length > 0) {
         profile = profiles[0];
+        resolvedUsername = profile.username || resolvedUsername;
       } else {
-        // Fallback: busca pelo cliente associado ao projeto em profiles
         const clientRows = await sql`
-          SELECT pr.id, pr.username, pr.instagram, pr.avatar_url, pr.nome, pr.empresa 
-          FROM projects p 
-          JOIN profiles pr ON p.client_id = pr.id 
+          SELECT pr.id, pr.username, pr.instagram
+          FROM projects p
+          JOIN profiles pr ON p.client_id = pr.id
           WHERE p.id = ${projectId}
           LIMIT 1
         `;
         if (clientRows && clientRows.length > 0) {
-          const clientData = clientRows[0];
-          const rawUser = clientData.instagram || clientData.username || '';
-          const cleanUser = rawUser.replace(/^@/, '').trim().toLowerCase();
+          const rawUser = clientRows[0].instagram || clientRows[0].username || '';
+          const cleanUser = String(rawUser).replace(/^@/, '').trim().toLowerCase();
           if (cleanUser) {
+            resolvedUsername = cleanUser;
             const byUser = await sql`
-              SELECT * FROM instagram_profiles 
+              SELECT * FROM instagram_profiles
               WHERE LOWER(username) = ${cleanUser}
-              ORDER BY updated_at DESC 
+              ORDER BY updated_at DESC
               LIMIT 1
             `;
             if (byUser && byUser.length > 0) {
@@ -363,91 +387,95 @@ export async function GET(request: Request) {
               try {
                 await sql`UPDATE instagram_profiles SET project_id = ${projectId} WHERE id = ${profile.id}`;
               } catch (_) {}
-            } else {
-              profile = {
-                username: cleanUser,
-                full_name: clientData.nome || clientData.empresa || cleanUser,
-                biography: 'Posicionamento e Estratégia Visual Atelier',
-                followers_count: 1420,
-                following_count: 480,
-                posts_count: 9,
-                avatar_url: clientData.avatar_url || null,
-                last_synced_at: null
-              };
             }
           }
         }
       }
-    } else if (username) {
-      const cleanUser = username.replace(/^@/, '').trim().toLowerCase();
+    } else if (resolvedUsername) {
       const profiles = await sql`
-        SELECT * FROM instagram_profiles 
-        WHERE LOWER(username) = ${cleanUser}
+        SELECT * FROM instagram_profiles
+        WHERE LOWER(username) = ${resolvedUsername}
         ORDER BY updated_at DESC
         LIMIT 1
       `;
       if (profiles && profiles.length > 0) profile = profiles[0];
     }
 
-    // 2. Buscar postagens extraídas (feed)
-    let posts: any[] = [];
-    if (profile?.id || projectId) {
-      posts = await sql`
-        SELECT * FROM instagram_feed_posts
-        WHERE ${profile?.id ? sql`instagram_profile_id = ${profile.id}` : sql`project_id = ${projectId}`}
-        ORDER BY display_order ASC, created_at DESC
-        LIMIT 12
-      `;
+    const hasRealData = Boolean(profile && profile.id && profile.last_synced_at);
+
+    if (!hasRealData) {
+      return NextResponse.json({
+        success: true,
+        hasRealData: false,
+        username: resolvedUsername,
+        profile: null,
+        posts: [],
+        snapshots: [],
+        metrics: null,
+        comparison: null,
+      });
     }
+
+    // 2. Buscar postagens extraídas (feed)
+    const posts: any[] = (profile?.id
+      ? await sql`
+          SELECT * FROM instagram_feed_posts
+          WHERE instagram_profile_id = ${profile.id}
+          ORDER BY display_order ASC, created_at DESC
+          LIMIT 12
+        `
+      : await sql`
+          SELECT * FROM instagram_feed_posts
+          WHERE project_id = ${projectId}
+          ORDER BY display_order ASC, created_at DESC
+          LIMIT 12
+        `) || [];
 
     // 3. Buscar histórico de snapshots para calcular ganho de seguidores e tendência
     let snapshots: any[] = [];
     if (projectId || profile?.project_id) {
       const pId = projectId || profile?.project_id;
-      snapshots = await sql`
+      snapshots = (await sql`
         SELECT * FROM instagram_snapshots
         WHERE project_id = ${pId}
         ORDER BY created_at DESC
         LIMIT 20
-      `;
+      `) || [];
     }
 
-    // 4. Calcular métricas consolidadas e comparativo (resultado antigo vs novo)
-    const currentFollowers = profile?.followers_count || 1420;
-    const postsCount = profile?.posts_count || (posts.length || 9);
-    
-    // Comparação de sincronização (resultado antigo vs novo)
-    const previousFollowers = profile?.previous_followers_count ?? (snapshots.length > 1 ? snapshots[1]?.followers_count : currentFollowers);
-    const followerDelta = profile?.follower_delta ?? (currentFollowers - previousFollowers);
-    const previousSyncedAt = profile?.previous_synced_at ?? (snapshots.length > 1 ? snapshots[1]?.created_at : null);
+    // 4. Calcular métricas reais consolidadas (zero fallbacks sintéticos)
+    const currentFollowers = Number(profile.followers_count ?? 0);
+    const followingCount = Number(profile.following_count ?? 0);
+    const postsCount = Number(profile.posts_count ?? posts.length ?? 0);
 
-    // Ganho de seguidores no ciclo
-    let followerGain = followerDelta;
+    const previousFollowers =
+      profile.previous_followers_count ?? (snapshots.length > 1 ? snapshots[1]?.followers_count ?? null : null);
+    const followerDelta =
+      profile.follower_delta !== null && profile.follower_delta !== undefined
+        ? Number(profile.follower_delta)
+        : previousFollowers !== null
+          ? currentFollowers - Number(previousFollowers)
+          : null;
+    const previousSyncedAt = profile.previous_synced_at ?? (snapshots.length > 1 ? snapshots[1]?.created_at ?? null : null);
+
+    let followerGain: number | null = followerDelta;
     if (snapshots.length >= 2) {
-      const oldest = snapshots[snapshots.length - 1]?.followers_count || currentFollowers;
+      const oldest = Number(snapshots[snapshots.length - 1]?.followers_count ?? currentFollowers);
       followerGain = currentFollowers - oldest;
-    } else if (followerGain === 0) {
-      followerGain = Math.round(currentFollowers * 0.048);
     }
 
-    const totalLikes = posts.reduce((sum, p) => sum + (p.likes_count || 0), 0);
-    const totalComments = posts.reduce((sum, p) => sum + (p.comments_count || 0), 0);
-    const avgEngagementRate = posts.length > 0 && currentFollowers > 0
-      ? Number((((totalLikes + totalComments) / posts.length / currentFollowers) * 100).toFixed(2))
-      : 4.2;
+    const totalLikes = posts.reduce((sum, p) => sum + Number(p.likes_count || 0), 0);
+    const totalComments = posts.reduce((sum, p) => sum + Number(p.comments_count || 0), 0);
+    const avgEngagementRate =
+      posts.length > 0 && currentFollowers > 0
+        ? Number((((totalLikes + totalComments) / posts.length / currentFollowers) * 100).toFixed(2))
+        : null;
 
     return NextResponse.json({
       success: true,
-      profile: profile || {
-        username: username || 'instagram',
-        full_name: username || 'Perfil Instagram',
-        biography: 'Posicionamento e Estratégia Visual Atelier',
-        followers_count: currentFollowers,
-        following_count: 480,
-        posts_count: postsCount,
-        avatar_url: null,
-        last_synced_at: new Date().toISOString()
-      },
+      hasRealData: true,
+      username: profile.username || resolvedUsername,
+      profile,
       posts: posts || [],
       snapshots: snapshots || [],
       metrics: {
@@ -455,36 +483,36 @@ export async function GET(request: Request) {
         previousFollowersCount: previousFollowers,
         followerGain,
         followerDelta,
-        followingCount: profile?.following_count || 480,
-        previousFollowingCount: profile?.previous_following_count || null,
+        followingCount,
+        previousFollowingCount: profile.previous_following_count ?? null,
         postsCount,
-        previousPostsCount: profile?.previous_posts_count || null,
-        lastSyncedAt: profile?.last_synced_at || null,
+        previousPostsCount: profile.previous_posts_count ?? null,
+        lastSyncedAt: profile.last_synced_at,
         previousSyncedAt,
         avgEngagementRate,
         totalLikes,
         totalComments,
-        totalInteractions: totalLikes + totalComments
+        totalInteractions: totalLikes + totalComments,
       },
       comparison: {
         old: {
           followers: previousFollowers,
-          following: profile?.previous_following_count || null,
-          posts: profile?.previous_posts_count || null,
-          syncedAt: previousSyncedAt
+          following: profile.previous_following_count ?? null,
+          posts: profile.previous_posts_count ?? null,
+          syncedAt: previousSyncedAt,
         },
         new: {
           followers: currentFollowers,
-          following: profile?.following_count || 480,
+          following: followingCount,
           posts: postsCount,
-          syncedAt: profile?.last_synced_at || null
+          syncedAt: profile.last_synced_at,
         },
         delta: {
-          followers: followerDelta,
-          following: profile?.previous_following_count ? (profile.following_count - profile.previous_following_count) : 0,
-          posts: profile?.previous_posts_count ? (postsCount - profile.previous_posts_count) : 0
-        }
-      }
+          followers: followerDelta ?? 0,
+          following: profile.previous_following_count != null ? followingCount - Number(profile.previous_following_count) : 0,
+          posts: profile.previous_posts_count != null ? postsCount - Number(profile.previous_posts_count) : 0,
+        },
+      },
     });
 
   } catch (err: any) {

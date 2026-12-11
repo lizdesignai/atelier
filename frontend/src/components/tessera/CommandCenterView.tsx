@@ -20,6 +20,7 @@ import {
   Unlock
 } from 'lucide-react';
 import { CommandCenterSummary, TesseraWorkItem } from '@/lib/tessera/types';
+import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import { StatusBadge } from './StatusBadge';
 import { PriorityBadge } from './PriorityBadge';
 import { TaskDrawer } from './TaskDrawer';
@@ -530,8 +531,9 @@ export const CommandCenterView: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-3 mt-1 text-[11px] text-[var(--color-atelier-grafite)]/55">
+                      <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-[var(--color-atelier-grafite)]/55">
                         <span>{item.project_title || 'Sem Projeto'}</span>
+                        <ClientTagsPills tags={item.client_tags} mode="critical" size="xs" />
                         <span>•</span>
                         <span>Estimativa: {item.estimate_minutes}m</span>
                         {item.internal_due_at && (

@@ -239,10 +239,18 @@ export interface TesseraWorkflowTemplate {
   updated_at: string;
 }
 
+export interface ClientTagSummary {
+  id: string;
+  name: string;
+  slug: string;
+  color: string;
+}
+
 export interface TesseraWorkItem {
   id: string;
   organization_id: string;
   project_id?: string | null;
+  client_id?: string | null;
   agency_id?: string | null;
   subclient_id?: string | null;
   cycle_id?: string | null;
@@ -286,6 +294,7 @@ export interface TesseraWorkItem {
   owner_avatar?: string | null;
   project_title?: string | null;
   client_name?: string | null;
+  client_tags?: ClientTagSummary[];
   agency_name?: string | null;
   subclient_name?: string | null;
   checklist_total?: number;

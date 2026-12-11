@@ -2,10 +2,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { Activity, Building2, FolderKanban, Send, Sliders, Sparkles, Users } from 'lucide-react';
+import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import type { OrgMember, OrgProject } from '@/lib/tessera/itemQueries';
 import type { OperationalMemberLoad, OperationalProjectHealth } from '@/lib/tessera/operationalDesk';
 import { SIMPLE_HEALTH_LABELS } from '@/lib/tessera/simpleLexicon';
-import type { TesseraWorkItem } from '@/lib/tessera/types';
+import type { ClientTagSummary, TesseraWorkItem } from '@/lib/tessera/types';
 
 interface PortfolioViewsSectionProps {
   projects: OrgProject[];
@@ -52,6 +53,7 @@ export const PortfolioViewsSection: React.FC<PortfolioViewsSectionProps> = ({
   const clientGroups = useMemo(() => {
     const map = new Map<string, {
       clientName: string;
+      clientTags: ClientTagSummary[];
       projects: Array<{ project: OrgProject; health?: OperationalProjectHealth }>;
       openItems: number;
       blockedItems: number;
@@ -66,12 +68,17 @@ export const PortfolioViewsSection: React.FC<PortfolioViewsSectionProps> = ({
       const key = (p.client_name || 'Cliente').trim();
       const group = map.get(key) ?? {
         clientName: key,
+        clientTags: p.client_tags || [],
         projects: [],
         openItems: 0,
         blockedItems: 0,
         worstHealth: 'green' as const,
         assignedNames: new Set<string>(),
       };
+
+      if (group.clientTags.length === 0 && p.client_tags && p.client_tags.length > 0) {
+        group.clientTags = p.client_tags;
+      }
 
       const projItems = items.filter(i => i.project_id === p.id);
       group.projects.push({ project: p, health: h });
@@ -132,6 +139,9 @@ export const PortfolioViewsSection: React.FC<PortfolioViewsSectionProps> = ({
                   </div>
                   <h3 className="text-sm font-semibold text-[var(--color-atelier-grafite)]">{p.title}</h3>
                   <p className="text-xs text-[var(--color-atelier-grafite)]/70">Cliente: {p.client_name}</p>
+                  {p.client_tags && p.client_tags.length > 0 && (
+                    <ClientTagsPills tags={p.client_tags} mode="all" size="xs" />
+                  )}
                   {h && <p className="text-[11px] text-[var(--color-atelier-grafite)]/65">{h.summary}</p>}
                   {h && h.assigned_members.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-1">
@@ -181,6 +191,9 @@ export const PortfolioViewsSection: React.FC<PortfolioViewsSectionProps> = ({
                   {SIMPLE_HEALTH_LABELS[group.worstHealth]}
                 </span>
               </div>
+              {group.clientTags.length > 0 && (
+                <ClientTagsPills tags={group.clientTags} mode="all" size="xs" />
+              )}
               <p className="text-xs text-[var(--color-atelier-grafite)]/70">
                 {group.projects.length} projeto(s) · {group.openItems} demanda(s) aberta(s) · {group.blockedItems} bloqueada(s)
               </p>

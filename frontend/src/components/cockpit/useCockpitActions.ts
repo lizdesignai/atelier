@@ -142,11 +142,13 @@ export function useCockpitActions({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: currentUsername, projectId: project.id, clientId: clientId || project.client_id }),
       });
-      const json = await res.json();
-      if (json.success) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
         const updated = await fetch(`/api/sync-instagram?projectId=${project.id}`).then(r => r.json()).catch(() => null);
         if (updated?.success) setInstagramAnalytics(updated);
         showCockpitToast('Telemetria do Instagram atualizada.');
+      } else {
+        showCockpitToast(json.error || 'Não foi possível atualizar a telemetria agora.');
       }
     } catch {
       showCockpitToast('Não foi possível atualizar a telemetria agora.');

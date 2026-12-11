@@ -1,8 +1,9 @@
 // src/lib/tessera/itemQueries.ts
 // Consultas e tipos compartilhados pelos serviços de domínio do Tessera.
 import { getDb } from '@/lib/db';
+import { loadClientTagsMap } from '@/lib/clients/clientDossierQueries';
 import { notFound } from './errors';
-import { deliverablesOf, isValidDeliverableUrl, type TesseraWorkItem } from './types';
+import { deliverablesOf, isValidDeliverableUrl, type ClientTagSummary, type TesseraWorkItem } from './types';
 import { resolveOperationalPolicy, type OperationalPolicy } from './operationalPolicy';
 
 export { deliverablesOf, isValidDeliverableUrl };
@@ -23,6 +24,7 @@ export const ITEM_SELECT = `
       WHEN pr.id IS NOT NULL THEN COALESCE(NULLIF(TRIM(pc.empresa), ''), pc.nome, pr.service_type, pr.type, 'Projeto')
       ELSE NULL
     END AS project_title,
+    pr.client_id AS client_id,
     COALESCE(pc.nome, asb.name, ag.name) AS client_name,
     ag.name AS agency_name,
     asb.name AS subclient_name,
@@ -36,13 +38,34 @@ export const ITEM_SELECT = `
   LEFT JOIN public.agency_subclients asb ON asb.id = w.subclient_id
 `;
 
+export async function attachClientTagsToItems<T extends { client_id?: string | null; client_tags?: ClientTagSummary[] }>(
+  items: T[],
+): Promise<T[]> {
+  if (!items.length) return items;
+  const tagMap = await loadClientTagsMap().catch(() => new Map());
+  return items.map(item => {
+    const cid = item.client_id ? String(item.client_id) : null;
+    const rawTags = cid ? tagMap.get(cid) || [] : [];
+    return {
+      ...item,
+      client_tags: rawTags.map((t: any) => ({
+        id: String(t.id),
+        name: String(t.name),
+        slug: String(t.slug),
+        color: String(t.color || '#142C48'),
+      })),
+    };
+  });
+}
+
 export async function fetchItem(orgId: string, id: string): Promise<TesseraWorkItem> {
   const rows = await sqlClient().query(
     `${ITEM_SELECT} WHERE w.id = $1::uuid AND w.organization_id = $2::uuid LIMIT 1;`,
     [id, orgId],
   );
   if (!rows.length) throw notFound();
-  return rows[0] as TesseraWorkItem;
+  const [enriched] = await attachClientTagsToItems(rows as TesseraWorkItem[]);
+  return enriched;
 }
 
 export interface OrgSettings {
@@ -157,8 +180,10 @@ export async function listOrgMembers(orgId: string): Promise<OrgMember[]> {
 
 export interface OrgProject {
   id: string;
+  client_id?: string | null;
   title: string;
   client_name: string;
+  client_tags?: ClientTagSummary[];
   service_type: string;
   stage_label: string;
 }
@@ -166,6 +191,7 @@ export interface OrgProject {
 export async function listOrgProjects(): Promise<OrgProject[]> {
   const rows = await sqlClient().query(
     `SELECT pr.id,
+            pr.client_id,
             COALESCE(NULLIF(TRIM(pc.empresa), ''), pc.nome, pr.type, 'Projeto Ativo') AS title,
             COALESCE(pc.nome, 'Cliente') AS client_name,
             COALESCE(pr.service_type, pr.type, 'idv') AS service_type,
@@ -176,6 +202,6 @@ export async function listOrgProjects(): Promise<OrgProject[]> {
       ORDER BY title ASC
       LIMIT 100;`,
   );
-  return rows as OrgProject[];
+  return attachClientTagsToItems(rows as OrgProject[]);
 }
 

@@ -4,7 +4,7 @@
 // auto-roteamento via routing_rules, reagendamento em dias úteis e arquivamento auditado de passivos.
 import { badRequest, forbidden, isUuid } from './errors';
 import {
-  type Actor, isOrgMember, ITEM_SELECT, listOrgMembers, type OrgMember, sqlClient,
+  type Actor, attachClientTagsToItems, isOrgMember, ITEM_SELECT, listOrgMembers, type OrgMember, sqlClient,
 } from './itemQueries';
 import { notifyUserOnServer } from '@/lib/serverNotifications';
 import { PRIORITIES } from './tesseraItems';
@@ -65,7 +65,7 @@ export async function getTriageQueue(orgId: string): Promise<TriageQueueResponse
     sql.query(`SELECT COUNT(*)::int AS n FROM public.routing_rules WHERE assignee_id IS NOT NULL;`),
   ]);
 
-  const items = rows as TesseraWorkItem[];
+  const items = await attachClientTagsToItems(rows as TesseraWorkItem[]);
   const nowMs = Date.now();
   const sixtyDaysAgoMs = nowMs - 60 * 86_400_000;
 

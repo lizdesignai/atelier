@@ -8,7 +8,7 @@
 //  - Sessão esquecida aberta é limitada a 8h (flag `capped`) para não contaminar métricas.
 import { badRequest, conflict, forbidden, unprocessable } from './errors';
 import {
-  type Actor, fetchItem, getOrgSettings, ITEM_SELECT, sqlClient,
+  type Actor, attachClientTagsToItems, fetchItem, getOrgSettings, ITEM_SELECT, sqlClient,
 } from './itemQueries';
 import { planFocus, type PlannerItem } from './focusPlanner';
 import { notifyUserOnServer } from '@/lib/serverNotifications';
@@ -194,7 +194,7 @@ async function loadOwnerItems(orgId: string, ownerId: string): Promise<TesseraWo
         AND w.status_id IN ('ready','in_progress','internal_review','client_approval','scheduled');`,
     [orgId, ownerId],
   );
-  return rows as TesseraWorkItem[];
+  return attachClientTagsToItems(rows as TesseraWorkItem[]);
 }
 
 const PLANNABLE = new Set(['ready', 'in_progress']);

@@ -45,15 +45,16 @@ export function InstagramTelemetryDrawer({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
-  const metrics = instagramAnalytics?.metrics || {};
-  const followersCount = Number(metrics.followersCount || 0);
-  const followerGain = Number(metrics.followerGain || 0);
-  const avgEngagementRate = metrics.avgEngagementRate ?? 0;
-  const totalInteractions = Number(metrics.totalInteractions || 0);
-  const totalLikes = Number(metrics.totalLikes || 0);
-  const totalComments = Number(metrics.totalComments || 0);
-  const postsCount = Number(metrics.postsCount || 0);
-  const posts: any[] = Array.isArray(instagramAnalytics?.posts)
+  const hasRealMetrics = Boolean(instagramAnalytics?.hasRealData && instagramAnalytics?.metrics);
+  const metrics = hasRealMetrics ? instagramAnalytics.metrics : null;
+  const followersCount = metrics ? Number(metrics.followersCount ?? 0) : 0;
+  const followerGain = metrics && typeof metrics.followerGain === 'number' ? metrics.followerGain : null;
+  const avgEngagementRate = metrics && typeof metrics.avgEngagementRate === 'number' ? metrics.avgEngagementRate : null;
+  const totalInteractions = metrics ? Number(metrics.totalInteractions ?? 0) : 0;
+  const totalLikes = metrics ? Number(metrics.totalLikes ?? 0) : 0;
+  const totalComments = metrics ? Number(metrics.totalComments ?? 0) : 0;
+  const postsCount = metrics ? Number(metrics.postsCount ?? 0) : 0;
+  const posts: any[] = hasRealMetrics && Array.isArray(instagramAnalytics?.posts)
     ? instagramAnalytics.posts.slice(0, 6)
     : [];
   const selectedPost = selectedIdx !== null ? posts[selectedIdx] ?? null : null;
@@ -118,16 +119,65 @@ export function InstagramTelemetryDrawer({
             </div>
 
             {/* Corpo Rolável */}
+            {!hasRealMetrics ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-5">
+                <div className="w-14 h-14 rounded-full bg-white border border-[var(--color-veronna-navy)]/15 flex items-center justify-center text-[var(--color-veronna-navy)]">
+                  <Activity size={22} />
+                </div>
+                <div className="space-y-2 max-w-sm">
+                  <h3 className="font-elegant text-2xl text-[var(--color-veronna-grafite)]">
+                    Telemetria aguardando coleta real
+                  </h3>
+                  <p className="text-xs text-[var(--color-veronna-grafite)]/70 leading-relaxed">
+                    Este perfil ainda não passou por uma auditoria ao vivo do Instagram. Sincronize agora para registrar seguidores, interações e postagens reais.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onSync}
+                  disabled={isSyncing}
+                  className="px-5 py-2.5 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[11px] font-bold uppercase tracking-[0.15em] inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw size={13} className={isSyncing ? 'animate-spin' : ''} />
+                  <span>{isSyncing ? 'Sincronizando...' : 'Sincronizar perfil agora'}</span>
+                </button>
+              </div>
+            ) : (
+              <>
             <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
               {/* Grade 2x2 de KPIs */}
               <div className="space-y-2.5">
                 <div className="grid grid-cols-2 gap-3">
                   {(
                     [
-                      { key: 'followers' as const, label: 'Seguidores', value: followersCount.toLocaleString('pt-BR'), sub: `${followerGain >= 0 ? '+' : ''}${followerGain} no ciclo` },
-                      { key: 'engagement' as const, label: 'Engajamento', value: `${avgEngagementRate}%`, sub: 'Média por publicação' },
-                      { key: 'interactions' as const, label: 'Interações', value: totalInteractions.toLocaleString('pt-BR'), sub: `${totalLikes} curt. · ${totalComments} com.` },
-                      { key: 'posts' as const, label: 'Publicações', value: postsCount.toLocaleString('pt-BR'), sub: 'Acervo auditado' },
+                      {
+                        key: 'followers' as const,
+                        label: 'Seguidores',
+                        value: followersCount.toLocaleString('pt-BR'),
+                        sub: followerGain !== null
+                          ? `${followerGain >= 0 ? '+' : ''}${followerGain} no ciclo`
+                          : 'Base inicial auditada',
+                      },
+                      ...(avgEngagementRate !== null
+                        ? [{
+                            key: 'engagement' as const,
+                            label: 'Engajamento',
+                            value: `${avgEngagementRate}%`,
+                            sub: 'Média por publicação',
+                          }]
+                        : []),
+                      {
+                        key: 'interactions' as const,
+                        label: 'Interações',
+                        value: totalInteractions.toLocaleString('pt-BR'),
+                        sub: `${totalLikes} curt. · ${totalComments} com.`,
+                      },
+                      {
+                        key: 'posts' as const,
+                        label: 'Publicações',
+                        value: postsCount.toLocaleString('pt-BR'),
+                        sub: 'Acervo auditado',
+                      },
                     ]
                   ).map(kpi => {
                     const active = activeMetric === kpi.key;
@@ -245,6 +295,8 @@ export function InstagramTelemetryDrawer({
                 <span>Abrir Relatório Analítico Completo</span>
               </button>
             </div>
+              </>
+            )}
           </motion.aside>
         </div>
       )}
