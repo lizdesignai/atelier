@@ -31,6 +31,12 @@ import DirecionamentoEstrategicoPDF from "@/components/pdf/DirecionamentoEstrate
 const InstagramBriefingModal = dynamic(() => import("../../components/InstagramBriefingModal"), { ssr: false });
 const MissionsVaultModal = dynamic(() => import("../../components/MissionsVaultModal"), { ssr: false });
 const AdvancedInstagramMetricsModal = dynamic(() => import("../../components/AdvancedInstagramMetricsModal"), { ssr: false });
+import { ClientEditorialPlanCard } from "../../components/cockpit/ClientEditorialPlanCard";
+import { ClientEditorialCalendarModal } from "../../components/cockpit/ClientEditorialCalendarModal";
+import { ClientReadyArtsWidget } from "../../components/cockpit/ClientReadyArtsWidget";
+import { InstagramProfileWidget } from "../../components/cockpit/InstagramProfileWidget";
+import { CockpitEditorialTimeline } from "../../components/cockpit/CockpitEditorialTimeline";
+import type { EditorialPlanRecord } from "../../lib/presenca/editorialPlanTypes";
 
 const showToast = (message: string) => {
   window.dispatchEvent(new CustomEvent("showToast", { detail: message }));
@@ -103,6 +109,36 @@ export default function CockpitPage() {
 
   // Modo de Exibição do Cockpit: 'side' (Lado a Lado) ou 'stacked' (Barra Abaixo)
   const [layoutMode, setLayoutMode] = useState<'side' | 'stacked'>('side');
+  const [editorialPlan, setEditorialPlan] = useState<EditorialPlanRecord | null>(null);
+  const [isEditorialCalendarOpen, setIsEditorialCalendarOpen] = useState(false);
+  const [selectedCycleId, setSelectedCycleId] = useState<string>('');
+  const [isSwitchingCycle, setIsSwitchingCycle] = useState(false);
+
+  const handleSwitchCycle = async (cycleId: string) => {
+    if (!project?.id || !cycleId) return;
+    setSelectedCycleId(cycleId);
+    setIsSwitchingCycle(true);
+    try {
+      const pRes = await fetch(`/api/presenca?projectId=${project.id}&cycleId=${cycleId}`).then(r => r.json());
+      if (pRes && !pRes.error && pRes.cycle) {
+        setPresencaData((prev: any) => ({ ...prev, ...pRes, allCycles: pRes.allCycles || prev?.allCycles }));
+        const sRange = pRes.cycle.period_start
+          ? new Date(pRes.cycle.period_start).toISOString()
+          : new Date().toISOString();
+        const eRange = pRes.cycle.period_end
+          ? new Date(new Date(pRes.cycle.period_end).getTime() + 86400000).toISOString()
+          : new Date().toISOString();
+        const raw = await fetchCockpitTasks(project.id, clientId || project.client_id, sRange, eRange, Date.now(), pRes.cycle.id);
+        const cn = pRes.cycle.cycle_number ?? 1;
+        const filtered = (raw || []).filter((t: any) => isClientVisibleTask(t, false, cn));
+        setMonthTasks(filtered);
+      }
+    } catch {
+      showToast('Não foi possível carregar o ciclo selecionado.');
+    } finally {
+      setIsSwitchingCycle(false);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -151,8 +187,12 @@ export default function CockpitPage() {
         }
 
         let proj: any = null;
+        const urlProjectId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('projectId') : null;
         if (sessionUser?.role === 'client') {
           const { data } = await (supabase.from('projects') as any).select('*').eq('client_id', sessionUser.id).in('status', ['active', 'delivered']).order('created_at', { ascending: false }).limit(1).maybeSingle();
+          proj = data;
+        } else if (urlProjectId) {
+          const { data } = await (supabase.from('projects') as any).select('*').eq('id', urlProjectId).maybeSingle();
           proj = data;
         } else {
           // Se for admin/gestor visitando o cockpit ou projeto de teste
@@ -181,14 +221,24 @@ export default function CockpitPage() {
           let activeCycle: any = null;
           if (getProductTypeFromProject(proj) === 'instagram') {
             try {
-              const [pRes, plRes, igRes] = await Promise.all([
+              const [pRes, plRes, igRes, plansRes] = await Promise.all([
                 fetch(`/api/presenca?projectId=${proj.id}`).then(r => r.json()).catch(() => null),
                 fetch(`/api/presenca/pulse?projectId=${proj.id}`).then(r => r.json()).catch(() => null),
-                fetch(`/api/sync-instagram?projectId=${proj.id}`).then(r => r.json()).catch(() => null)
+                fetch(`/api/sync-instagram?projectId=${proj.id}`).then(r => r.json()).catch(() => null),
+                fetch(`/api/presenca/plans?projectId=${proj.id}`).then(r => r.json()).catch(() => null)
               ]);
+              if (plansRes?.plans && Array.isArray(plansRes.plans)) {
+                const visiblePlan =
+                  plansRes.plans.find((pl: EditorialPlanRecord) => pl.status === 'awaiting_approval') ||
+                  plansRes.plans.find((pl: EditorialPlanRecord) => pl.status === 'adjust_requested') ||
+                  plansRes.plans.find((pl: EditorialPlanRecord) => pl.status === 'approved') ||
+                  null;
+                setEditorialPlan(visiblePlan);
+              }
               if (pRes && !pRes.error) {
                 setPresencaData(pRes);
                 activeCycle = pRes.cycle;
+                if (pRes.cycle?.id) setSelectedCycleId(pRes.cycle.id);
               }
               if (plRes && !plRes.error) {
                 setPulseData(plRes);
@@ -1037,142 +1087,54 @@ export default function CockpitPage() {
     return (
       <div className="flex flex-col min-h-screen max-w-[1500px] w-full mx-auto relative z-10 p-4 md:p-8 overflow-x-hidden gap-6 pb-24">
         
-        {/* 🟢 TOP BANNER CARROSSEL DE APROVAÇÕES PENDENTES */}
-        {(() => {
-          const pendingPosts = allPosts.filter(p => p.status === 'pending_approval');
-          const pendingPlans = monthlyPlan.filter(p => p.status === 'pending' || p.status === 'pending_approval');
-          const pendingApprovalItems = [
-            ...pendingPosts.map(p => ({ id: p.id, title: p.title || 'Peça Gráfica', type: 'post', item: p })),
-            ...pendingPlans.map(p => ({ id: p.id, title: p.title || 'Planejamento Mensal', type: 'plan', item: p }))
-          ];
+        {/* 🟢 CABEÇALHO EDITORIAL */}
+        <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[var(--color-atelier-grafite)]/10 shrink-0">
+          <div>
+            <span className="font-roboto text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-atelier-terracota)] block mb-1">
+              Studio Veronna · Presença
+            </span>
+            <h1 className="font-elegant text-3xl md:text-5xl text-[var(--color-atelier-grafite)] leading-none tracking-tight">
+              {greeting}, <span className="text-[var(--color-atelier-terracota)] italic">{clientName}.</span>
+            </h1>
+          </div>
 
-          if (pendingApprovalItems.length === 0) return null;
-
-          const safeIndex = Math.min(activePendingIndex, pendingApprovalItems.length - 1);
-          const currentItem = pendingApprovalItems[safeIndex];
-
-          return (
-            <div className="glass-panel bg-gradient-to-r from-orange-500/10 via-amber-500/10 to-orange-500/5 border border-orange-200/80 p-4 md:p-5 rounded-[2.2rem] shadow-sm hidden md:flex flex-col md:flex-row items-center justify-between gap-4 shrink-0 animate-[fadeIn_0.3s_ease-out]">
-              <div className="flex items-center gap-3.5 min-w-0 w-full md:w-auto">
-                <div className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shadow-sm shrink-0">
-                  <AlertCircle size={20} className="animate-bounce" />
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-roboto text-[9px] font-bold uppercase tracking-widest bg-orange-500/20 text-orange-700 px-2 py-0.5 rounded-full">
-                      Aprovação Pendente {pendingApprovalItems.length > 1 ? `(${safeIndex + 1}/${pendingApprovalItems.length})` : ''}
-                    </span>
-                  </div>
-                  <h3 className="font-roboto font-bold text-sm md:text-base text-[var(--color-atelier-grafite)] truncate leading-tight mt-0.5">
-                    {currentItem.title}
-                  </h3>
-                </div>
-              </div>
-
-              {/* CONTROLES DE NAVEGAÇÃO DO CARROSSEL DE APROVAÇÕES PENDENTES */}
-              {pendingApprovalItems.length > 1 && (
-                <div className="flex items-center gap-2 bg-white/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-orange-100 shadow-2xs shrink-0">
-                  <button 
-                    type="button"
-                    onClick={() => setActivePendingIndex(prev => (prev - 1 + pendingApprovalItems.length) % pendingApprovalItems.length)}
-                    className="w-7 h-7 rounded-full bg-white border border-gray-100 flex items-center justify-center text-[var(--color-atelier-grafite)] hover:text-[var(--color-atelier-terracota)] active:scale-90 transition-transform cursor-pointer"
-                    title="Anterior"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  <div className="flex items-center gap-1 px-1">
-                    {pendingApprovalItems.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setActivePendingIndex(idx)}
-                        className={`h-1.5 rounded-full transition-all duration-300 ${
-                          idx === safeIndex ? 'w-4 bg-orange-500' : 'w-1.5 bg-orange-300/40'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <button 
-                    type="button"
-                    onClick={() => setActivePendingIndex(prev => (prev + 1) % pendingApprovalItems.length)}
-                    className="w-7 h-7 rounded-full bg-white border border-gray-100 flex items-center justify-center text-[var(--color-atelier-grafite)] hover:text-[var(--color-atelier-terracota)] active:scale-90 transition-transform cursor-pointer"
-                    title="Próximo"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
+          {(project.contract_end || project.posts_quantity > 0 || project.videos_quantity > 0 || project.contract_url) && (
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-roboto text-[var(--color-atelier-grafite)]/65">
+              {project.contract_end && (
+                <span>Vigência até {new Date(project.contract_end).toLocaleDateString('pt-BR')}</span>
               )}
-
-              {/* BOTÃO DE AÇÃO RÁPIDA DE APROVAÇÃO */}
-              <div className="flex items-center gap-2 w-full md:w-auto justify-end shrink-0">
-                {currentItem.type === 'post' ? (
+              {project.posts_quantity > 0 && (
+                <>
+                  <span className="text-[var(--color-atelier-grafite)]/25">·</span>
+                  <span>{project.posts_quantity} posts/mês</span>
+                </>
+              )}
+              {project.videos_quantity > 0 && (
+                <>
+                  <span className="text-[var(--color-atelier-grafite)]/25">·</span>
+                  <span>{project.videos_quantity} vídeos/mês</span>
+                </>
+              )}
+              {project.contract_url && (
+                <>
+                  <span className="text-[var(--color-atelier-grafite)]/25">·</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      const idx = allPosts.findIndex(p => p.id === currentItem.id);
-                      if (idx !== -1) setActiveCarouselIndex(idx);
-                      handleApprovePost();
-                    }}
-                    className="w-full md:w-auto bg-gradient-to-r from-[var(--color-atelier-terracota)] to-[#234E80] text-white px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] shadow-sm hover:shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    onClick={() => window.open(project.contract_url, "_blank")}
+                    className="font-semibold text-[var(--color-atelier-grafite)] hover:text-[var(--color-atelier-terracota)] underline underline-offset-4 cursor-pointer transition-colors"
                   >
-                    <CheckCircle2 size={14} />
-                    <span>Aprovar Peça</span>
+                    Contrato
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleApprovePlan(currentItem.id)}
-                    className="w-full md:w-auto bg-gradient-to-r from-[var(--color-atelier-terracota)] to-[#234E80] text-white px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] shadow-sm hover:shadow-md active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <CheckCircle2 size={14} />
-                    <span>Aprovar Estratégia</span>
-                  </button>
-                )}
-              </div>
+                </>
+              )}
             </div>
-          );
-        })()}
-
-        {/* 🟢 CABEÇALHO LIMPO: SAUDAÇÃO */}
-        <header className="animate-[fadeInUp_0.5s_ease-out] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-          <h1 className="font-elegant text-3xl md:text-4xl text-[var(--color-atelier-grafite)] leading-tight tracking-tight">
-            {greeting}, <span className="text-[var(--color-atelier-terracota)] italic">{clientName}.</span>
-          </h1>
+          )}
         </header>
 
-        {/* 🟢 INFORMAÇÕES DE CONTRATO */}
-        {(project.contract_end || project.posts_quantity > 0 || project.videos_quantity > 0 || project.contract_url) && (
-           <div className="animate-[fadeInUp_0.6s_ease-out] flex flex-wrap items-center gap-2 -mt-3 mb-2">
-             {project.contract_end && (
-               <span className="px-3 py-1.5 bg-white border border-[var(--color-atelier-grafite)]/10 rounded-xl text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/70 shadow-sm flex items-center gap-1.5">
-                 <Calendar size={13} className="text-[var(--color-atelier-terracota)]" />
-                 Até {new Date(project.contract_end).toLocaleDateString('pt-BR')}
-               </span>
-             )}
-             {project.posts_quantity > 0 && (
-               <span className="px-3 py-1.5 bg-white border border-[var(--color-atelier-grafite)]/10 rounded-xl text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/70 shadow-sm flex items-center gap-1.5">
-                 <LayoutDashboard size={13} className="text-[var(--color-atelier-terracota)]" />
-                 {project.posts_quantity} Posts/Mês
-               </span>
-             )}
-             {project.videos_quantity > 0 && (
-               <span className="px-3 py-1.5 bg-white border border-[var(--color-atelier-grafite)]/10 rounded-xl text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/70 shadow-sm flex items-center gap-1.5">
-                 <Video size={13} className="text-[var(--color-atelier-terracota)]" />
-                 {project.videos_quantity} Vídeos/Mês
-               </span>
-             )}
-             {project.contract_url && (
-               <button
-                 type="button"
-                 onClick={() => window.open(project.contract_url, "_blank")}
-                 className="px-3 py-1.5 bg-white hover:bg-gray-50 border border-[var(--color-atelier-grafite)]/10 rounded-xl text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/70 shadow-sm flex items-center gap-1.5 cursor-pointer hover:text-[var(--color-atelier-terracota)] transition-colors"
-               >
-                 <FileText size={13} className="text-[var(--color-atelier-terracota)]" />
-                 Visualizar Contrato Legal
-               </button>
-             )}
-           </div>
-        )}
+        <ClientEditorialPlanCard
+          plan={editorialPlan}
+          onOpenCalendar={() => setIsEditorialCalendarOpen(true)}
+        />
 
         {/* 🟢 SEÇÃO SUPERIOR: INSTAGRAM ANALYTICS & AÇÕES (LADO A LADO OU BARRA ABAIXO) */}
         <div className={layoutMode === 'side'
@@ -1180,284 +1142,26 @@ export default function CockpitPage() {
           : "flex flex-col gap-4 sm:gap-5 animate-[fadeInUp_0.45s_ease-out]"
         }>
           
-          {/* WIDGET INSTAGRAM ANALYTICS & APYFY TELEMETRIA */}
+          {/* WIDGET INSTAGRAM ANALYTICS */}
           <div className={layoutMode === 'side' ? "lg:col-span-8 flex flex-col" : "w-full flex flex-col"}>
-            <div className="glass-panel bg-white/70 backdrop-blur-xl border border-white/80 rounded-[2.5rem] p-5 sm:p-7 shadow-xs flex flex-col justify-between gap-6 h-full animate-[fadeInUp_0.45s_ease-out]">
-              
-              {/* Header do Widget */}
-              <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4 border-b border-gray-100/80 pb-5">
-                <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                  {/* Foto de Perfil Real com Selo Instagram */}
-                  <div className="relative shrink-0">
-                    <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl overflow-hidden border-2 border-white shadow-sm ring-2 ring-[var(--color-atelier-terracota)]/20 bg-gray-100 flex items-center justify-center">
-                      {currentAvatarUrl ? (
-                        <img 
-                          src={currentAvatarUrl} 
-                          alt={`@${currentUsername}`}
-                          referrerPolicy="no-referrer"
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = 'none';
-                            const fallback = (e.target as HTMLElement).nextElementSibling as HTMLElement;
-                            if (fallback) fallback.style.display = 'flex';
-                          }}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : null}
-                      <div 
-                        style={{ display: currentAvatarUrl ? 'none' : 'flex' }}
-                        className="w-full h-full bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] text-white items-center justify-center font-bold text-lg uppercase"
-                      >
-                        {currentUsername ? currentUsername[0] : <Instagram size={24} />}
-                      </div>
-                    </div>
-                    <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-lg bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] text-white flex items-center justify-center shadow-xs border border-white">
-                      <Instagram size={11} />
-                    </div>
-                  </div>
-
-                  {/* Informações Reais & Edição de Username */}
-                  <div className="flex flex-col min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-roboto text-[9px] font-bold uppercase tracking-widest text-[var(--color-atelier-terracota)]">
-                        {instagramAnalytics?.profile?.full_name || 'Apify Live Telemetry'}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100/80 text-emerald-800">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        Tempo Real
-                      </span>
-                    </div>
-
-                    {isEditingUsername ? (
-                      <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        <div className="flex items-center bg-white border border-[var(--color-atelier-terracota)]/50 rounded-xl px-2.5 py-1 shadow-2xs focus-within:ring-2 focus-within:ring-[var(--color-atelier-terracota)]/20">
-                          <span className="text-gray-400 font-bold text-sm">@</span>
-                          <input
-                            type="text"
-                            value={usernameInput}
-                            onChange={(e) => setUsernameInput(e.target.value)}
-                            placeholder="usuario.instagram"
-                            autoFocus
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSaveUsername();
-                              if (e.key === 'Escape') setIsEditingUsername(false);
-                            }}
-                            className="bg-transparent border-none outline-none font-roboto text-sm font-semibold text-[var(--color-atelier-grafite)] px-1 py-0.5 w-36 sm:w-48"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleSaveUsername}
-                          disabled={isSavingUsername}
-                          className="px-3 py-1.5 bg-[var(--color-atelier-terracota)] hover:bg-[#234E80] text-white rounded-xl font-roboto text-[10px] font-bold uppercase tracking-wider shadow-2xs flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        >
-                          {isSavingUsername ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-                          <span>Salvar</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsEditingUsername(false)}
-                          className="p-1.5 bg-gray-100 hover:bg-gray-200 text-gray-500 rounded-xl transition-colors cursor-pointer"
-                          title="Cancelar"
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                        <h2 className="font-elegant text-2xl md:text-3xl text-[var(--color-atelier-grafite)] leading-tight flex items-center gap-2">
-                          @{currentUsername || 'perfil.instagram'}
-                          {currentUsername && (
-                            <a 
-                              href={`https://instagram.com/${currentUsername}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-gray-400 hover:text-[var(--color-atelier-terracota)] transition-colors"
-                              title="Abrir no Instagram"
-                            >
-                              <ExternalLink size={15} />
-                            </a>
-                          )}
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUsernameInput(currentUsername || "");
-                            setIsEditingUsername(true);
-                          }}
-                          className="px-2.5 py-1 bg-white hover:bg-gray-50 border border-gray-200 text-gray-600 hover:text-[var(--color-atelier-terracota)] rounded-xl font-roboto text-[10px] font-bold uppercase tracking-wider shadow-2xs transition-all flex items-center gap-1 cursor-pointer"
-                          title="Alterar @ do Instagram"
-                        >
-                          <Edit3 size={11} />
-                          <span>Editar @</span>
-                        </button>
-                      </div>
-                    )}
-
-                    <p className="font-roboto text-xs text-gray-500 truncate max-w-xl mt-0.5">
-                      {instagramAnalytics?.profile?.biography || 'Monitoramento contínuo de conteúdos, engajamento e tração de audiência.'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap self-start 2xl:self-center">
-                  <button
-                    type="button"
-                    onClick={handleManualSyncInstagram}
-                    disabled={isSyncingInstagram}
-                    className="px-3.5 py-2 sm:px-4 sm:py-2.5 bg-white hover:bg-gray-50 border border-gray-200 text-[var(--color-atelier-grafite)] rounded-xl font-roboto text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider shadow-2xs hover:shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                  >
-                    <RefreshCw size={13} className={isSyncingInstagram ? "animate-spin text-[var(--color-atelier-terracota)]" : "text-gray-500"} />
-                    <span>{isSyncingInstagram ? "Atualizando..." : "Sincronizar"}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsAdvancedMetricsOpen(true)}
-                    className="px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-[var(--color-atelier-terracota)] to-[#234E80] hover:from-[#234E80] hover:to-[#6f4222] text-white rounded-xl font-roboto text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer ring-1 ring-white/30 whitespace-nowrap shrink-0"
-                    title="Auditoria avançada de telemetria, engajamento e tração"
-                  >
-                    <Activity size={13} strokeWidth={2.4} className="text-amber-200 shrink-0" />
-                    <span>Métricas Avançadas</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* KPIs em Grid de 4 Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                
-                {/* 1. Seguidores & Ganho */}
-                <div className="bg-white/90 rounded-[1.8rem] p-4 sm:p-5 border border-white/90 shadow-2xs flex flex-col justify-between">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-roboto text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                      Seguidores
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                      <Users size={15} />
-                    </div>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-elegant text-3xl sm:text-4xl text-[var(--color-atelier-grafite)] font-bold">
-                      {(instagramAnalytics?.metrics?.followersCount || 1420).toLocaleString('pt-BR')}
-                    </span>
-                    <div className="flex items-center gap-1.5 mt-1 text-emerald-600 font-bold text-xs flex-wrap">
-                      <TrendingUp size={13} />
-                      <span>
-                        {Number(instagramAnalytics?.metrics?.followerGain || 0) >= 0 ? '+' : ''}
-                        {Number(instagramAnalytics?.metrics?.followerGain || 0).toLocaleString('pt-BR')} novos
-                      </span>
-                      {instagramAnalytics?.metrics?.previousFollowersCount && (
-                        <span className="text-[10px] text-gray-400 font-normal">
-                          (ant: {Number(instagramAnalytics.metrics.previousFollowersCount).toLocaleString('pt-BR')})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Taxa de Engajamento */}
-                <div className="bg-white/90 rounded-[1.8rem] p-4 sm:p-5 border border-white/90 shadow-2xs flex flex-col justify-between">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-roboto text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                      Taxa de Engajamento
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center">
-                      <Activity size={15} />
-                    </div>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-elegant text-3xl sm:text-4xl text-[var(--color-atelier-grafite)] font-bold">
-                      {instagramAnalytics?.metrics?.avgEngagementRate || 4.2}%
-                    </span>
-                    <span className="text-[11px] text-gray-500 mt-1">
-                      Média por publicação analisada
-                    </span>
-                  </div>
-                </div>
-
-                {/* 3. Total de Interações */}
-                <div className="bg-white/90 rounded-[1.8rem] p-4 sm:p-5 border border-white/90 shadow-2xs flex flex-col justify-between">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-roboto text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                      Interações
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center">
-                      <Heart size={15} />
-                    </div>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-elegant text-3xl sm:text-4xl text-[var(--color-atelier-grafite)] font-bold">
-                      {(instagramAnalytics?.metrics?.totalInteractions || 384).toLocaleString('pt-BR')}
-                    </span>
-                    <span className="text-[11px] text-gray-500 mt-1 truncate">
-                      {instagramAnalytics?.metrics?.totalLikes || 312} curtidas • {instagramAnalytics?.metrics?.totalComments || 72} comentários
-                    </span>
-                  </div>
-                </div>
-
-                {/* 4. Publicações no Perfil */}
-                <div className="bg-white/90 rounded-[1.8rem] p-4 sm:p-5 border border-white/90 shadow-2xs flex flex-col justify-between">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-roboto text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                      Publicações Ativas
-                    </span>
-                    <div className="w-8 h-8 rounded-xl bg-[var(--color-atelier-terracota)]/10 text-[var(--color-atelier-terracota)] flex items-center justify-center">
-                      <Layers size={15} />
-                    </div>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-elegant text-3xl sm:text-4xl text-[var(--color-atelier-grafite)] font-bold">
-                      {instagramAnalytics?.metrics?.postsCount || 9}
-                    </span>
-                    <span className="text-[11px] text-gray-500 mt-1">
-                      Posts auditados no acervo
-                    </span>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Conteúdos e Feed Extraídos pela Apify */}
-              {instagramAnalytics?.posts && instagramAnalytics.posts.length > 0 && (
-                <div className="flex flex-col gap-3 pt-2 border-t border-gray-100">
-                  <div className="flex items-center justify-between">
-                    <span className="font-roboto text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                      Últimos Conteúdos Capturados da Conta
-                    </span>
-                    <span className="text-[10px] text-gray-400 font-medium">
-                      Números de engajamento por postagem
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-                    {instagramAnalytics.posts.slice(0, 6).map((p: any, idx: number) => (
-                      <div 
-                        key={idx}
-                        className="group relative rounded-2xl overflow-hidden bg-gray-100 aspect-square border border-gray-100 shadow-2xs hover:shadow-md transition-all cursor-pointer"
-                        onClick={() => {
-                          if (p.post_id_external) {
-                            window.open(`https://instagram.com/p/${p.post_id_external}`, '_blank');
-                          }
-                        }}
-                      >
-                        <img 
-                          src={normalizeImageUrl(p.image_url, `Post ${idx + 1}`)} 
-                          alt="Post Instagram" 
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                        <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1.5 text-white p-2 text-center">
-                          <div className="flex items-center gap-2 text-xs font-bold">
-                            <span className="flex items-center gap-1"><Heart size={12} fill="white" /> {p.likes_count || 0}</span>
-                            <span className="flex items-center gap-1"><MessageCircle size={12} fill="white" /> {p.comments_count || 0}</span>
-                          </div>
-                          <span className="text-[9px] text-white/80 line-clamp-2 mt-0.5">{p.caption}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-            </div>
+            <InstagramProfileWidget
+              currentUsername={currentUsername}
+              currentAvatarUrl={currentAvatarUrl}
+              instagramAnalytics={instagramAnalytics}
+              isEditingUsername={isEditingUsername}
+              usernameInput={usernameInput}
+              isSavingUsername={isSavingUsername}
+              isSyncingInstagram={isSyncingInstagram}
+              onChangeUsernameInput={setUsernameInput}
+              onStartEditUsername={() => {
+                setUsernameInput(currentUsername || "");
+                setIsEditingUsername(true);
+              }}
+              onCancelEditUsername={() => setIsEditingUsername(false)}
+              onSaveUsername={handleSaveUsername}
+              onManualSync={handleManualSyncInstagram}
+              onOpenAdvancedMetrics={() => setIsAdvancedMetricsOpen(true)}
+            />
           </div>
 
           {/* AÇÕES: LISTA VERTICAL (LADO A LADO) OU BARRA HORIZONTAL (BARRA ABAIXO) */}
@@ -1465,7 +1169,6 @@ export default function CockpitPage() {
             ? "lg:col-span-4 flex flex-col gap-3.5 sm:gap-4 animate-[fadeInUp_0.5s_ease-out]"
             : "glass-panel bg-white/70 backdrop-blur-xl border border-white/80 rounded-[2.5rem] p-3 shadow-xs grid grid-cols-1 md:grid-cols-3 gap-3 animate-[fadeInUp_0.4s_ease-out]"
           }>
-            
             {/* 1. DIRECIONAMENTO ESTRATÉGICO */}
             <div 
               onClick={() => setIsPulseModalOpen(true)}
@@ -1561,90 +1264,62 @@ export default function CockpitPage() {
               </div>
             </div>
 
-            {/* 2. CICLO ATUAL & GOVERNANÇA */}
-            <div 
-              onClick={() => setIsCycleModalOpen(true)}
-              className="group relative bg-white/90 hover:bg-white rounded-[2rem] p-4.5 sm:p-5 border border-white/90 shadow-[0_10px_30px_rgba(0,0,0,0.03)] hover:shadow-[0_16px_36px_rgba(40,30,25,0.08)] transition-all duration-300 flex flex-col justify-between gap-3.5 cursor-pointer overflow-hidden min-w-0"
-            >
-              <div className="flex items-start justify-between gap-2 relative z-10">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-2xl bg-[var(--color-atelier-grafite)]/5 text-[var(--color-atelier-grafite)] border border-gray-200/60 flex items-center justify-center shrink-0 shadow-2xs transition-transform group-hover:scale-105">
-                    <Layers size={19} className="text-[var(--color-atelier-grafite)]/70" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-roboto text-[8px] font-bold uppercase tracking-wider bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">
-                        Ciclo #{presencaData?.cycle?.cycle_number || 1}
-                      </span>
-                      {cycleGovernance.daysRemaining !== null && (
-                        <span className="font-roboto text-[8px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200/50 px-2 py-0.5 rounded-full">
-                          {cycleGovernance.daysRemaining} dias restantes
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="font-roboto font-bold text-xs sm:text-[13px] text-[var(--color-atelier-grafite)] mt-0.5 truncate group-hover:text-[var(--color-atelier-terracota)] transition-colors">
-                      Governança do Ciclo
-                    </h3>
-                  </div>
-                </div>
-
-                <button 
-                  type="button"
-                  className="px-3 py-1.5 rounded-xl font-roboto text-[9px] font-bold uppercase tracking-wider bg-white border border-gray-200 hover:border-gray-300 text-[var(--color-atelier-grafite)] shadow-2xs shrink-0 flex items-center gap-1"
-                >
-                  <span>Estratégia</span>
-                  <ChevronRight size={11} className="text-gray-400 group-hover:translate-x-0.5 transition-transform" />
-                </button>
-              </div>
-
-              {/* Conteúdo Rico Central: Barra Temporal e Pilares */}
-              <div className="relative z-10 flex flex-col gap-2 pt-2 border-t border-gray-100/80">
-                {/* Linha do Tempo do Período */}
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between text-[10px] text-gray-500 font-medium">
-                    <span>
-                      {presencaData?.cycle?.period_start 
-                        ? new Date(presencaData.cycle.period_start).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) 
-                        : 'Início'}
-                    </span>
-                    <span className="text-[9px] uppercase tracking-wider font-bold text-[var(--color-atelier-terracota)]">
-                      Progresso: {cycleGovernance.progressPercent}%
-                    </span>
-                    <span>
-                      {presencaData?.cycle?.period_end 
-                        ? new Date(presencaData.cycle.period_end).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) 
-                        : 'Término'}
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                    <div 
-                      className="h-full bg-gradient-to-r from-[var(--color-atelier-terracota)] to-[#234E80] rounded-full transition-all duration-500" 
-                      style={{ width: `${cycleGovernance.progressPercent}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Mini Pilares Estratégicos */}
-                <div className="grid grid-cols-4 gap-1 pt-1 text-center">
-                  <div className="bg-emerald-50/70 border border-emerald-100 rounded-lg py-1 px-1">
-                    <span className="block text-[8px] font-bold uppercase text-emerald-800">Desc.</span>
-                    <span className="text-[9px] font-bold text-emerald-600">{presencaData?.cycle?.pillars?.descoberta || 25}%</span>
-                  </div>
-                  <div className="bg-indigo-50/70 border border-indigo-100 rounded-lg py-1 px-1">
-                    <span className="block text-[8px] font-bold uppercase text-indigo-800">Auto.</span>
-                    <span className="text-[9px] font-bold text-indigo-600">{presencaData?.cycle?.pillars?.autoridade || 25}%</span>
-                  </div>
-                  <div className="bg-amber-50/70 border border-amber-100 rounded-lg py-1 px-1">
-                    <span className="block text-[8px] font-bold uppercase text-amber-800">Rela.</span>
-                    <span className="text-[9px] font-bold text-amber-600">{presencaData?.cycle?.pillars?.relacionamento || 25}%</span>
-                  </div>
-                  <div className="bg-rose-50/70 border border-rose-100 rounded-lg py-1 px-1">
-                    <span className="block text-[8px] font-bold uppercase text-rose-800">Conv.</span>
-                    <span className="text-[9px] font-bold text-rose-600">{presencaData?.cycle?.pillars?.conversao || 25}%</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* 2. ARTES PRONTAS PARA APROVAÇÃO (NO LUGAR DE GOVERNANÇA) */}
+            <ClientReadyArtsWidget
+              arts={(() => {
+                const byKey = new Map<string, any>();
+                for (const t of monthTasks) {
+                  if (t.status === 'pending_client_approval' || t.ig_publish_status === 'awaiting_approval') {
+                    byKey.set(String(t.id), {
+                      ...t,
+                      attachment_url: normalizeImageUrl(t.attachment_url),
+                    });
+                  }
+                }
+                for (const p of allPosts) {
+                  if (p.status === 'pending_approval') {
+                    const key = String(p.task_id || p.id);
+                    if (!byKey.has(key)) {
+                      byKey.set(key, {
+                        id: key,
+                        title: p.title || 'Arte pronta para aprovação',
+                        caption: p.caption,
+                        attachment_url: p.image_url,
+                        media_assets: p.media_assets,
+                        ig_scheduled_for: p.scheduled_for,
+                        ig_format: p.post_type,
+                      });
+                    }
+                  }
+                }
+                return Array.from(byKey.values());
+              })()}
+              onApprove={async (taskId) => {
+                await fetch('/api/presenca/approve', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ taskId, action: 'approve', actorName: clientName, actorRole: 'client' }),
+                });
+                showToast('Arte aprovada com sucesso!');
+                window.location.reload();
+              }}
+              onRequestAdjust={async (taskId, comment) => {
+                await fetch('/api/presenca/approve', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    taskId,
+                    action: 'request_adjust',
+                    adjustType: 'visual',
+                    comment,
+                    actorName: clientName,
+                    actorRole: 'client',
+                  }),
+                });
+                showToast('Solicitação de ajuste enviada!');
+                window.location.reload();
+              }}
+            />
 
             {/* 3. COFRE DE ATIVOS */}
             <div 
@@ -1710,387 +1385,25 @@ export default function CockpitPage() {
 
         </div>
 
-        {/* 🟢 WIDGET: CRONOGRAMA EDITORIAL DO CICLO (DESIGN EDITORIAL LUXO, COLUNAS POR DIA E NAVEGAÇÃO LATERAL) */}
-        <div className="w-full flex flex-col gap-4 animate-[fadeInUp_0.6s_ease-out]">
-          {/* Cabeçalho Editorial com Mês Gigante e Metadados do Ciclo */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-3 border-b border-[var(--color-atelier-grafite)]/10">
-            <div>
-              <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                <span className="w-2 h-2 rounded-full bg-[var(--color-atelier-terracota)] animate-pulse" />
-                <span className="font-roboto text-[9.5px] font-bold uppercase tracking-[0.2em] text-[var(--color-atelier-terracota)]">
-                  Cronograma Editorial do Ciclo
-                </span>
-                {cycleMonthInfo.cycleNumber && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[var(--color-atelier-grafite)]/5 text-[var(--color-atelier-grafite)] border border-gray-200/80">
-                    Ciclo #{cycleMonthInfo.cycleNumber}
-                  </span>
-                )}
-                {cycleMonthInfo.periodLabel && (
-                  <span className="text-[10px] text-gray-400 font-medium font-roboto flex items-center gap-1">
-                    <Calendar size={11} className="text-gray-400" />
-                    {cycleMonthInfo.periodLabel}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-baseline gap-4 flex-wrap">
-                <h2 className="font-elegant text-3xl sm:text-4xl md:text-5xl lg:text-6xl text-[var(--color-atelier-grafite)] font-bold tracking-tight capitalize leading-none drop-shadow-2xs">
-                  {cycleMonthInfo.monthName}
-                </h2>
-              </div>
-            </div>
-
-            {/* Controles de Navegação Horizontal e Resumo */}
-            <div className="flex items-center gap-3 shrink-0 self-start lg:self-end">
-              {/* Métricas Rápidas do Cronograma */}
-              <div className="hidden sm:flex items-center gap-2 bg-white/70 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-gray-100 shadow-2xs text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                <span>{monthTasks.length} {monthTasks.length === 1 ? 'conteúdo' : 'conteúdos'}</span>
-                {monthTasks.filter(t => t.status === 'pending_client_approval' || t.status === 'review').length > 0 && (
-                  <>
-                    <span className="text-gray-300">•</span>
-                    <span className="text-orange-600 font-extrabold flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-ping" />
-                      {monthTasks.filter(t => t.status === 'pending_client_approval' || t.status === 'review').length} pendente(s)
-                    </span>
-                  </>
-                )}
-              </div>
-
-              {/* Botões de Scroll Horizontal (setas) */}
-              <div className="flex items-center gap-1.5 bg-white/80 backdrop-blur-md p-1 rounded-2xl border border-gray-200/80 shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (demandsContainerRef.current) {
-                      demandsContainerRef.current.scrollBy({ left: -320, behavior: 'smooth' });
-                    }
-                  }}
-                  className="w-8 h-8 rounded-xl bg-transparent hover:bg-gray-100 flex items-center justify-center text-gray-600 hover:text-[var(--color-atelier-terracota)] transition-colors cursor-pointer"
-                  title="Rolar para a esquerda"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (demandsContainerRef.current) {
-                      demandsContainerRef.current.scrollBy({ left: 320, behavior: 'smooth' });
-                    }
-                  }}
-                  className="w-8 h-8 rounded-xl bg-transparent hover:bg-gray-100 flex items-center justify-center text-gray-600 hover:text-[var(--color-atelier-terracota)] transition-colors cursor-pointer"
-                  title="Rolar para a direita"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Alerta de Workflow Estratégico (Diretrizes prévias à produção dos conteúdos) */}
-          {!areFoundationalApproved && pendingFoundationalDemands.length > 0 && (
-            <div className="mb-4 mx-1 p-4 rounded-2xl bg-amber-50/90 border border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900 shadow-2xs">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-300/60 flex items-center justify-center shrink-0 text-amber-800">
-                  <ShieldCheck size={18} />
-                </div>
-                <div>
-                  <h4 className="font-roboto text-xs font-bold uppercase tracking-wider text-amber-950 flex items-center gap-2">
-                    <span>Etapa Estratégica: Validação de Diretrizes</span>
-                  </h4>
-                  <p className="font-roboto text-xs text-amber-900/80 mt-0.5">
-                    A aprovação prévia das diretrizes estruturais ({pendingFoundationalDemands.map(t => classifyDemand(t).typeLabel).join(', ')}) garante o alinhamento da marca antes da publicação dos posts.
-                  </p>
-                </div>
-              </div>
-              <span className="font-roboto text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-xl bg-amber-200/70 border border-amber-300 text-amber-950 shrink-0 self-start sm:self-center">
-                {pendingFoundationalDemands.length} {pendingFoundationalDemands.length === 1 ? 'diretriz pendente' : 'diretrizes pendentes'}
-              </span>
-            </div>
-          )}
-
-          {/* Container Horizontal com Scroll */}
-          <div 
-            ref={demandsContainerRef}
-            className="w-full flex gap-4 overflow-x-auto custom-scrollbar pb-6 px-1 pt-1 h-auto items-start select-none"
-            style={{ touchAction: 'pan-x' }}
-          >
-            {tasksByDay.length > 0 ? (
-              tasksByDay.map((dayGroup) => (
-                <div 
-                  key={dayGroup.dateStr} 
-                  className="min-w-[290px] w-[290px] sm:min-w-[320px] sm:w-[320px] shrink-0 bg-white/45 backdrop-blur-xl rounded-[2.2rem] p-3 border border-white/80 shadow-[0_10px_30px_rgba(0,0,0,0.03)] flex flex-col gap-3 transition-colors hover:bg-white/60"
-                >
-                  {/* Header da Coluna do Dia */}
-                  <div className="flex items-center justify-between px-3.5 py-2.5 bg-white/90 backdrop-blur-md rounded-2xl border border-gray-100/90 shadow-2xs">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-elegant text-2xl sm:text-3xl font-bold text-[var(--color-atelier-terracota)] leading-none">
-                        {String(dayGroup.date.getDate()).padStart(2, '0')}
-                      </span>
-                      <div className="flex flex-col">
-                        <span className="font-roboto text-xs font-bold text-[var(--color-atelier-grafite)] capitalize leading-tight">
-                          {dayGroup.date.toLocaleDateString('pt-BR', { weekday: 'long' })}
-                        </span>
-                        <span className="font-roboto text-[9.5px] font-semibold text-gray-400 uppercase tracking-widest leading-none mt-0.5">
-                          {dayGroup.date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
-                        </span>
-                      </div>
-                    </div>
-                    <span className="font-roboto text-[9px] font-bold uppercase tracking-wider text-gray-500 bg-gray-100/80 border border-gray-200/50 px-2.5 py-1 rounded-xl">
-                      {dayGroup.tasks.length} {dayGroup.tasks.length === 1 ? 'demanda' : 'demandas'}
-                    </span>
-                  </div>
-
-                  {/* Lista Vertical de Demandas do Dia com Scroll Vertical Livre */}
-                  <div className="column-cards-scroll flex flex-col gap-3 max-h-[580px] overflow-y-auto custom-scrollbar pr-1 overscroll-y-contain">
-                    {dayGroup.tasks.map((task) => {
-                      const post = allPosts.find(p => p.task_id === task.id);
-                      const meta = classifyDemand(task);
-                      const clientDate = getClientTaskDate(task, post);
-                      const taskCoverUrl = Array.isArray(task.media_assets) ? task.media_assets[0]?.url : null;
-                      const coverUrl = normalizeImageUrl(post?.media_assets?.[0]?.url || post?.image_url || task.attachment_url || taskCoverUrl);
-                      const isVideo = isVideoUrl(coverUrl) || task.task_type === 'video' || /reels|video/i.test(task.title);
-
-                      // Seleção do ícone específico por tipo de demanda
-                      let FormatIcon = ImageIcon;
-                      if (meta.iconType === 'briefing') FormatIcon = Users;
-                      else if (meta.iconType === 'brand') FormatIcon = Target;
-                      else if (meta.iconType === 'visual') FormatIcon = Palette;
-                      else if (meta.iconType === 'calendar') FormatIcon = CalendarDays;
-                      else if (meta.iconType === 'script') FormatIcon = FileText;
-                      else if (meta.iconType === 'reels') FormatIcon = Video;
-                      else if (meta.iconType === 'carousel') FormatIcon = Layers;
-                      else if (meta.iconType === 'story') FormatIcon = Camera;
-
-                      // Lógica de Bloqueio Release Day
-                      const releaseDay = project?.content_release_day;
-                      const today = new Date();
-                      let isLocked = false;
-                      let daysUntilRelease = 0;
-                      
-                      if (releaseDay && today.getDate() < releaseDay) {
-                        const taskDate = new Date(task.deadline);
-                        if (taskDate.getMonth() === today.getMonth() && taskDate.getFullYear() === today.getFullYear()) {
-                          if (taskDate.getDate() > releaseDay) {
-                            isLocked = true;
-                            daysUntilRelease = releaseDay - today.getDate();
-                          }
-                        }
-                      }
-
-                      let badgeColor = 'bg-gray-100 text-gray-500 border-gray-200';
-                      let badgeText = 'Na Fila';
-                      let StatusIcon = Target;
-                      let borderColor = 'border-gray-100 hover:border-gray-200';
-                      let actionText = meta.actionText;
-                      let isPendingApproval = false;
-
-                      if (isLocked) {
-                        badgeColor = 'bg-gray-100 text-gray-500 border-gray-200';
-                        badgeText = `Liberação em ${daysUntilRelease}d`;
-                        StatusIcon = Clock;
-                        actionText = 'Aguardando';
-                      } else if (task.status === 'review' || post?.status === 'needs_revision') {
-                        isPendingApproval = true;
-                        badgeColor = 'bg-red-50 text-red-700 border-red-200';
-                        badgeText = 'Revisão Solicitada';
-                        StatusIcon = RotateCcw;
-                        borderColor = 'border-red-300 ring-2 ring-red-100 bg-red-50/20';
-                        actionText = 'Ver Ajuste';
-                      } else if (task.status === 'completed' || post?.status === 'approved') {
-                        badgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                        badgeText = meta.isDocumentDeliverable ? 'Documento Validado' : meta.isFoundational ? 'Diretriz Validada' : 'Aprovado para Post';
-                        StatusIcon = CheckCircle2;
-                        borderColor = 'border-emerald-200 hover:border-emerald-300 bg-white/95';
-                        actionText = meta.isDocumentDeliverable ? 'Ver PDF' : 'Ver Detalhes';
-                      } else if (meta.category === 'briefing') {
-                        badgeColor = 'bg-emerald-50 text-emerald-800 border-emerald-200';
-                        badgeText = 'Marco Estratégico';
-                        StatusIcon = CheckSquare;
-                        borderColor = 'border-emerald-200/70 hover:border-emerald-400 bg-white/95';
-                        actionText = 'Ver Pauta';
-                      } else if (meta.isDocumentDeliverable) {
-                        if (task.status === 'pending_client_approval') {
-                          isPendingApproval = true;
-                          badgeColor = 'bg-amber-500 text-white shadow-xs';
-                          badgeText = 'PDF Pronto p/ Avaliação';
-                          StatusIcon = AlertCircle;
-                          borderColor = 'border-amber-400 ring-2 ring-amber-200/50 shadow-md bg-white';
-                          actionText = 'Avaliar PDF';
-                        } else {
-                          badgeColor = 'bg-slate-100 text-slate-700 border-slate-200';
-                          badgeText = 'Curadoria no Focus';
-                          StatusIcon = Clock;
-                          borderColor = 'border-gray-200 bg-white/95';
-                          actionText = 'Em Elaboração';
-                        }
-                      } else if (meta.requiresClientApproval && (task.status === 'pending_client_approval' || task.status === 'pending' || task.status === 'draft')) {
-                        isPendingApproval = true;
-                        badgeColor = 'bg-[var(--color-atelier-terracota)] text-white shadow-2xs';
-                        badgeText = meta.isFoundational ? 'Validação Necessária' : 'Aprovação Necessária';
-                        StatusIcon = AlertCircle;
-                        borderColor = 'border-[var(--color-atelier-terracota)]/70 ring-2 ring-[var(--color-atelier-terracota)]/20 shadow-md bg-white';
-                        actionText = meta.actionText;
-                      } else if (!areFoundationalApproved && !meta.isFoundational) {
-                        badgeColor = 'bg-amber-50/80 text-amber-800 border-amber-200/80';
-                        badgeText = 'Aguardando Diretrizes';
-                        StatusIcon = ShieldCheck;
-                        borderColor = 'border-amber-100 hover:border-amber-200 bg-white/95';
-                        actionText = 'Em Preparação';
-                      } else if (task.status === 'in_progress') {
-                        badgeColor = 'bg-blue-50 text-blue-700 border-blue-200';
-                        badgeText = 'Em Criação';
-                        StatusIcon = PlayCircle;
-                        borderColor = 'border-blue-200 hover:border-blue-300 bg-white/95';
-                        actionText = 'Em Produção';
-                      }
-
-                      return (
-                        <div
-                          key={task.id}
-                          onClick={() => {
-                            if (isLocked) {
-                              showToast(`Esta demanda será liberada para avaliação em ${daysUntilRelease} dia${daysUntilRelease > 1 ? 's' : ''}.`);
-                              return;
-                            }
-                            const absIdx = monthTasks.findIndex(t => t.id === task.id);
-                            if (absIdx !== -1) setActiveTaskIndex(absIdx);
-                            setTaskDetailOpen(true);
-                          }}
-                          className={`relative bg-white/95 hover:bg-white rounded-[1.8rem] p-4 border ${borderColor} shadow-2xs hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 cursor-pointer group flex flex-col gap-3 ${isLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                        >
-                          {/* Linha Superior: Formato e Status */}
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`px-2.5 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider flex items-center gap-1 border ${meta.badgeStyle.bg} ${meta.badgeStyle.text} ${meta.badgeStyle.border}`}>
-                              <FormatIcon size={11} /> {meta.typeLabel}
-                            </span>
-                            <div className={`px-2.5 py-0.5 rounded-lg text-[8.5px] font-bold uppercase tracking-wider flex items-center gap-1 border ${badgeColor}`}>
-                              <StatusIcon size={11} className={isPendingApproval ? "animate-pulse" : ""} /> {badgeText}
-                            </div>
-                          </div>
-
-                          {/* Mídia / Prévia Visual da Demanda */}
-                          {coverUrl ? (
-                            <div className="w-full h-36 rounded-2xl overflow-hidden relative bg-gray-100 border border-gray-100 shadow-2xs group-hover:shadow-sm">
-                              {isVideo ? (
-                                <video src={coverUrl} className="w-full h-full object-cover" />
-                              ) : (
-                                <img src={coverUrl} alt="Cover" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                              )}
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent flex items-end justify-between p-2.5">
-                                {isVideo ? (
-                                  <div className="w-8 h-8 rounded-full bg-white/90 backdrop-blur-md text-[var(--color-atelier-terracota)] flex items-center justify-center shadow-sm">
-                                    <PlayCircle size={17} />
-                                  </div>
-                                ) : <div />}
-                                {post?.media_assets && post.media_assets.length > 1 && (
-                                  <span className="bg-black/60 backdrop-blur-md text-white font-roboto text-[9px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1">
-                                    <Layers size={10} /> 1/{post.media_assets.length}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ) : (
-                            meta.category === 'briefing' ? (
-                              <div className="w-full h-24 rounded-2xl bg-gradient-to-br from-emerald-50/90 to-teal-100/50 border border-emerald-200/60 flex flex-col items-center justify-center gap-1 text-emerald-800 shadow-2xs">
-                                <Users size={24} className="opacity-80" />
-                                <span className="font-roboto text-[9px] uppercase tracking-widest font-bold text-emerald-900/70">
-                                  Reunião de Alinhamento
-                                </span>
-                              </div>
-                            ) : meta.category === 'estudo_marca' ? (
-                              <div className="w-full h-24 rounded-2xl bg-gradient-to-br from-amber-50/90 to-orange-100/50 border border-amber-200/60 flex flex-col items-center justify-center gap-1 text-amber-800 shadow-2xs">
-                                <Target size={24} className="opacity-80" />
-                                <span className="font-roboto text-[9px] uppercase tracking-widest font-bold text-amber-900/70">
-                                  Diretriz de Marca & Persona
-                                </span>
-                              </div>
-                            ) : meta.category === 'alinhamento_visual' ? (
-                              <div className="w-full h-24 rounded-2xl bg-gradient-to-br from-indigo-50/90 to-purple-100/50 border border-indigo-200/60 flex flex-col items-center justify-center gap-1 text-indigo-800 shadow-2xs">
-                                <Palette size={24} className="opacity-80" />
-                                <span className="font-roboto text-[9px] uppercase tracking-widest font-bold text-indigo-900/70">
-                                  Estilo & Grade do Feed
-                                </span>
-                              </div>
-                            ) : meta.category === 'calendario_editorial' ? (
-                              <div className="w-full h-24 rounded-2xl bg-gradient-to-br from-blue-50/90 to-sky-100/50 border border-blue-200/60 flex flex-col items-center justify-center gap-1 text-blue-800 shadow-2xs">
-                                <CalendarDays size={24} className="opacity-80" />
-                                <span className="font-roboto text-[9px] uppercase tracking-widest font-bold text-blue-900/70">
-                                  Planejamento Editorial
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="w-full h-24 rounded-2xl bg-gradient-to-br from-[#faf7f2] to-[#f0e8dc] border border-[#e8ded0]/60 flex flex-col items-center justify-center gap-1 text-[var(--color-atelier-terracota)]/60 shadow-2xs">
-                                <FormatIcon size={24} className="opacity-60" />
-                                <span className="font-roboto text-[9px] uppercase tracking-widest font-bold text-gray-500">
-                                  Studio Veronna • Em Criação
-                                </span>
-                              </div>
-                            )
-                          )}
-
-                          {/* Título e Subtítulo */}
-                          <div className="flex flex-col min-w-0">
-                            <h4 className="font-elegant text-base font-bold text-[var(--color-atelier-grafite)] leading-snug line-clamp-2 group-hover:text-[var(--color-atelier-terracota)] transition-colors">
-                              {task.title}
-                            </h4>
-                            <span className="font-roboto text-[10px] text-gray-400 font-medium mt-0.5">
-                              {meta.stageSubtitle}
-                            </span>
-                            {(post?.caption || task.description) && (
-                              <p className="font-roboto text-[11px] text-gray-500 line-clamp-2 mt-1 leading-relaxed">
-                                {post?.caption || task.description}
-                              </p>
-                            )}
-                          </div>
-
-                          {/* 🟢 Exibição Exclusiva do Prazo do Cliente (NUNCA prazo da equipe) */}
-                          <div className="flex items-center justify-between text-[11px] p-2.5 rounded-2xl bg-gray-50/90 border border-gray-100/90">
-                            <span className="font-roboto font-semibold text-gray-500 flex items-center gap-1.5">
-                              <Calendar size={13} className="text-[var(--color-atelier-terracota)]" />
-                              <span>{meta.dateLabel}</span>
-                            </span>
-                            <span className="font-roboto font-bold text-[var(--color-atelier-grafite)]">
-                              {clientDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                            </span>
-                          </div>
-
-                          {/* Rodapé da Demanda com Micro-interação de Ação */}
-                          <div className="flex items-center justify-between pt-2.5 border-t border-gray-100/90 text-[10px]">
-                            <span className={`font-semibold ${isPendingApproval ? 'text-[var(--color-atelier-terracota)]' : 'text-gray-400'}`}>
-                              {isPendingApproval ? 'Sua decisão é prioritária' : 'Detalhes da demanda'}
-                            </span>
-                            <span className={`px-2.5 py-1 rounded-xl font-roboto text-[9.5px] font-bold uppercase tracking-wider flex items-center gap-1 transition-all ${
-                              isPendingApproval 
-                                ? 'bg-[var(--color-atelier-terracota)] text-white shadow-2xs group-hover:bg-[#234E80]'
-                                : 'bg-gray-100 group-hover:bg-[var(--color-atelier-grafite)] group-hover:text-white text-gray-600'
-                            }`}>
-                              <span>{actionText}</span>
-                              <ChevronRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
-                            </span>
-                          </div>
-
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                </div>
-              ))
-            ) : (
-              <div className="w-full bg-white/70 backdrop-blur-md rounded-[2.5rem] p-10 sm:p-14 text-center border border-white/80 shadow-sm flex flex-col items-center justify-center gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-[var(--color-atelier-terracota)]/10 text-[var(--color-atelier-terracota)] flex items-center justify-center shadow-inner">
-                  <CalendarDays size={26} />
-                </div>
-                <h3 className="font-elegant text-2xl text-[var(--color-atelier-grafite)]">
-                  Cronograma de {cycleMonthInfo.monthName} em Estruturação
-                </h3>
-                <p className="font-roboto text-xs sm:text-sm text-gray-500 max-w-md leading-relaxed">
-                  As peças de conteúdo deste ciclo estão sendo preparadas pela equipe do Studio Veronna e ficarão disponíveis aqui para sua aprovação assim que finalizadas.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+        <CockpitEditorialTimeline
+          monthTasks={monthTasks}
+          allPosts={allPosts}
+          project={project}
+          cycleMonthInfo={cycleMonthInfo}
+          allCycles={Array.isArray(presencaData?.allCycles) ? presencaData.allCycles : []}
+          selectedCycleId={selectedCycleId}
+          isSwitchingCycle={isSwitchingCycle}
+          onSwitchCycle={handleSwitchCycle}
+          onSelectTask={(taskId) => {
+            const absIdx = monthTasks.findIndex(t => t.id === taskId);
+            if (absIdx !== -1) setActiveTaskIndex(absIdx);
+            setTaskDetailOpen(true);
+          }}
+          getClientTaskDate={getClientTaskDate}
+          onBlockedClick={(days) =>
+            showToast(`Esta demanda será liberada para avaliação em ${days} dia${days > 1 ? 's' : ''}.`)
+          }
+        />
 
         {/* 🟢 ESTÚDIO DE APROVAÇÃO (SE HOUVER PEÇAS OU PLANEJAMENTO PENDENTES) */}
         {(allPosts.length > 0 || monthlyPlan.length > 0) && (
@@ -3579,6 +2892,21 @@ export default function CockpitPage() {
           </div>
         </motion.div>
       </div>
+
+      {isEditorialCalendarOpen && (
+        <ClientEditorialCalendarModal
+          plan={editorialPlan}
+          onClose={() => setIsEditorialCalendarOpen(false)}
+          onApproved={() => {
+            showToast('Planejamento aprovado! As demandas foram distribuídas para a equipe.');
+            window.location.reload();
+          }}
+          onAdjustRequested={() => {
+            showToast('Solicitação de ajuste enviada para a equipe!');
+            window.location.reload();
+          }}
+        />
+      )}
     </div>
   );
 }
