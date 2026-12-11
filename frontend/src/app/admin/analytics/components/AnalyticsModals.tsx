@@ -372,7 +372,13 @@ export default function AnalyticsModals({
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' && newLinkInput.trim()) {
                               e.preventDefault();
-                              setEditingTask({...editingTask, external_links: [...(editingTask.external_links || []), newLinkInput.trim()]});
+                              const resolved = resolveExternalLink({ url: newLinkInput.trim() });
+                              if (resolved.url) {
+                                setEditingTask({
+                                  ...editingTask,
+                                  external_links: [...(editingTask.external_links || []), { title: resolved.title, url: resolved.url }],
+                                });
+                              }
                               setNewLinkInput("");
                             }
                           }}
@@ -383,7 +389,13 @@ export default function AnalyticsModals({
                           onClick={(e) => {
                             e.preventDefault();
                             if (newLinkInput.trim()) {
-                              setEditingTask({...editingTask, external_links: [...(editingTask.external_links || []), newLinkInput.trim()]});
+                              const resolved = resolveExternalLink({ url: newLinkInput.trim() });
+                              if (resolved.url) {
+                                setEditingTask({
+                                  ...editingTask,
+                                  external_links: [...(editingTask.external_links || []), { title: resolved.title, url: resolved.url }],
+                                });
+                              }
                               setNewLinkInput("");
                             }
                           }}

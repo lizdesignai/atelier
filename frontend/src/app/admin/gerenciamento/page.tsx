@@ -22,6 +22,8 @@ import GlobalCalendar from "./views/GlobalCalendar";
 import MissionsView from "./views/MissionsView";
 import PresencaDashboard from "./views/PresencaDashboard";
 import PresencaDesempenho from "./views/PresencaDesempenho";
+import { EditorialPlanningTab } from "@/components/presenca/planning/EditorialPlanningTab";
+import { isInstagramPresenceProject } from "@/lib/presenca/projectFilter";
 
 const showToast = (message: string) => {
   window.dispatchEvent(new CustomEvent("showToast", { detail: message }));
@@ -39,20 +41,37 @@ const getSafeAvatarUrl = (url?: string | null) => {
 // COMPONENTE INTERNO: O ROTEADOR DAS ABAS (DOCK SUPERIOR DIREITO)
 // ============================================================================
 export function GerenciamentoWorkspace({ activeProjectId, currentProject }: { activeProjectId: string, currentProject: any }) {
-  // Estado centralizado limpo: Presença como experiência principal padrão
-  const [activeTab, setActiveTab] = useState<'presenca' | 'calendario' | 'posts' | 'identidade' | 'missoes' | 'desempenho'>('presenca');
+  const [activeTab, setActiveTab] = useState<'presenca' | 'planejamento' | 'calendario' | 'posts' | 'identidade' | 'missoes' | 'desempenho'>('presenca');
   
   const tabs = [
     { id: 'presenca', label: 'Presença', icon: <Compass size={15} /> },
+    { id: 'planejamento', label: 'Planejamento', icon: <Calendar size={15} /> },
     { id: 'calendario', label: 'Calendário', icon: <CalendarDays size={15} /> },
     { id: 'posts', label: 'Peças', icon: <LayoutDashboard size={15} /> },
     { id: 'identidade', label: 'Diretrizes', icon: <Target size={15} /> },
     { id: 'missoes', label: 'Ativos', icon: <Archive size={15} /> },
     { id: 'desempenho', label: 'Desempenho', icon: <BarChart3 size={15} /> },
-  ];
+  ] as const;
 
   return (
     <div className="flex flex-col w-full animate-[fadeInUp_0.5s_ease-out] relative">
+      <div className="flex flex-wrap items-center gap-1.5 mb-5 p-1.5 rounded-2xl bg-white/60 backdrop-blur-xl border border-white/70 shadow-xs w-fit">
+        {tabs.map(tab => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+              activeTab === tab.id
+                ? 'bg-[var(--color-atelier-terracota)] text-white shadow-xs'
+                : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)] hover:bg-white/60'
+            }`}
+          >
+            {tab.icon}
+            <span>{tab.label}</span>
+          </button>
+        ))}
+      </div>
       
       {/* ÁREA DE RENDERIZAÇÃO ISOLADA */}
       <div className="relative pb-16">
@@ -61,6 +80,12 @@ export function GerenciamentoWorkspace({ activeProjectId, currentProject }: { ac
           {activeTab === 'presenca' && (
             <motion.div key="presenca" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               <PresencaDashboard activeProjectId={activeProjectId} currentProject={currentProject} />
+            </motion.div>
+          )}
+
+          {activeTab === 'planejamento' && (
+            <motion.div key="planejamento" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+              <EditorialPlanningTab activeProjectId={activeProjectId} currentProject={currentProject} />
             </motion.div>
           )}
           
@@ -144,11 +169,10 @@ export function GerenciamentoInstagram() {
             .order('created_at', { ascending: false });
 
           if (error) throw error;
-          projects = (data || []).filter((p: any) => 
-            p.service_type === 'Gestão de Instagram' || 
-            (p.type && (p.type.includes('Instagram') || p.type.startsWith('Pacote')))
-          );
+          projects = (data || []).filter((p: any) => isInstagramPresenceProject(p));
         }
+
+        projects = (projects || []).filter((p: any) => isInstagramPresenceProject(p));
 
         if (projects && projects.length > 0) {
           setDbProjects(projects);

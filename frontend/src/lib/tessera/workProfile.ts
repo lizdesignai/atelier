@@ -26,6 +26,11 @@ export interface WorkSpecialtyOption {
 }
 
 export const WORK_SPECIALTY_OPTIONS: WorkSpecialtyOption[] = [
+  { id: 'post_estatico', label: 'Post Estático' },
+  { id: 'carrossel', label: 'Carrossel' },
+  { id: 'reel', label: 'Reel / Vídeo Curto' },
+  { id: 'story', label: 'Story' },
+  { id: 'texto', label: 'Texto / Legenda' },
   { id: 'design', label: 'Design e Peças' },
   { id: 'video', label: 'Vídeo e Reels' },
   { id: 'copy', label: 'Texto e Legendas' },

@@ -95,10 +95,19 @@ export class CycleEngine {
     `;
     if (!project) throw new Error('Projeto não encontrado.');
 
-    // Data de primeiro pagamento / início do ciclo
-    const firstPayment = project.contract_start
-      ? new Date(project.contract_start)
-      : (project.billing_date ? new Date(project.billing_date) : new Date(project.created_at));
+    // Data de início real do cliente (nunca usar billing_date pois ela avança mensalmente)
+    const [earliestCycleRow] = await db`
+      SELECT MIN(period_start) AS earliest_start FROM ig_cycles WHERE project_id = ${projectId}
+    `;
+    const candidateDates = [
+      project.contract_start ? new Date(project.contract_start) : null,
+      project.created_at ? new Date(project.created_at) : null,
+      earliestCycleRow?.earliest_start ? new Date(earliestCycleRow.earliest_start) : null,
+    ].filter((d): d is Date => Boolean(d && !isNaN(d.getTime())));
+
+    const firstPayment = candidateDates.length > 0
+      ? new Date(Math.min(...candidateDates.map(d => d.getTime())))
+      : new Date();
 
     // Verificar se já existe ciclo aberto
     const [openCycle] = await db`

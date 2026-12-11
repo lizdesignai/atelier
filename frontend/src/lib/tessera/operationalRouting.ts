@@ -67,6 +67,24 @@ function isClientOwner(candidate: RoutingCandidate, clientId?: string | null): b
   return Boolean(clientId && candidate.work_profile.assigned_client_ids.includes(clientId.toLowerCase()));
 }
 
+const CONTENT_TYPE_SKILL_FALLBACKS: Record<string, string[]> = {
+  reel: ['reel', 'video'],
+  video: ['video', 'reel'],
+  post_estatico: ['post_estatico', 'design'],
+  carrossel: ['carrossel', 'design'],
+  story: ['story', 'design'],
+  texto: ['texto', 'copy'],
+};
+
+function candidateMatchesWorkType(skills: string[], normalizedType: string): { exact: boolean; matched: boolean } {
+  if (skills.includes(normalizedType)) return { exact: true, matched: true };
+  const fallbacks = CONTENT_TYPE_SKILL_FALLBACKS[normalizedType];
+  if (fallbacks) {
+    return { exact: false, matched: fallbacks.some(f => skills.includes(f)) };
+  }
+  return { exact: false, matched: false };
+}
+
 function buildReason(
   candidate: RoutingCandidate,
   projectedUtil: number,
@@ -115,28 +133,34 @@ export function rankOperationalCandidates(
 
     const projectOwner = isProjectOwner(candidate, normalizedProjectId);
     const clientOwner = isClientOwner(candidate, normalizedClientId);
-    const matchesSkill = candidate.skills.includes(normalizedType);
+    const skillCheck = candidateMatchesWorkType(candidate.skills, normalizedType);
+    const matchesSkill = skillCheck.matched;
     const hasNoSkillRestriction = candidate.skills.length === 0;
 
     if (!projectOwner && !clientOwner && !hasNoSkillRestriction && !matchesSkill) {
       continue;
     }
 
-    const match_kind: RoutingMatchKind = projectOwner
-      ? 'project_owner'
-      : clientOwner
-        ? 'client_owner'
-        : candidate.active_on_project
-          ? 'project_context'
-          : matchesSkill
-            ? 'skill_match'
-            : 'capacity_match';
+    const isContentFormat = normalizedType in CONTENT_TYPE_SKILL_FALLBACKS;
+    const match_kind: RoutingMatchKind =
+      isContentFormat && matchesSkill
+        ? 'skill_match'
+        : projectOwner
+          ? 'project_owner'
+          : clientOwner
+            ? 'client_owner'
+            : candidate.active_on_project
+              ? 'project_context'
+              : matchesSkill
+                ? 'skill_match'
+                : 'capacity_match';
 
     let score = projectedUtil + candidate.active_wip * 4;
-    if (projectOwner) score -= 45;
-    else if (clientOwner) score -= 30;
+    if (skillCheck.exact) score -= 55;
+    else if (matchesSkill) score -= 38;
+    if (projectOwner) score -= 35;
+    else if (clientOwner) score -= 22;
     if (candidate.active_on_project) score -= 10;
-    if (matchesSkill) score -= 8;
 
     ranked.push({
       candidate,
@@ -167,7 +191,25 @@ export function evaluateAutoRouting(
     c => isProjectOwner(c, normalizedProjectId) || isClientOwner(c, normalizedClientId),
   );
 
+  const normalizedType = (ctx.workType || 'task').trim().toLowerCase();
+  const isContentFormat = normalizedType in CONTENT_TYPE_SKILL_FALLBACKS;
   const ranked = rankOperationalCandidates(ctx, candidates);
+
+  if (isContentFormat) {
+    const specialistMatch = ranked.find(
+      r => r.matches_skill && r.projected_utilization_pct <= policy.capacity_warning_pct,
+    );
+    if (specialistMatch) {
+      return {
+        mode: 'assign',
+        candidate: specialistMatch.candidate,
+        projected_utilization_pct: specialistMatch.projected_utilization_pct,
+        match_kind: specialistMatch.match_kind,
+        reason: specialistMatch.reason,
+        hold_reason: null,
+      };
+    }
+  }
 
   if (designatedOwners.length > 0) {
     const safeOwnerMatch = ranked.find(

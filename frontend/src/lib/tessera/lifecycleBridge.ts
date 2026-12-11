@@ -71,13 +71,26 @@ export async function syncDeliverablesToAtelier(item: TesseraWorkItem): Promise<
 
     await sql.query(
       `UPDATE public.tasks
-          SET attachment_url = COALESCE($2::text, attachment_url),
-              media_assets = CASE WHEN $3::int > 0 THEN $4::jsonb ELSE media_assets END,
-              external_links = CASE WHEN $5::int > 0 THEN $6::jsonb ELSE external_links END,
-              caption = COALESCE($7::text, caption)
+          SET title = $2::text,
+              description = COALESCE($3::text, description),
+              assigned_to = COALESCE($4::uuid, assigned_to),
+              due_date = COALESCE($5::timestamptz, due_date),
+              ig_scheduled_for = COALESCE($6::timestamptz, ig_scheduled_for),
+              ig_format = COALESCE($7::text, ig_format),
+              attachment_url = COALESCE($8::text, attachment_url),
+              media_assets = CASE WHEN $9::int > 0 THEN $10::jsonb ELSE media_assets END,
+              external_links = CASE WHEN $11::int > 0 THEN $12::jsonb ELSE external_links END,
+              caption = COALESCE($13::text, caption),
+              updated_at = NOW()
         WHERE id = $1::uuid;`,
       [
         item.id,
+        item.title,
+        item.description || null,
+        item.owner_id || null,
+        item.internal_due_at || item.due_at || null,
+        item.due_at || null,
+        item.type || null,
         primaryUrl,
         mediaAssets.length,
         JSON.stringify(mediaAssets),
@@ -89,14 +102,18 @@ export async function syncDeliverablesToAtelier(item: TesseraWorkItem): Promise<
 
     await sql.query(
       `UPDATE public.social_posts
-          SET image_url = COALESCE($2::text, image_url),
-              media_assets = CASE WHEN $3::int > 0 THEN $4::jsonb ELSE media_assets END,
-              external_links = CASE WHEN $5::int > 0 THEN $6::jsonb ELSE external_links END,
-              caption = COALESCE($7::text, caption),
+          SET title = $2::text,
+              scheduled_for = COALESCE($3::timestamptz, scheduled_for),
+              image_url = COALESCE($4::text, image_url),
+              media_assets = CASE WHEN $5::int > 0 THEN $6::jsonb ELSE media_assets END,
+              external_links = CASE WHEN $7::int > 0 THEN $8::jsonb ELSE external_links END,
+              caption = COALESCE($9::text, caption),
               updated_at = NOW()
         WHERE task_id = $1::uuid;`,
       [
         item.id,
+        item.title,
+        item.due_at || null,
         primaryUrl,
         mediaAssets.length,
         JSON.stringify(mediaAssets),

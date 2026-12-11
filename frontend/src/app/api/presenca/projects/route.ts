@@ -58,8 +58,10 @@ export async function GET(request: NextRequest) {
         WHERE (
           p.service_type = 'Gestão de Instagram'
           OR p.service_type ILIKE '%Instagram%'
-          OR p.type ILIKE '%Instagram%'
-          OR (p.service_type IS NULL AND p.type ILIKE 'Pacote%')
+          OR (
+            (p.service_type IS NULL OR TRIM(p.service_type) = '')
+            AND (p.type ILIKE '%Instagram%' OR p.type ILIKE 'Pacote%')
+          )
         )
         AND p.status IN ('active', 'delivered', 'archived', 'completed', 'paused')
         AND p.client_id = ${payload.sub}
@@ -99,8 +101,10 @@ export async function GET(request: NextRequest) {
         WHERE (
           p.service_type = 'Gestão de Instagram'
           OR p.service_type ILIKE '%Instagram%'
-          OR p.type ILIKE '%Instagram%'
-          OR (p.service_type IS NULL AND p.type ILIKE 'Pacote%')
+          OR (
+            (p.service_type IS NULL OR TRIM(p.service_type) = '')
+            AND (p.type ILIKE '%Instagram%' OR p.type ILIKE 'Pacote%')
+          )
         )
         AND p.status IN ('active', 'delivered', 'archived', 'completed', 'paused')
         ORDER BY 

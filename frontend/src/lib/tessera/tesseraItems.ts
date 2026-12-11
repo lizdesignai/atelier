@@ -497,7 +497,15 @@ export async function updateItem(orgId: string, id: string, patch: Record<string
   // Mudou de responsável: o cronômetro do antigo dono não pode continuar correndo.
   if ('owner_id' in patch && patch.owner_id !== item.owner_id) await closeOpenSessionsForItem(id);
   const updated = await fetchItem(orgId, id);
-  if ('metadata' in patch) await syncDeliverablesToAtelier(updated);
+  const shouldSyncAtelier =
+    'metadata' in patch ||
+    'title' in patch ||
+    'description' in patch ||
+    'owner_id' in patch ||
+    'due_at' in patch ||
+    'internal_due_at' in patch ||
+    'type' in patch;
+  if (shouldSyncAtelier) await syncDeliverablesToAtelier(updated);
 
   try {
     if ('owner_id' in patch && updated.owner_id && updated.owner_id !== item.owner_id) {

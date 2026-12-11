@@ -24,6 +24,11 @@ export const CANONICAL_WORK_ITEM_TYPES = [
   'alinhamento_visual',
   'calendario_editorial',
   'estudo_marca',
+  'texto',
+  'post_estatico',
+  'carrossel',
+  'story',
+  'reel',
 ] as const;
 
 export type WorkItemType = (typeof CANONICAL_WORK_ITEM_TYPES)[number];
@@ -51,6 +56,11 @@ export const WORK_ITEM_TYPE_LABELS: Record<WorkItemType, string> = {
   alinhamento_visual: 'Alinhamento Visual',
   calendario_editorial: 'Calendário Editorial',
   estudo_marca: 'Estudo de Marca',
+  texto: 'Texto / Legenda',
+  post_estatico: 'Post Estático',
+  carrossel: 'Carrossel',
+  story: 'Story',
+  reel: 'Reel / Vídeo Curto',
 };
 
 /** Tipos criativos que exigem prévia/link/arquivo anexado antes de avançar na Revisão QA. */
@@ -62,6 +72,11 @@ export const CREATIVE_DELIVERABLE_TYPES: ReadonlySet<string> = new Set([
   'presentation',
   'roteiro',
   'estudo_marca',
+  'texto',
+  'post_estatico',
+  'carrossel',
+  'story',
+  'reel',
 ]);
 
 export function normalizeWorkItemType(raw: unknown): WorkItemType | null {

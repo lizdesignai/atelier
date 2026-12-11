@@ -40,10 +40,7 @@ const showToast = (message: string) => {
 // ============================================================================
 // DICIONÃƒÂRIOS GLOBAIS (Partilhados)
 // ============================================================================
-const isIdvService = (project: any) => {
-  if (!project) return false;
-  return project.service_type === 'Identidade Visual' || project.type?.includes('Identidade Visual');
-};
+import { isVisualIdentityProject } from "../../../lib/presenca/projectFilter";
 
 const SEMIOTICS_MAP: Record<string, { A: string, B: string }> = {
   lighting: { A: "Luz Natural (Acolhedor)", B: "Luz Dura & Sombras (Cinemático)" },
@@ -145,12 +142,11 @@ function PainelIdentidade() {
   }, []);
 
   const validProjects = [
-    ...activeProjects.filter(p => ['active', 'delivered', 'archived'].includes(p.status)),
-    ...agencies
+    ...activeProjects.filter(p => ['active', 'delivered', 'archived'].includes(p.status) && isVisualIdentityProject(p)),
   ].sort((a, b) => (a.profiles?.nome || "").localeCompare(b.profiles?.nome || ""));
 
   const currentProject = validProjects.find(p => p.id === activeProjectId);
-  const isIdv = isIdvService(currentProject); 
+  const isIdv = isVisualIdentityProject(currentProject); 
   const isAgency = currentProject?.isAgency === true;
 
   // Tabs disponíveis (Filtra 'identidade' se for agência)
