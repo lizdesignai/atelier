@@ -1,8 +1,9 @@
 // src/app/tessera/projects/page.tsx
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   FolderKanban,
   List,
@@ -23,6 +24,7 @@ import {
   Sparkles,
   FileCode,
   Target,
+  X,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/tessera/StatusBadge';
 import { PriorityBadge } from '@/components/tessera/PriorityBadge';
@@ -51,7 +53,8 @@ const KANBAN_COLUMNS: WorkItemStatus[] = [
   'done',
 ];
 
-export default function TesseraProjectsPage() {
+function TesseraProjectsContent() {
+  const searchParams = useSearchParams();
   const [viewMode, setViewMode] = useState<WorkViewMode>('kanban');
   const [items, setItems] = useState<TesseraWorkItem[]>([]);
   const [wipLimits, setWipLimits] = useState<Record<string, number>>({});
@@ -60,28 +63,26 @@ export default function TesseraProjectsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
-  // Filters (inicializados pela URL quando vindo de Capacidade, Comando ou Deep-link)
-  const [searchQ, setSearchQ] = useState(() => {
-    if (typeof window === 'undefined') return '';
-    return new URLSearchParams(window.location.search).get('q') || '';
-  });
-  const [filterProject, setFilterProject] = useState(() => {
-    if (typeof window === 'undefined') return '';
-    return new URLSearchParams(window.location.search).get('project_id') || '';
-  });
-  const [filterOwner, setFilterOwner] = useState(() => {
-    if (typeof window === 'undefined') return '';
-    return new URLSearchParams(window.location.search).get('owner_id') || '';
-  });
-  const [filterPriority, setFilterPriority] = useState(() => {
-    if (typeof window === 'undefined') return '';
-    return new URLSearchParams(window.location.search).get('priority') || '';
-  });
-  const [onlyBlocked, setOnlyBlocked] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('blocked') === 'true';
-  });
+  // Filters (inicializados e sincronizados via useSearchParams para deep-links SSR-safe)
+  const [searchQ, setSearchQ] = useState(() => searchParams?.get('q') || '');
+  const [filterProject, setFilterProject] = useState(() => searchParams?.get('project_id') || '');
+  const [filterOwner, setFilterOwner] = useState(() => searchParams?.get('owner_id') || '');
+  const [filterPriority, setFilterPriority] = useState(() => searchParams?.get('priority') || '');
+  const [onlyBlocked, setOnlyBlocked] = useState(() => searchParams?.get('blocked') === 'true');
   const [includeClosed, setIncludeClosed] = useState(false);
+
+  useEffect(() => {
+    const urlProject = searchParams?.get('project_id') || '';
+    const urlOwner = searchParams?.get('owner_id') || '';
+    const urlPriority = searchParams?.get('priority') || '';
+    const urlBlocked = searchParams?.get('blocked') === 'true';
+    const urlQ = searchParams?.get('q') || '';
+    if (urlProject) setFilterProject(urlProject);
+    if (urlOwner) setFilterOwner(urlOwner);
+    if (urlPriority) setFilterPriority(urlPriority);
+    if (urlBlocked) setOnlyBlocked(true);
+    if (urlQ) setSearchQ(urlQ);
+  }, [searchParams]);
 
   // Selected item for Drawer & New Modal
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -191,12 +192,25 @@ export default function TesseraProjectsPage() {
       {/* Cabeçalho + Switcher de Views */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[var(--color-atelier-grafite)]/12">
         <div>
-          <h2 className="font-elegant text-2xl text-[var(--color-atelier-grafite)] flex items-center gap-3">
+          <h2 className="font-elegant text-2xl text-[var(--color-atelier-grafite)] flex flex-wrap items-center gap-3">
             <FolderKanban className="w-5 h-5 text-[var(--tess-accent-text)]" />
             <span>Projetos e Clientes</span>
             <span className="text-xs font-roboto tabular-nums font-normal text-[var(--color-atelier-grafite)]/70 px-2 py-0.5 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/12">
               {items.length} demandas
             </span>
+            {filterProject && (
+              <button
+                type="button"
+                onClick={() => setFilterProject('')}
+                title="Limpar filtro de projeto"
+                className="inline-flex items-center gap-1.5 text-xs font-roboto font-semibold px-2.5 py-0.5 rounded-full bg-[var(--color-veronna-navy)] text-white hover:opacity-90 transition cursor-pointer"
+              >
+                <span>
+                  Projeto: {projects.find(p => p.id === filterProject)?.title || items[0]?.project_title || 'Selecionado'}
+                </span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
           </h2>
           <p className="text-xs text-[var(--color-atelier-grafite)]/70 mt-1">
             Acompanhe as entregas em quadro, lista ou calendário, ou veja a saúde por projeto, cliente e colaborador.
@@ -744,5 +758,13 @@ export default function TesseraProjectsPage() {
         onSaved={loadBoard}
       />
     </div>
+  );
+}
+
+export default function TesseraProjectsPage() {
+  return (
+    <Suspense fallback={<div className="py-16 text-center text-xs text-[var(--color-atelier-grafite)]/60">Carregando quadro Tessera...</div>}>
+      <TesseraProjectsContent />
+    </Suspense>
   );
 }

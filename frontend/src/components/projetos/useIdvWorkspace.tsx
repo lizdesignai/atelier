@@ -82,9 +82,7 @@ export function useIdvWorkspace() {
           setActiveProjectId(prev => {
             if (prev && list.some((p: any) => p.id === prev)) return prev;
             const matched = urlProjectId ? list.find((p: any) => p.id === urlProjectId) : null;
-            const targetId = matched ? matched.id : list[0].id;
-            setGlobalActiveProjectId(targetId);
-            return targetId;
+            return matched ? matched.id : list[0].id;
           });
         }
       }
@@ -93,7 +91,7 @@ export function useIdvWorkspace() {
     } finally {
       setIsLoadingProjects(false);
     }
-  }, [urlProjectId, setGlobalActiveProjectId]);
+  }, [urlProjectId]);
 
   const loadWorkspace = useCallback(async (projectId: string) => {
     setIsLoadingWorkspace(true);
@@ -129,14 +127,14 @@ export function useIdvWorkspace() {
 
   useEffect(() => {
     if (activeProjectId) {
+      setGlobalActiveProjectId(activeProjectId);
       setIsForceUnlocked(false);
       loadWorkspace(activeProjectId);
     }
-  }, [activeProjectId, loadWorkspace]);
+  }, [activeProjectId, loadWorkspace, setGlobalActiveProjectId]);
 
   const selectProject = (projectId: string) => {
     setActiveProjectId(projectId);
-    setGlobalActiveProjectId(projectId);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('projectId', projectId);
@@ -180,27 +178,6 @@ export function useIdvWorkspace() {
       refreshGlobalData();
     } catch (e: any) {
       showIdvToast(e?.message || 'Erro ao gerar Trilha da Marca.');
-    } finally {
-      setIsGeneratingTrail(false);
-    }
-  };
-
-  const handleAddLinkpageStage = async () => {
-    if (!activeProjectId) return;
-    setIsGeneratingTrail(true);
-    try {
-      const res = await fetch(`/api/projects/${activeProjectId}/generate-idv-tasks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stage: 'linkpage' }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao adicionar etapa Linkpage.');
-      showIdvToast(`${data.count || 4} demandas da Linkpage adicionadas ao Tessera.`);
-      await loadWorkspace(activeProjectId);
-      refreshGlobalData();
-    } catch (e: any) {
-      showIdvToast(e?.message || 'Erro ao adicionar etapa Linkpage.');
     } finally {
       setIsGeneratingTrail(false);
     }
@@ -434,7 +411,6 @@ export function useIdvWorkspace() {
     handleDeadlineChange,
     handleStageChange,
     handleGenerateTrail,
-    handleAddLinkpageStage,
     handleContractUpload,
     handleContractClear,
     handleStatusTransition,

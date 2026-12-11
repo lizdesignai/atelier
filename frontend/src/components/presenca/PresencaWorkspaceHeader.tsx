@@ -270,9 +270,9 @@ export function PresencaWorkspaceHeader({
           </a>
 
           <Link
-            href="/tessera/projects"
+            href={`/tessera/projects?project_id=${activeProjectId}`}
             className="px-4 py-2 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[10.5px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 transition-colors"
-            title="Ir para a esteira operacional unificada no Tessera"
+            title="Abrir diretamente o projeto deste cliente no Tessera"
           >
             <FolderKanban size={12} />
             <span>Esteira Tessera</span>

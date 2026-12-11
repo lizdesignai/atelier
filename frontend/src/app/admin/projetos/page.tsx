@@ -49,103 +49,96 @@ function IdvWorkspaceShell() {
   const projectName = ws.currentProject.profiles?.nome || ws.currentProject.profiles?.empresa || 'Cliente';
 
   return (
-    <div className="h-[calc(100dvh-64px)] flex flex-col overflow-hidden bg-[#FAF7F2]">
-      <div className="shrink-0 w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-6 pb-3">
-        <IdvWorkspaceHeader
-          projects={ws.projects}
-          currentProject={ws.currentProject}
-          activeProjectId={ws.activeProjectId}
-          activeTab={activeTab}
-          isTogglingStatus={ws.isTogglingStatus}
-          onSelectProject={ws.selectProject}
-          onSelectTab={setActiveTab}
-          onMarkDelivered={() => ws.handleStatusTransition('deliver')}
-          onArchiveProject={() => ws.handleStatusTransition('archive')}
-          onReactivateProject={() => ws.handleStatusTransition('reactivate')}
-        />
-      </div>
+    <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-8 pt-4 pb-28 space-y-8">
+      <IdvWorkspaceHeader
+        projects={ws.projects}
+        currentProject={ws.currentProject}
+        activeProjectId={ws.activeProjectId}
+        activeTab={activeTab}
+        isTogglingStatus={ws.isTogglingStatus}
+        onSelectProject={ws.selectProject}
+        onSelectTab={setActiveTab}
+        onMarkDelivered={() => ws.handleStatusTransition('deliver')}
+        onArchiveProject={() => ws.handleStatusTransition('archive')}
+        onReactivateProject={() => ws.handleStatusTransition('reactivate')}
+      />
 
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-4 pb-16">
-          {ws.isLoadingWorkspace ? (
-            <div className="py-16 flex items-center justify-center gap-2 text-xs text-[var(--color-veronna-navy)]/60">
-              <Loader2 size={18} className="animate-spin" />
-              <span>Sincronizando Trilha & Dossiê no Tessera...</span>
-            </div>
-          ) : (
-            <>
-              {activeTab === 'trilha' && (
-                <IdvOverviewTrailTab
-                  project={ws.currentProject}
-                  workItems={ws.workItems}
-                  deadlineDate={ws.deadlineDate}
-                  contractUrl={ws.contractUrl}
-                  isUploadingContract={ws.isUploadingContract}
-                  isGeneratingTrail={ws.isGeneratingTrail}
-                  onDeadlineChange={ws.handleDeadlineChange}
-                  onStageChange={ws.handleStageChange}
-                  onContractUpload={ws.handleContractUpload}
-                  onContractClear={ws.handleContractClear}
-                  onGenerateTrail={ws.handleGenerateTrail}
-                  onAddLinkpageStage={ws.handleAddLinkpageStage}
-                  onOpenWorkItem={id => setSelectedWorkItemId(id)}
-                />
-              )}
-
-              {activeTab === 'briefing' && (
-                <IdvBriefingTab
-                  projectName={projectName}
-                  clientBriefing={ws.clientBriefing}
-                  briefingAiInsight={ws.briefingAiInsight}
-                  competitorsData={ws.competitorsData}
-                  isGeneratingInsight={ws.isGeneratingBriefingInsight}
-                  isSyncingCompetitors={ws.isSyncingCompetitors}
-                  isGeneratingPdf={ws.isGeneratingPdf}
-                  onReturnBriefing={ws.handleReturnBriefing}
-                  onGenerateInsight={ws.handleGenerateBriefingInsight}
-                  onSyncCompetitors={ws.handleSyncCompetitors}
-                  onDownloadPdf={ws.handleDownloadBriefingPdf}
-                />
-              )}
-
-              {activeTab === 'direcionar' && (
-                <IdvDirecionarTab
-                  projectId={ws.activeProjectId}
-                  projectName={projectName}
-                  clientMoodboard={ws.clientMoodboard}
-                  adminRefs={ws.adminRefs}
-                  curadoriaAiInsight={ws.curadoriaAiInsight}
-                  isGeneratingInsight={ws.isGeneratingCuradoriaInsight}
-                  isGeneratingPdf={ws.isGeneratingCuradoriaPdf}
-                  isSendingRef={ws.isSendingRef}
-                  newRefTitle={ws.newRefTitle}
-                  newRefImagePreviews={ws.newRefImagePreviews}
-                  setNewRefTitle={ws.setNewRefTitle}
-                  onMultiImageUpload={ws.handleMultiImageUploadRef}
-                  onRemoveRefImage={ws.handleRemoveRefImage}
-                  onAddAdminRef={ws.handleAddAdminRef}
-                  onRemoveAdminRef={ws.handleRemoveAdminRef}
-                  onGenerateCuradoriaInsight={ws.handleGenerateCuradoriaInsight}
-                  onDownloadCuradoriaPdf={ws.handleDownloadCuradoriaPdf}
-                  onTaskUpdate={ws.refreshWorkspace}
-                />
-              )}
-
-              {activeTab === 'entrega' && (
-                <IdvDeliveryVaultTab
-                  project={ws.currentProject}
-                  isCofreUnlocked={ws.isCofreUnlocked}
-                  onUnlockVault={() => {
-                    ws.setIsForceUnlocked(true);
-                    showIdvToast('Acesso ao Cofre liberado manualmente.');
-                  }}
-                  onUpdateProject={ws.refreshWorkspace}
-                />
-              )}
-            </>
-          )}
+      {ws.isLoadingWorkspace ? (
+        <div className="py-16 flex items-center justify-center gap-2 text-xs text-[var(--color-veronna-navy)]/60">
+          <Loader2 size={18} className="animate-spin" />
+          <span>Sincronizando Trilha & Dossiê...</span>
         </div>
-      </div>
+      ) : (
+        <>
+          {activeTab === 'trilha' && (
+            <IdvOverviewTrailTab
+              project={ws.currentProject}
+              workItems={ws.workItems}
+              deadlineDate={ws.deadlineDate}
+              contractUrl={ws.contractUrl}
+              isUploadingContract={ws.isUploadingContract}
+              isGeneratingTrail={ws.isGeneratingTrail}
+              onDeadlineChange={ws.handleDeadlineChange}
+              onStageChange={ws.handleStageChange}
+              onContractUpload={ws.handleContractUpload}
+              onContractClear={ws.handleContractClear}
+              onGenerateTrail={ws.handleGenerateTrail}
+              onOpenWorkItem={id => setSelectedWorkItemId(id)}
+            />
+          )}
+
+          {activeTab === 'briefing' && (
+            <IdvBriefingTab
+              projectName={projectName}
+              clientBriefing={ws.clientBriefing}
+              briefingAiInsight={ws.briefingAiInsight}
+              competitorsData={ws.competitorsData}
+              isGeneratingInsight={ws.isGeneratingBriefingInsight}
+              isSyncingCompetitors={ws.isSyncingCompetitors}
+              isGeneratingPdf={ws.isGeneratingPdf}
+              onReturnBriefing={ws.handleReturnBriefing}
+              onGenerateInsight={ws.handleGenerateBriefingInsight}
+              onSyncCompetitors={ws.handleSyncCompetitors}
+              onDownloadPdf={ws.handleDownloadBriefingPdf}
+            />
+          )}
+
+          {activeTab === 'direcionar' && (
+            <IdvDirecionarTab
+              projectId={ws.activeProjectId}
+              projectName={projectName}
+              clientMoodboard={ws.clientMoodboard}
+              adminRefs={ws.adminRefs}
+              curadoriaAiInsight={ws.curadoriaAiInsight}
+              isGeneratingInsight={ws.isGeneratingCuradoriaInsight}
+              isGeneratingPdf={ws.isGeneratingCuradoriaPdf}
+              isSendingRef={ws.isSendingRef}
+              newRefTitle={ws.newRefTitle}
+              newRefImagePreviews={ws.newRefImagePreviews}
+              setNewRefTitle={ws.setNewRefTitle}
+              onMultiImageUpload={ws.handleMultiImageUploadRef}
+              onRemoveRefImage={ws.handleRemoveRefImage}
+              onAddAdminRef={ws.handleAddAdminRef}
+              onRemoveAdminRef={ws.handleRemoveAdminRef}
+              onGenerateCuradoriaInsight={ws.handleGenerateCuradoriaInsight}
+              onDownloadCuradoriaPdf={ws.handleDownloadCuradoriaPdf}
+              onTaskUpdate={ws.refreshWorkspace}
+            />
+          )}
+
+          {activeTab === 'entrega' && (
+            <IdvDeliveryVaultTab
+              project={ws.currentProject}
+              isCofreUnlocked={ws.isCofreUnlocked}
+              onUnlockVault={() => {
+                ws.setIsForceUnlocked(true);
+                showIdvToast('Acesso ao Cofre liberado manualmente.');
+              }}
+              onUpdateProject={ws.refreshWorkspace}
+            />
+          )}
+        </>
+      )}
 
       <TaskDrawer
         itemId={selectedWorkItemId}

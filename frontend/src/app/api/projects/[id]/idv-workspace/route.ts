@@ -14,6 +14,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const payload = await getIdvWorkspacePayload({
       projectId,
       organizationId: auth.organization.id,
+      actorId: auth.user.id,
     });
 
     if (!payload.project) {

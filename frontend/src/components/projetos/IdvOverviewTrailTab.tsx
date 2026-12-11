@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Calendar, CheckCircle2, Clock, FileText, FolderKanban, Loader2, Lock, Sparkles, UploadCloud } from 'lucide-react';
+import {
+  ArrowRight, Calendar, CheckCircle2, ChevronDown, Clock, Edit3,
+  FileText, FolderKanban, Loader2, Lock, Sparkles, UploadCloud,
+} from 'lucide-react';
 import { StatusBadge } from '@/components/tessera/StatusBadge';
 import type { TesseraWorkItem } from '@/lib/tessera/types';
 
@@ -18,7 +21,6 @@ interface IdvOverviewTrailTabProps {
   onContractUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onContractClear: () => void;
   onGenerateTrail: () => void;
-  onAddLinkpageStage: () => void;
   onOpenWorkItem: (id: string) => void;
 }
 
@@ -33,13 +35,13 @@ const IDV_PHASES = [
 ];
 
 const PHASE_LABELS: Record<string, string> = {
-  discover: 'Descoberta & Briefing',
-  define: 'Curadoria & Direcionamento',
-  develop: 'Desenvolvimento Visual',
-  present: 'Apresentação',
-  refine: 'Refinamento',
-  linkpage: 'Desenvolvimento da Linkpage',
-  deliver: 'Brand Book & Handover',
+  discover: '01 · Descoberta & Briefing',
+  define: '02 · Curadoria & Direcionamento',
+  develop: '03 · Desenvolvimento Visual',
+  present: '04 · Apresentação',
+  refine: '05 · Refinamento',
+  linkpage: '06 · Desenvolvimento da Linkpage (Obrigatória)',
+  deliver: '07 · Brand Book & Handover',
   outros: 'Demandas Complementares',
 };
 
@@ -63,21 +65,9 @@ export function IdvOverviewTrailTab({
   onContractUpload,
   onContractClear,
   onGenerateTrail,
-  onAddLinkpageStage,
   onOpenWorkItem,
 }: IdvOverviewTrailTabProps) {
-  const currentPhase = String(project.idv_phase || project.fase || 'discover');
-
-  const hasLinkpageStage = useMemo(
-    () =>
-      workItems.some(
-        w =>
-          w.status_id !== 'canceled' &&
-          (String((w.metadata as any)?.idv_phase || w.stage_id || '').toLowerCase() === 'linkpage' ||
-            String(w.title || '').toLowerCase().includes('linkpage')),
-      ),
-    [workItems],
-  );
+  const currentPhase = String(project.idv_phase || project.fase || 'discover').toLowerCase();
 
   const stats = useMemo(() => {
     const active = workItems.filter(w => w.status_id !== 'canceled');
@@ -102,9 +92,30 @@ export function IdvOverviewTrailTab({
       .filter(g => g.items.length > 0);
   }, [workItems]);
 
+  const [expandedPhases, setExpandedPhases] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (groupedItems.length === 0) return;
+    const hasCurrentGroup = groupedItems.some(g => g.key === currentPhase);
+    const defaultKey = hasCurrentGroup
+      ? currentPhase
+      : (groupedItems.find(g => g.items.some(i => i.status_id !== 'done'))?.key || groupedItems[0].key);
+    const next: Record<string, boolean> = {};
+    for (const g of groupedItems) next[g.key] = g.key === defaultKey;
+    setExpandedPhases(next);
+  }, [project.id, currentPhase, groupedItems.length]);
+
+  const allExpanded = groupedItems.length > 0 && groupedItems.every(g => expandedPhases[g.key]);
+
+  const toggleAllPhases = () => {
+    const target = !allExpanded;
+    const next: Record<string, boolean> = {};
+    for (const g of groupedItems) next[g.key] = target;
+    setExpandedPhases(next);
+  };
+
   return (
     <div className="space-y-8">
-      {/* Faixa de Governança: Fases IDV + Prazo + Contrato */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -132,7 +143,7 @@ export function IdvOverviewTrailTab({
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {IDV_PHASES.map(ph => {
-              const active = currentPhase.toLowerCase() === ph.id;
+              const active = currentPhase === ph.id;
               return (
                 <button
                   key={ph.id}
@@ -169,7 +180,6 @@ export function IdvOverviewTrailTab({
           )}
         </div>
 
-        {/* Contrato Assinado */}
         <div className="lg:col-span-4 bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-6 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-veronna-navy)] flex items-center gap-1.5">
@@ -217,16 +227,16 @@ export function IdvOverviewTrailTab({
         </div>
       </div>
 
-      {/* Trilha da Marca (Fonte Única Tessera) */}
+      {/* Trilha da Marca em Acordeão */}
       <section className="bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--color-veronna-navy)]/8">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-veronna-navy)]">
-              Fonte Única · Tessera
-            </span>
-            <h2 className="font-elegant text-2xl text-[var(--color-veronna-grafite)] mt-0.5">
+            <h2 className="font-elegant text-2xl text-[var(--color-veronna-grafite)]">
               Trilha da Marca
             </h2>
+            <p className="text-xs text-[var(--color-veronna-grafite)]/60 mt-0.5">
+              Clique em qualquer etapa para editar prazos, responsável, anexos e respostas do cliente.
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -238,21 +248,17 @@ export function IdvOverviewTrailTab({
                 className="px-5 py-2.5 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[10.5px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isGeneratingTrail ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-                <span>Gerar Trilha da Marca no Tessera</span>
+                <span>Gerar Trilha da Marca</span>
               </button>
             ) : (
               <>
-                {!hasLinkpageStage && (
-                  <button
-                    type="button"
-                    onClick={onAddLinkpageStage}
-                    disabled={isGeneratingTrail}
-                    className="px-4 py-2 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    {isGeneratingTrail ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-                    <span>Adicionar Etapa Linkpage</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={toggleAllPhases}
+                  className="px-3.5 py-2 rounded-full bg-white border border-[var(--color-veronna-navy)]/15 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-grafite)]/75 hover:border-[var(--color-veronna-navy)] cursor-pointer"
+                >
+                  {allExpanded ? 'Recolher etapas' : 'Expandir etapas'}
+                </button>
                 <Link
                   href={`/tessera/projects?project_id=${project.id}`}
                   className="px-4 py-2 rounded-full bg-[#FAF7F2] border border-[var(--color-veronna-navy)]/15 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)] inline-flex items-center gap-1.5 hover:bg-white"
@@ -269,56 +275,100 @@ export function IdvOverviewTrailTab({
         {workItems.length === 0 ? (
           <div className="py-10 text-center space-y-2">
             <p className="font-elegant text-2xl text-[var(--color-veronna-grafite)]">
-              Trilha ainda não iniciada no Tessera.
+              Trilha ainda não iniciada.
             </p>
             <p className="text-xs text-[var(--color-veronna-grafite)]/60 max-w-md mx-auto">
-              Ao gerar a Trilha da Marca ({project.idv_product || 'IDV-CORE'}), cada etapa nasce vinculada ao roteamento da conta e sincronizada com o Portal do Cliente.
+              Ao gerar a Trilha da Marca ({project.idv_product || 'IDV-CORE'}), todas as etapas — incluindo o Desenvolvimento da Linkpage — nascem sincronizadas com o roteamento da conta.
             </p>
           </div>
         ) : (
-          <div className="space-y-6">
-            {groupedItems.map(group => (
-              <div key={group.key} className="space-y-2">
-                <h3 className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--color-veronna-navy)]/70">
-                  {group.label}
-                </h3>
-                <div className="divide-y divide-[var(--color-veronna-navy)]/8 rounded-xl border border-[var(--color-veronna-navy)]/10 overflow-hidden">
-                  {group.items.map(item => {
-                    const dueLabel = formatUtcShortDate(item.internal_due_at || item.due_at);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => onOpenWorkItem(item.id)}
-                        className="w-full px-4 py-3 bg-white hover:bg-[#FAF7F2]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left transition-colors cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          {item.blocked_at && <Lock size={13} className="text-[var(--color-veronna-bordo)] shrink-0" />}
-                          <span className="text-xs font-semibold text-[var(--color-veronna-grafite)] truncate">
-                            {item.title}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3 shrink-0 text-[11px] text-[var(--color-veronna-grafite)]/65">
-                          <StatusBadge status={item.status_id} size="sm" />
-                          <span>{item.owner_name || 'Sem responsável'}</span>
-                          {(item.checklist_total || 0) > 0 && (
-                            <span className="tabular-nums">
-                              {item.checklist_completed}/{item.checklist_total}
-                            </span>
-                          )}
-                          {dueLabel && (
-                            <span className="inline-flex items-center gap-1 tabular-nums">
-                              <Clock size={11} />
-                              {dueLabel}
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
+          <div className="space-y-3">
+            {groupedItems.map(group => {
+              const isOpen = Boolean(expandedPhases[group.key]);
+              const doneInGroup = group.items.filter(i => i.status_id === 'done').length;
+              const isCurrent = group.key === currentPhase;
+              const hasAlert = group.items.some(i => Boolean(i.blocked_at) || i.status_id === 'client_approval');
+
+              return (
+                <div
+                  key={group.key}
+                  className={`rounded-xl border transition-colors overflow-hidden ${
+                    isCurrent ? 'border-[var(--color-veronna-navy)]/30 bg-[#FAF7F2]/40' : 'border-[var(--color-veronna-navy)]/10 bg-white'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setExpandedPhases(prev => ({ ...prev, [group.key]: !prev[group.key] }))}
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#FAF7F2]/70 transition-colors"
+                  >
+                    <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                      <ChevronDown
+                        size={15}
+                        className={`text-[var(--color-veronna-navy)]/60 transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''}`}
+                      />
+                      <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-navy)]">
+                        {group.label}
+                      </span>
+                      {isCurrent && (
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--color-veronna-navy)] text-white text-[9px] font-bold uppercase tracking-wider">
+                          Etapa Atual
+                        </span>
+                      )}
+                      {hasAlert && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-bold uppercase tracking-wider">
+                          Atenção
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-semibold text-[var(--color-veronna-grafite)]/65 tabular-nums shrink-0">
+                      {doneInGroup}/{group.items.length} concluídas
+                    </span>
+                  </button>
+
+                  {isOpen && (
+                    <div className="divide-y divide-[var(--color-veronna-navy)]/8 border-t border-[var(--color-veronna-navy)]/8 bg-white">
+                      {group.items.map(item => {
+                        const dueLabel = formatUtcShortDate(item.internal_due_at || item.due_at);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => onOpenWorkItem(item.id)}
+                            className="group w-full px-4 py-3 bg-white hover:bg-[#FAF7F2]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {item.blocked_at && <Lock size={13} className="text-[var(--color-veronna-bordo)] shrink-0" />}
+                              <span className="text-xs font-semibold text-[var(--color-veronna-grafite)] group-hover:text-[var(--color-veronna-navy)] truncate">
+                                {item.title}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3 shrink-0 text-[11px] text-[var(--color-veronna-grafite)]/65">
+                              <StatusBadge status={item.status_id} size="sm" />
+                              <span>{item.owner_name || 'Sem responsável'}</span>
+                              {(item.checklist_total || 0) > 0 && (
+                                <span className="tabular-nums">
+                                  {item.checklist_completed}/{item.checklist_total}
+                                </span>
+                              )}
+                              {dueLabel && (
+                                <span className="inline-flex items-center gap-1 tabular-nums">
+                                  <Clock size={11} />
+                                  {dueLabel}
+                                </span>
+                              )}
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)]/60 group-hover:text-[var(--color-veronna-navy)]">
+                                <Edit3 size={11} />
+                                <span className="hidden md:inline">Editar</span>
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

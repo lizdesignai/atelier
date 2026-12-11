@@ -60,7 +60,16 @@ export function IdvWorkspaceHeader({
 
   const clientDisplayName =
     currentProject.profiles?.nome || currentProject.profiles?.empresa || 'Projeto IDV';
-  const clientCompany = currentProject.profiles?.empresa;
+  const rawCompany = String(currentProject.profiles?.empresa || '').trim();
+  const clientCompany =
+    rawCompany &&
+    rawCompany.toLowerCase() !== 'identidade visual' &&
+    rawCompany.toLowerCase() !== clientDisplayName.trim().toLowerCase()
+      ? rawCompany
+      : '';
+  const rawProductLabel = String(currentProject.idv_product || currentProject.type || '').trim();
+  const extraProductLabel =
+    rawProductLabel && rawProductLabel.toLowerCase() !== 'identidade visual' ? rawProductLabel : '';
   const clientId = currentProject.client_id || currentProject.profiles?.id;
   const contractDaysLeft = utcDaysUntil(currentProject.contract_end);
   const status = currentProject.status || 'active';
@@ -98,11 +107,11 @@ export function IdvWorkspaceHeader({
               <span className="text-[var(--color-veronna-navy)]">Studio Veronna · Identidade Visual</span>
               <span className="text-[var(--color-veronna-navy)]/25">·</span>
               <span className={statusMeta.cls}>{statusMeta.label}</span>
-              {(currentProject.idv_product || currentProject.type) && (
+              {extraProductLabel && (
                 <>
                   <span className="text-[var(--color-veronna-navy)]/25">·</span>
                   <span className="text-[var(--color-veronna-grafite)]/60">
-                    {currentProject.idv_product || currentProject.type}
+                    {extraProductLabel}
                   </span>
                 </>
               )}
@@ -256,7 +265,7 @@ export function IdvWorkspaceHeader({
         </div>
       </div>
 
-      <nav className="flex items-center gap-2 overflow-x-auto pb-1">
+      <nav aria-label="Áreas de Identidade Visual" className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-full bg-white border border-[var(--color-veronna-navy)]/10 w-fit shadow-[0_6px_20px_rgba(20,44,72,0.03)]">
         {WORKSPACE_TABS.map(tab => {
           const active = activeTab === tab.id;
           return (
@@ -264,10 +273,10 @@ export function IdvWorkspaceHeader({
               key={tab.id}
               type="button"
               onClick={() => onSelectTab(tab.id)}
-              className={`px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-2 transition-all shrink-0 cursor-pointer border ${
+              className={`px-4 py-2 rounded-full text-xs transition-all inline-flex items-center gap-2 cursor-pointer ${
                 active
-                  ? 'bg-[var(--color-veronna-navy)] text-white border-[var(--color-veronna-navy)] shadow-xs'
-                  : 'bg-white/80 text-[var(--color-veronna-grafite)]/75 border-[var(--color-veronna-navy)]/12 hover:bg-white'
+                  ? 'bg-[var(--color-veronna-navy)] text-white font-semibold shadow-2xs'
+                  : 'text-[var(--color-veronna-grafite)]/70 hover:text-[var(--color-veronna-grafite)] hover:bg-[#FAF7F2]'
               }`}
             >
               {tab.icon}
