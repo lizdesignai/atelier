@@ -46,10 +46,19 @@ export interface CalibrationTrend {
   trend_label: string;
 }
 
+export interface CaptureQualitySummary {
+  focus_timed_count: number;
+  completion_prompt_count: number;
+  total_timed_done: number;
+  prompt_ratio_pct: number | null;
+  is_prompt_heavy: boolean;
+}
+
 export interface OperationalGovernancePayload {
   window_days: number;
   acceptance: AcceptanceTelemetry;
   calibration_trend: CalibrationTrend;
+  capture_quality: CaptureQualitySummary;
   snapshots: ForecastSnapshotRecord[];
   generated_at: string;
 }
@@ -283,10 +292,36 @@ export async function getOperationalGovernance(
     created_at: String(row.created_at),
   }));
 
+  let captureRow: Record<string, unknown> = {};
+  try {
+    const [row] = await sql.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE COALESCE(w.metadata->>'actual_minutes_source', '') = 'completion_prompt')::int AS prompt_cnt,
+         COUNT(*) FILTER (WHERE COALESCE(w.metadata->>'actual_minutes_source', '') <> 'completion_prompt')::int AS focus_cnt
+       FROM public.tessera_work_items w
+       WHERE w.organization_id = $1::uuid AND w.status_id = 'done' AND COALESCE(w.actual_minutes, 0) >= 5
+         AND w.completed_at >= NOW() - make_interval(days => $2::int);`,
+      [orgId, safeDays],
+    );
+    captureRow = (row as Record<string, unknown>) || {};
+  } catch { captureRow = {}; }
+
+  const promptCnt = Number(captureRow.prompt_cnt) || 0;
+  const focusCnt = Number(captureRow.focus_cnt) || 0;
+  const totalTimedDone = promptCnt + focusCnt;
+  const promptRatioPct = totalTimedDone > 0 ? Math.round((promptCnt / totalTimedDone) * 100) : null;
+
   return {
     window_days: safeDays,
     acceptance: summarizeAcceptanceTelemetry(events, safeDays),
     calibration_trend: summarizeCalibrationTrend(snapshots),
+    capture_quality: {
+      focus_timed_count: focusCnt,
+      completion_prompt_count: promptCnt,
+      total_timed_done: totalTimedDone,
+      prompt_ratio_pct: promptRatioPct,
+      is_prompt_heavy: promptRatioPct !== null && promptRatioPct > 50 && totalTimedDone >= 10,
+    },
     snapshots,
     generated_at: new Date().toISOString(),
   };

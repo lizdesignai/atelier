@@ -1,8 +1,8 @@
 // src/components/tessera/drawer/TaskDrawerOverviewTab.tsx
 'use client';
 
-import React, { useState } from 'react';
-import { ExternalLink, Link2, Loader2, Save, Trash2, Upload } from 'lucide-react';
+import React from 'react';
+import { Loader2, Save } from 'lucide-react';
 import {
   CANONICAL_WORK_ITEM_TYPES,
   CREATIVE_DELIVERABLE_TYPES,
@@ -11,6 +11,7 @@ import {
   type WorkItemType,
 } from '@/lib/tessera/types';
 import type { DrawerDetailResponse, OverviewFormState } from './drawerTypes';
+import { TaskDrawerDeliverablesCard } from './TaskDrawerDeliverablesCard';
 
 interface TaskDrawerOverviewTabProps {
   data: DrawerDetailResponse;
@@ -31,25 +32,6 @@ export function TaskDrawerOverviewTab({
   onSaveFields,
   onDirectFileUpload,
 }: TaskDrawerOverviewTabProps) {
-  const [newDelivLabel, setNewDelivLabel] = useState('');
-  const [newDelivUrl, setNewDelivUrl] = useState('');
-
-  const handleAddDeliverable = () => {
-    const url = newDelivUrl.trim();
-    if (!url) return;
-    const label = newDelivLabel.trim() || url;
-    setFormField('deliverables', [...form.deliverables, { label, url }]);
-    setNewDelivLabel('');
-    setNewDelivUrl('');
-  };
-
-  const handleRemoveDeliverable = (idx: number) => {
-    setFormField(
-      'deliverables',
-      form.deliverables.filter((_, i) => i !== idx),
-    );
-  };
-
   return (
     <form onSubmit={onSaveFields} className="space-y-4">
       <div>
@@ -242,100 +224,14 @@ export function TaskDrawerOverviewTab({
         </div>
       )}
 
-      <div className="p-4 tess-card space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-[var(--color-atelier-grafite)] flex items-center gap-1.5">
-            <Link2 className="w-3.5 h-3.5 text-[var(--tess-accent-text)]" />
-            <span>Entregáveis, Artes &amp; Links ({form.deliverables.length})</span>
-          </span>
-          <div className="flex items-center gap-2">
-            {CREATIVE_DELIVERABLE_TYPES.has(form.type) && form.deliverables.length === 0 && (
-              <span className="text-[11px] text-[var(--tess-accent-text)]">
-                Anexe 1 arquivo ou link antes de enviar ao QA
-              </span>
-            )}
-            {data.permissions.canEdit && (
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--tess-accent)] hover:bg-[var(--tess-accent-hover)] text-[var(--tess-on-accent)] font-semibold text-[11px] cursor-pointer transition">
-                {isUploadingFile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                <span>{isUploadingFile ? 'Enviando...' : 'Subir Arquivo / Arte'}</span>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*,application/pdf,video/*"
-                  disabled={isUploadingFile}
-                  onChange={onDirectFileUpload}
-                  className="hidden"
-                />
-              </label>
-            )}
-          </div>
-        </div>
-
-        {form.deliverables.length > 0 && (
-          <div className="space-y-2">
-            {form.deliverables.map((d, idx) => {
-              const isImg =
-                (d.url.startsWith('/api/storage/file/') || /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(d.url)) &&
-                !/\.(pdf|mp4|mov)(\?.*)?$/i.test(d.url);
-              return (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 text-xs"
-                >
-                  <a
-                    href={d.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[var(--tess-accent-text)] hover:underline flex items-center gap-2.5 truncate min-w-0"
-                  >
-                    {isImg ? (
-                      <img src={d.url} alt="" className="w-9 h-9 rounded object-cover border border-[var(--color-atelier-grafite)]/15 shrink-0" />
-                    ) : (
-                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span className="truncate">{d.label || d.url}</span>
-                  </a>
-                  {data.permissions.canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveDeliverable(idx)}
-                      className="text-[var(--color-atelier-grafite)]/55 hover:text-[var(--tess-danger)] shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {data.permissions.canEdit && (
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-            <input
-              type="text"
-              value={newDelivLabel}
-              onChange={e => setNewDelivLabel(e.target.value)}
-              placeholder="Rótulo (ex: Figma v1)"
-              className="sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 text-xs text-[var(--color-atelier-grafite)]"
-            />
-            <input
-              type="url"
-              value={newDelivUrl}
-              onChange={e => setNewDelivUrl(e.target.value)}
-              placeholder="https://..."
-              className="sm:col-span-6 px-2.5 py-1.5 rounded-lg bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 text-xs text-[var(--color-atelier-grafite)]"
-            />
-            <button
-              type="button"
-              onClick={handleAddDeliverable}
-              className="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-[var(--color-atelier-grafite)]/[0.07] hover:bg-[var(--color-atelier-grafite)]/[0.12] text-xs text-[var(--color-atelier-grafite)] font-medium"
-            >
-              Anexar
-            </button>
-          </div>
-        )}
-      </div>
+      <TaskDrawerDeliverablesCard
+        deliverables={form.deliverables}
+        showUploadHint={CREATIVE_DELIVERABLE_TYPES.has(form.type)}
+        canEdit={data.permissions.canEdit}
+        isUploadingFile={isUploadingFile}
+        onDirectFileUpload={onDirectFileUpload}
+        onChangeDeliverables={next => setFormField('deliverables', next)}
+      />
 
       {data.permissions.canEdit && (
         <div className="flex justify-end pt-2">

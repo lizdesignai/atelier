@@ -103,6 +103,22 @@ export function OperationalGovernanceCard() {
             </div>
           </div>
 
+          {data.capture_quality && data.capture_quality.total_timed_done > 0 && (
+            <div className={`rounded-xl border px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+              data.capture_quality.is_prompt_heavy
+                ? 'border-amber-500/35 bg-amber-500/10 text-amber-800'
+                : 'border-[var(--color-atelier-grafite)]/10 bg-[var(--color-atelier-grafite)]/[0.03] text-[var(--color-atelier-grafite)]/75'
+            }`}>
+              <span>
+                Origem das amostras de tempo: <strong>{data.capture_quality.focus_timed_count}</strong> via cronômetro Focus ·{' '}
+                <strong>{data.capture_quality.completion_prompt_count}</strong> via modal de conclusão ({data.capture_quality.prompt_ratio_pct ?? 0}%)
+              </span>
+              {data.capture_quality.is_prompt_heavy && (
+                <span className="font-semibold">Atenção: excesso de estimativas retroativas pode enviesar o modelo Ridge.</span>
+              )}
+            </div>
+          )}
+
           {acceptance.top_rejection_reasons.length > 0 && (
             <div className="space-y-1.5">
               <p className="text-[11px] font-semibold text-[var(--color-atelier-grafite)]/75">
