@@ -7,12 +7,13 @@ import {
   Loader2, RotateCcw, Send, UploadCloud, Video,
 } from 'lucide-react';
 import { deriveStatus, PIECE_STATUS, PILLARS } from '@/lib/presenca/constants';
+import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import { normalizeImageUrl } from '@/lib/imageUtils';
 
 interface PresencaPieceCardProps {
   piece: any;
   linkedPost: any | null;
-  tesseraInfo: { id: string; status_id: string; owner_name?: string | null } | null;
+  tesseraInfo: { id: string; status_id: string; owner_name?: string | null; owner_avatar?: string | null } | null;
   isExpanded: boolean;
   isBusy: boolean;
   isUploading: boolean;
@@ -125,11 +126,22 @@ export function PresencaPieceCard({
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); onOpenTesseraDrawer(tesseraInfo.id); }}
-                className="px-2.5 py-0.5 rounded-full bg-[var(--color-veronna-pale)]/70 hover:bg-[var(--color-veronna-pale)] text-[9.5px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2 py-0.5 rounded-full bg-[var(--color-veronna-pale)]/70 hover:bg-[var(--color-veronna-pale)] text-[9.5px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)] inline-flex items-center gap-1 transition-colors cursor-pointer"
                 title="Abrir ficha operacional completa no Tessera"
               >
-                <FolderKanban size={10} />
-                <span>{tesseraInfo.owner_name ? tesseraInfo.owner_name.split(' ')[0] : 'Tessera'}</span>
+                {tesseraInfo.owner_name ? (
+                  <AssigneeBadge
+                    name={tesseraInfo.owner_name}
+                    avatarUrl={tesseraInfo.owner_avatar}
+                    size="xs"
+                    firstNameOnly
+                  />
+                ) : (
+                  <>
+                    <FolderKanban size={10} />
+                    <span>Tessera</span>
+                  </>
+                )}
               </button>
             )}
           </div>

@@ -7,6 +7,7 @@ import {
   FolderKanban, Loader2, Lock, Sparkles,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/tessera/StatusBadge';
+import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import type { TesseraWorkItem } from '@/lib/tessera/types';
 import { IdvGovernanceBar } from './IdvGovernanceBar';
 
@@ -237,7 +238,13 @@ export function IdvOverviewTrailTab({
                               </div>
                               <div className="flex flex-wrap items-center gap-3 shrink-0 text-[11px] text-[var(--color-veronna-grafite)]/65">
                                 <StatusBadge status={item.status_id} size="sm" />
-                                <span>{item.owner_name || 'Sem responsável'}</span>
+                                <AssigneeBadge
+                                  name={item.owner_name}
+                                  avatarUrl={item.owner_avatar}
+                                  size="xs"
+                                  emptyLabel="Sem responsável"
+                                  className="max-w-[160px]"
+                                />
                                 {(item.checklist_total || 0) > 0 && (
                                   <span className="tabular-nums">
                                     {item.checklist_completed}/{item.checklist_total}

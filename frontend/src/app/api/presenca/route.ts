@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
         LIMIT 120
       `.catch(() => []),
       sql`
-        SELECT w.id, w.status_id, w.priority, w.owner_id, w.due_at, w.internal_due_at, pr.nome as owner_name
+        SELECT w.id, w.status_id, w.priority, w.owner_id, w.due_at, w.internal_due_at, pr.nome as owner_name, pr.avatar_url as owner_avatar
         FROM tessera_work_items w
         LEFT JOIN profiles pr ON pr.id = w.owner_id
         WHERE w.project_id = ${projectId}

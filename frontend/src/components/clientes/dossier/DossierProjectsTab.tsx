@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, ExternalLink, Layers, Users } from "lucide-react";
+import { AssigneeBadge } from "@/components/shared/AssigneeBadge";
 import type { ProjectEconomicsDetail } from "@/lib/clients/types";
 
 const formatBRL = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -100,8 +101,14 @@ export function DossierProjectsTab({
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-gray-500">
-                      {w.ownerName || "Sem responsável"} · {w.type} · {w.statusId}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-gray-500 mt-0.5">
+                      <AssigneeBadge
+                        name={w.ownerName}
+                        avatarUrl={w.ownerAvatar}
+                        size="xs"
+                        emptyLabel="Sem responsável"
+                      />
+                      <span>· {w.type} · {w.statusId}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0 tabular-nums text-[11px] text-gray-600">

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '@/components/tessera/StatusBadge';
 import { PriorityBadge } from '@/components/tessera/PriorityBadge';
+import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { NewWorkItemModal } from '@/components/tessera/NewWorkItemModal';
@@ -483,10 +484,14 @@ function TesseraProjectsContent() {
                                 </div>
                               )}
 
-                              <div className="pt-2 border-t border-[var(--color-atelier-grafite)]/12 flex items-center justify-between text-[10px] text-[var(--color-atelier-grafite)]/70">
-                                <span className="truncate max-w-[110px]">
-                                  {item.owner_name || 'Sem dono'}
-                                </span>
+                              <div className="pt-2 border-t border-[var(--color-atelier-grafite)]/12 flex items-center justify-between gap-2 text-[10px] text-[var(--color-atelier-grafite)]/70">
+                                <AssigneeBadge
+                                  name={item.owner_name}
+                                  avatarUrl={item.owner_avatar}
+                                  size="xs"
+                                  emptyLabel="Sem responsável"
+                                  className="max-w-[140px]"
+                                />
                                 <div className="flex items-center gap-2 shrink-0">
                                   {(item.checklist_total || 0) > 0 && (
                                     <span className="inline-flex items-center gap-0.5">
@@ -570,7 +575,15 @@ function TesseraProjectsContent() {
                                 <ClientTagsPills tags={item.client_tags} mode="critical" size="xs" />
                               </div>
                             </td>
-                            <td className="py-3 px-3 text-[var(--color-atelier-grafite)]/85">{item.owner_name || '—'}</td>
+                            <td className="py-3 px-3 text-[var(--color-atelier-grafite)]/85">
+                              <AssigneeBadge
+                                name={item.owner_name}
+                                avatarUrl={item.owner_avatar}
+                                size="xs"
+                                emptyLabel="Sem responsável"
+                                className="max-w-[180px]"
+                              />
+                            </td>
                             <td className="py-3 px-3 text-[var(--color-atelier-grafite)]/70 font-roboto tabular-nums text-[11px]">
                               {(item.checklist_total || 0) > 0
                                 ? `${item.checklist_completed}/${item.checklist_total}`

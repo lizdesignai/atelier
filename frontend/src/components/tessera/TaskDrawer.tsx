@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, CheckSquare, Clock, FileText, History, MessageSquare, X } from 'lucide-react';
+import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import { StatusBadge } from './StatusBadge';
 import { PriorityBadge } from './PriorityBadge';
@@ -103,6 +104,14 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
               <span className="text-[10px] font-roboto tabular-nums text-[var(--color-atelier-grafite)]/55">
                 v{data.item.version}
               </span>
+              {data.item.owner_name && (
+                <AssigneeBadge
+                  name={data.item.owner_name}
+                  avatarUrl={data.item.owner_avatar}
+                  size="xs"
+                  className="ml-1 px-2 py-0.5 rounded-full bg-white/80 border border-[var(--color-veronna-navy)]/12 text-[11px] font-medium text-[var(--color-veronna-grafite)] max-w-[180px]"
+                />
+              )}
             </div>
           ) : (
             <div className="text-xs text-[var(--color-atelier-grafite)]/70">Carregando detalhes...</div>

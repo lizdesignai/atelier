@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { PriorityBadge } from '@/components/tessera/PriorityBadge';
+import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import type { ReviewInboxItem } from '@/lib/tessera/workTypes';
@@ -364,8 +365,15 @@ export default function TesseraReviewsPage() {
                       </span>
                       <ClientTagsPills tags={item.client_tags} mode="critical" size="xs" />
                       <span>•</span>
-                      <span>
-                        Responsável: <strong className="text-[var(--color-atelier-grafite)]">{item.owner_name || 'Sem dono'}</strong>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>Responsável:</span>
+                        <AssigneeBadge
+                          name={item.owner_name}
+                          avatarUrl={item.owner_avatar}
+                          size="xs"
+                          emptyLabel="Sem responsável"
+                          nameClassName="font-semibold text-[var(--color-atelier-grafite)]"
+                        />
                       </span>
                       <span>•</span>
                       <span>

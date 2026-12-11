@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AlertTriangle, Calendar, CheckCircle2, Lock, Users, X } from 'lucide-react';
+import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import type { OperationalProjectHealth } from '@/lib/tessera/operationalDesk';
 import { SIMPLE_HEALTH_LABELS, getSimpleStatusLabel } from '@/lib/tessera/simpleLexicon';
 import type { TesseraWorkItem } from '@/lib/tessera/types';
@@ -116,9 +117,16 @@ export const ProjectHealthModal: React.FC<ProjectHealthModalProps> = ({
                         {!item.owner_id && <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />}
                         <span className="truncate">{item.title}</span>
                       </p>
-                      <p className="text-[11px] text-[var(--color-atelier-grafite)]/60">
-                        {item.owner_name || 'Sem responsável'} · {getSimpleStatusLabel(item.status_id)}
-                      </p>
+                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--color-atelier-grafite)]/60 mt-0.5">
+                        <AssigneeBadge
+                          name={item.owner_name}
+                          avatarUrl={item.owner_avatar}
+                          size="xs"
+                          emptyLabel="Sem responsável"
+                        />
+                        <span>·</span>
+                        <span>{getSimpleStatusLabel(item.status_id)}</span>
+                      </div>
                     </div>
                     {item.internal_due_at && (
                       <span className="text-[11px] text-[var(--color-atelier-grafite)]/60 shrink-0">

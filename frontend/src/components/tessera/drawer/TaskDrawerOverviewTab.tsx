@@ -4,6 +4,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Loader2, Save } from 'lucide-react';
+import { AssigneeAvatar } from '@/components/shared/AssigneeBadge';
 import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import {
   CANONICAL_WORK_ITEM_TYPES,
@@ -34,6 +35,9 @@ export function TaskDrawerOverviewTab({
   onSaveFields,
   onDirectFileUpload,
 }: TaskDrawerOverviewTabProps) {
+  const selectedOwner = data.members.find(m => m.id === form.ownerId);
+  const selectedReviewer = data.members.find(m => m.id === form.reviewerId);
+
   return (
     <form onSubmit={onSaveFields} className="space-y-4">
       <div>
@@ -100,37 +104,47 @@ export function TaskDrawerOverviewTab({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/70 mb-1">Responsável (Owner)</label>
-          <select
-            disabled={!data.permissions.canEditAll}
-            value={form.ownerId}
-            onChange={e => setFormField('ownerId', e.target.value)}
-            className="w-full px-3 py-2 tess-card text-xs text-[var(--color-atelier-grafite)] disabled:opacity-60"
-          >
-            <option value="">Sem responsável (Inbox)</option>
-            {data.members.map(m => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.role})
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            {selectedOwner && (
+              <AssigneeAvatar name={selectedOwner.name} avatarUrl={selectedOwner.avatar_url} size="sm" />
+            )}
+            <select
+              disabled={!data.permissions.canEditAll}
+              value={form.ownerId}
+              onChange={e => setFormField('ownerId', e.target.value)}
+              className="flex-1 min-w-0 px-3 py-2 tess-card text-xs text-[var(--color-atelier-grafite)] disabled:opacity-60"
+            >
+              <option value="">Sem responsável (Inbox)</option>
+              {data.members.map(m => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.role})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <div>
           <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/70 mb-1">Revisor QA</label>
-          <select
-            disabled={!data.permissions.canEditAll}
-            value={form.reviewerId}
-            onChange={e => setFormField('reviewerId', e.target.value)}
-            className="w-full px-3 py-2 tess-card text-xs text-[var(--color-atelier-grafite)] disabled:opacity-60"
-          >
-            <option value="">Qualquer Gestor</option>
-            {data.members
-              .filter(m => m.role === 'admin' || m.role === 'gestor')
-              .map(m => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-          </select>
+          <div className="flex items-center gap-2">
+            {selectedReviewer && (
+              <AssigneeAvatar name={selectedReviewer.name} avatarUrl={selectedReviewer.avatar_url} size="sm" />
+            )}
+            <select
+              disabled={!data.permissions.canEditAll}
+              value={form.reviewerId}
+              onChange={e => setFormField('reviewerId', e.target.value)}
+              className="flex-1 min-w-0 px-3 py-2 tess-card text-xs text-[var(--color-atelier-grafite)] disabled:opacity-60"
+            >
+              <option value="">Qualquer Gestor</option>
+              {data.members
+                .filter(m => m.role === 'admin' || m.role === 'gestor')
+                .map(m => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+            </select>
+          </div>
         </div>
       </div>
 
