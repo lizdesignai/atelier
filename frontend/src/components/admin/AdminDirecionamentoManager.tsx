@@ -5,7 +5,6 @@ import {
   CheckCircle2, Send, AlertCircle, ExternalLink, MessageSquare, Download, Clock
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
-import { NotificationEngine } from "../../lib/NotificationEngine";
 
 interface AdminDirecionamentoManagerProps {
   projectId: string;
@@ -22,7 +21,6 @@ export function AdminDirecionamentoManager({
 }: AdminDirecionamentoManagerProps) {
   const [plans, setPlans] = useState<any[]>([]);
   const [taskData, setTaskData] = useState<any>(null);
-  const [projectClientId, setProjectClientId] = useState<string | null>(null);
   const [projectName, setProjectName] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
@@ -69,9 +67,6 @@ export function AdminDirecionamentoManager({
         );
         setPlans(dirPlans.length > 0 ? dirPlans : plansRes.data);
       }
-      if ((projectRes.data as any)?.client_id) {
-        setProjectClientId((projectRes.data as any).client_id);
-      }
       if ((projectRes.data as any)?.profiles?.nome) {
         setProjectName((projectRes.data as any).profiles.nome);
       }
@@ -117,35 +112,26 @@ export function AdminDirecionamentoManager({
 
       const title = docTitle.trim() || `Direcionamento Criativo - ${projectName || 'Identidade Visual'}`;
 
-      // Salva em content_planning (mesma rota usada pelo planejamento editorial)
-      const payload = {
-        project_id: projectId,
-        client_id: projectClientId,
-        hook: title,
-        pillar: 'Direcionamento Criativo',
-        briefing: notes.trim() || null,
-        planning_file_url: publicUrl,
-        status: 'pending',
-        month_year: 'Fase 02',
-        is_avulso: false
-      };
+      const res = await fetch(`/api/projects/${projectId}/direcionamento`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'attach',
+          title,
+          notes: notes.trim() || null,
+          fileUrl: publicUrl,
+          taskId: taskId || taskData?.id || null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Erro ao salvar documento de direcionamento.');
 
-      const { data: inserted, error: insertError } = await (supabase.from('content_planning') as any).insert(payload).select().single();
-      if (insertError) throw insertError;
-
-      // Se houver taskId, anexa o PDF na tarefa
-      const targetTaskId = taskId || taskData?.id;
-      if (targetTaskId) {
-        await (supabase.from('tasks') as any).update({
-          attachment_url: publicUrl
-        }).eq('id', targetTaskId);
-      }
-
-      window.dispatchEvent(new CustomEvent('showToast', { detail: 'Documento de direcionamento anexado com sucesso!' }));
+      window.dispatchEvent(new CustomEvent('showToast', { detail: 'Documento de direcionamento anexado e sincronizado com o Tessera!' }));
       setSelectedFile(null);
       setDocTitle("");
       setNotes("");
       setIsAdding(false);
+      onTaskUpdate?.();
       fetchData();
     } catch (e: any) {
       console.error(e);
@@ -165,41 +151,17 @@ export function AdminDirecionamentoManager({
         return;
       }
 
-      // 1. Atualizar content_planning para awaiting_approval
-      if (targetPlanId) {
-        await (supabase
-          .from('content_planning') as any)
-          .update({ status: 'awaiting_approval' })
-          .eq('id', targetPlanId);
-      } else {
-        await (supabase
-          .from('content_planning') as any)
-          .update({ status: 'awaiting_approval' })
-          .eq('project_id', projectId);
-      }
-
-      // 2. Atualizar status da tarefa para pending_client_approval
-      const targetTaskId = taskId || taskData?.id;
-      if (targetTaskId) {
-        await (supabase
-          .from('tasks') as any)
-          .update({ 
-            status: 'pending_client_approval',
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', targetTaskId);
-      }
-
-      // 3. Notificar o cliente
-      if (projectClientId) {
-        await NotificationEngine.notifyUser(
-          projectClientId,
-          "🎨 Direcionamento Criativo Pronto",
-          "O Direcionamento Criativo da sua marca foi finalizado pela equipe do Studio Veronna e aguarda sua validação na Fase 02.",
-          "action",
-          "/projeto/direcionar"
-        );
-      }
+      const res = await fetch(`/api/projects/${projectId}/direcionamento`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_to_client',
+          planId: targetPlanId || null,
+          taskId: taskId || taskData?.id || null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Erro ao enviar direcionamento ao cliente.');
 
       window.dispatchEvent(new CustomEvent('showToast', { detail: 'Direcionamento Criativo liberado e enviado ao cliente!' }));
       onTaskUpdate?.();
