@@ -41,38 +41,38 @@ export function ClientIdvSneakPeekCard({
   };
 
   return (
-    <article className="w-full aspect-[9/16] rounded-[1.85rem] overflow-hidden relative flex flex-col justify-between p-5 bg-[#0D1D30] text-white shadow-[0_24px_60px_rgba(13,29,48,0.2)] border border-white/15">
+    <article className="w-full h-full aspect-[9/16] rounded-[1.85rem] overflow-hidden relative flex flex-col justify-end p-5 bg-[#0D1D30] text-white shadow-[0_14px_28px_-6px_rgba(13,29,48,0.26)] border border-white/15">
       {update.image_url ? (
-        <>
-          <img
-            src={update.image_url}
-            alt={update.caption}
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#08121E] via-[#08121E]/35 to-[#08121E]/45" />
-        </>
+        <img
+          src={update.image_url}
+          alt={update.caption}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-[#142C48] to-[#0A1727]" />
       )}
 
-      <div className="relative z-10 flex items-center justify-between gap-2">
-        <span className="px-2.5 py-1 rounded-full bg-black/35 backdrop-blur-xs text-[9px] font-bold uppercase tracking-[0.2em] text-white">
-          Bastidor · {stageLabel}
-        </span>
-        {update.author_name && (
-          <AssigneeBadge
-            name={update.author_name}
-            avatarUrl={update.author_avatar}
-            size="xs"
-            firstNameOnly
-            className="px-2 py-0.5 rounded-full bg-black/35 backdrop-blur-xs text-[10px]"
-            nameClassName="text-white"
-          />
-        )}
-      </div>
+      <div className="absolute inset-0 bg-gradient-to-t from-[#07111D]/95 via-[#07111D]/45 to-transparent pointer-events-none" />
 
-      <div className="relative z-10 space-y-3 mt-auto">
-        <p className="font-elegant text-xl sm:text-2xl leading-snug text-white drop-shadow-xs">
+      {/* Todo o texto e reações na parte inferior */}
+      <div className="relative z-10 space-y-2.5 mt-auto">
+        <div className="flex items-center justify-between gap-2">
+          <span className="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs text-[9px] font-bold uppercase tracking-[0.18em] text-white">
+            Bastidor · {stageLabel}
+          </span>
+          {update.author_name && (
+            <AssigneeBadge
+              name={update.author_name}
+              avatarUrl={update.author_avatar}
+              size="xs"
+              firstNameOnly
+              className="text-[10.5px]"
+              nameClassName="text-white"
+            />
+          )}
+        </div>
+
+        <p className="font-elegant text-xl leading-snug text-white drop-shadow-xs line-clamp-3">
           “{update.caption}”
         </p>
 

@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, Globe2, Crosshair, FolderKanban, MessageCircle, Briefcase, Compass, Landmark, CalendarDays } from "lucide-react";
+import { Home, Globe2, Crosshair, FolderKanban, MessageCircle, Briefcase, Compass, Landmark, CalendarDays, Layers, FileText } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useSession } from "../../hooks/useSession";
 import { useProfile } from "../../hooks/useProfile";
@@ -50,6 +50,9 @@ export default function InstagramClientNavPill() {
   const isContador = userRole === "contador";
   const isClient = userRole === "client";
   const sessionUserId = session?.user?.id || profile?.id;
+  const openClientIdvSheet = (tab: "cronograma" | "documentos") => {
+    window.dispatchEvent(new CustomEvent("openClientIdvSheet", { detail: tab }));
+  };
 
   useEffect(() => {
     if (!sessionUserId || !isTeamMember || navMode !== "horizontal") return;
@@ -177,6 +180,27 @@ export default function InstagramClientNavPill() {
                 </button>
               );
             })}
+            {pathname === "/" && (
+              <>
+                <span className="w-[1px] h-5 bg-black/10 mx-0.5" />
+                <button
+                  type="button"
+                  onClick={() => openClientIdvSheet("cronograma")}
+                  className="p-2.5 rounded-full text-gray-500 hover:text-[var(--color-veronna-navy)] hover:bg-black/5 transition-colors cursor-pointer"
+                  title="Abrir Cronograma"
+                >
+                  <Layers size={16} strokeWidth={1.9} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openClientIdvSheet("documentos")}
+                  className="p-2.5 rounded-full text-gray-500 hover:text-[var(--color-veronna-navy)] hover:bg-black/5 transition-colors cursor-pointer"
+                  title="Abrir Documentos"
+                >
+                  <FileText size={16} strokeWidth={1.9} />
+                </button>
+              </>
+            )}
           </div>
         </motion.nav>
       </div>,
@@ -325,6 +349,27 @@ export default function InstagramClientNavPill() {
                 </button>
               );
             })}
+            {pathname === "/" && (
+              <>
+                <span className="w-[1px] h-5 bg-black/10 mx-0.5" />
+                <button
+                  type="button"
+                  onClick={() => openClientIdvSheet("cronograma")}
+                  className="p-2.5 rounded-full text-gray-500 hover:text-[var(--color-veronna-navy)] hover:bg-black/5 transition-colors cursor-pointer"
+                  title="Abrir Cronograma"
+                >
+                  <Layers size={16} strokeWidth={1.9} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openClientIdvSheet("documentos")}
+                  className="p-2.5 rounded-full text-gray-500 hover:text-[var(--color-veronna-navy)] hover:bg-black/5 transition-colors cursor-pointer"
+                  title="Abrir Documentos"
+                >
+                  <FileText size={16} strokeWidth={1.9} />
+                </button>
+              </>
+            )}
           </div>
         </motion.nav>
       </div>,
@@ -474,6 +519,28 @@ export default function InstagramClientNavPill() {
               </AnimatePresence>
             </div>
           </button>
+
+          {pathname === "/" && (
+            <>
+              <span className="w-[1px] h-5 bg-black/10 mx-0.5" />
+              <button
+                type="button"
+                onClick={() => openClientIdvSheet("cronograma")}
+                className="p-2.5 rounded-full text-gray-500 hover:text-[var(--color-veronna-navy)] hover:bg-black/5 transition-colors cursor-pointer"
+                title="Abrir Cronograma"
+              >
+                <Layers size={16} strokeWidth={1.9} />
+              </button>
+              <button
+                type="button"
+                onClick={() => openClientIdvSheet("documentos")}
+                className="p-2.5 rounded-full text-gray-500 hover:text-[var(--color-veronna-navy)] hover:bg-black/5 transition-colors cursor-pointer"
+                title="Abrir Documentos"
+              >
+                <FileText size={16} strokeWidth={1.9} />
+              </button>
+            </>
+          )}
         </div>
       </motion.nav>
     </div>,

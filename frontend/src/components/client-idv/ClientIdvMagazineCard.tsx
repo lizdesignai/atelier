@@ -46,112 +46,104 @@ export function ClientIdvMagazineStageCard({
   const status = getClientStageStatus(stage.id, currentStageId);
   const theme = CHAPTER_THEMES[stage.id] || CHAPTER_THEMES.develop;
   const activeDue = formatUtcShortDate(activeItem?.due_at || activeItem?.internal_due_at);
+  const responsibleName = activeItem?.owner_name || presentationMilestone?.ownerName || null;
+  const responsibleAvatar = activeItem?.owner_avatar || presentationMilestone?.ownerAvatar || null;
 
   const badgeText = pendingAction
     ? 'Sua Decisão'
     : status === 'completed'
-      ? 'Capítulo Concluído'
+      ? 'Concluída'
       : status === 'current'
-        ? 'Em Criação Agora'
-        : 'Próximo Capítulo';
+        ? 'Em Criação'
+        : 'Próxima';
 
   return (
     <article
-      className={`w-full aspect-[9/16] rounded-[1.85rem] overflow-hidden relative flex flex-col justify-between p-5 sm:p-6 bg-gradient-to-br ${theme.bg} text-white shadow-[0_26px_64px_rgba(13,29,48,0.22)] border border-white/15 select-none`}
+      className={`w-full h-full aspect-[9/16] rounded-[1.85rem] overflow-hidden relative flex flex-col justify-end p-5 bg-gradient-to-br ${theme.bg} text-white shadow-[0_14px_28px_-6px_rgba(13,29,48,0.28)] border border-white/15 select-none`}
     >
       {coverImageUrl && (
-        <>
-          <img
-            src={coverImageUrl}
-            alt={brandName}
-            className="absolute inset-0 w-full h-full object-cover opacity-35"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#091320] via-[#091320]/65 to-[#091320]/50" />
-        </>
+        <img
+          src={coverImageUrl}
+          alt={brandName}
+          className="absolute inset-0 w-full h-full object-cover opacity-55"
+        />
       )}
 
+      {/* Gradiente editorial concentrado na base */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#07111D]/95 via-[#07111D]/55 to-transparent pointer-events-none" />
+
+      {/* Número editorial decorativo ao fundo (sem texto no topo) */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -right-4 top-10 font-elegant text-[9.5rem] leading-none text-white/[0.06] tracking-tight"
+        className="pointer-events-none absolute right-4 top-4 font-elegant text-[7.5rem] leading-none text-white/[0.08] tracking-tight"
       >
         {stage.num}
       </span>
 
-      <div className="relative z-10 flex items-center justify-between gap-2 border-b border-white/15 pb-3">
-        <span className="text-[9.5px] font-bold uppercase tracking-[0.24em] text-white/80 truncate">
-          {brandName} · Ed. {stage.num}/07
-        </span>
-        <span
-          className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-[0.14em] shrink-0 ${
-            pendingAction
-              ? 'bg-[var(--color-veronna-bordo)] text-white'
-              : 'bg-white/15 text-white'
-          }`}
-        >
-          {badgeText}
-        </span>
-      </div>
+      {/* Todo o texto alinhado na parte inferior da capa 9:16 */}
+      <div className="relative z-10 mt-auto space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[9.5px] font-bold uppercase tracking-[0.22em] text-white/75 truncate">
+            {brandName} · {stage.num}/07
+          </span>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-[0.14em] shrink-0 ${
+              pendingAction ? 'bg-[var(--color-veronna-bordo)] text-white' : 'bg-white/15 text-white'
+            }`}
+          >
+            {badgeText}
+          </span>
+        </div>
 
-      <div className="relative z-10 my-auto py-4 space-y-3">
-        <span
-          className="block text-[10px] font-bold uppercase tracking-[0.22em]"
-          style={{ color: theme.accent }}
-        >
-          {stage.subtitle}
-        </span>
+        <div className="space-y-1">
+          <span
+            className="block text-[9.5px] font-bold uppercase tracking-[0.2em]"
+            style={{ color: theme.accent }}
+          >
+            {stage.subtitle}
+          </span>
+          <h2 className="font-elegant text-3xl sm:text-[2.2rem] leading-[0.98] tracking-[-0.02em] text-white">
+            {pendingAction ? pendingAction.title : stage.label}
+          </h2>
+          <p className="text-[11.5px] text-white/80 leading-snug line-clamp-2">
+            {pendingAction ? pendingAction.description : stage.description}
+          </p>
+        </div>
 
-        <h2 className="font-elegant text-4xl sm:text-[2.6rem] leading-[0.98] tracking-[-0.02em] text-white">
-          {pendingAction ? pendingAction.title : stage.label}
-        </h2>
-
-        <p className="text-xs sm:text-[13px] text-white/80 leading-relaxed line-clamp-3">
-          {pendingAction ? pendingAction.description : stage.description}
-        </p>
-
-        {activeItem && (
-          <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/15">
-            <div className="min-w-0">
-              <span className="block text-[9px] uppercase tracking-[0.18em] text-white/55">
-                Na Bancada
-              </span>
-              <span className="text-xs font-medium text-white truncate block">
-                {activeItem.title}
-              </span>
-            </div>
-            {activeDue && (
-              <span className="text-[10.5px] font-semibold text-white/75 tabular-nums shrink-0">
-                {activeDue}
-              </span>
+        {(activeItem || responsibleName) && (
+          <div className="pt-2 border-t border-white/15 flex items-center justify-between gap-2">
+            {responsibleName ? (
+              <AssigneeBadge
+                name={responsibleName}
+                avatarUrl={responsibleAvatar}
+                size="sm"
+                className="text-[11px] font-medium max-w-[175px]"
+                nameClassName="text-white"
+              />
+            ) : (
+              <span className="text-[11px] text-white/60 truncate">{activeItem?.title}</span>
             )}
-          </div>
-        )}
-      </div>
-
-      <div className="relative z-10 space-y-2.5 pt-3 border-t border-white/15">
-        {activeItem?.owner_name && (
-          <div className="flex items-center justify-between gap-2 text-[11px] text-white/85">
-            <span className="text-[9.5px] uppercase tracking-[0.16em] text-white/55">Criação</span>
-            <AssigneeBadge
-              name={activeItem.owner_name}
-              avatarUrl={activeItem.owner_avatar}
-              size="xs"
-              className="text-white font-medium max-w-[175px]"
-              nameClassName="text-white"
-            />
+            <div className="text-right min-w-0">
+              {activeItem && responsibleName && (
+                <span className="block text-[10px] text-white/75 truncate max-w-[130px]">
+                  {activeItem.title}
+                </span>
+              )}
+              {activeDue && (
+                <span className="block text-[10px] font-semibold text-white/70 tabular-nums">
+                  {activeDue}
+                </span>
+              )}
+            </div>
           </div>
         )}
 
         {presentationMilestone && (
-          <div className="rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 px-3 py-2 flex items-center justify-between gap-2 text-[10.5px]">
-            <div className="min-w-0">
-              <span className="block text-[8.5px] font-bold uppercase tracking-[0.18em] text-white/65">
-                Apresentação
-              </span>
-              <span className="inline-flex items-center gap-1 font-semibold text-white tabular-nums">
-                <Calendar size={10} />
-                {presentationMilestone.dateFormatted || 'A agendar'}
-              </span>
-            </div>
+          <div className="rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 px-3 py-1.5 flex items-center justify-between gap-2 text-[10px]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-white tabular-nums">
+              <Calendar size={10} />
+              <span>Apresentação · {presentationMilestone.dateFormatted || 'A agendar'}</span>
+            </span>
             {presentationMilestone.ownerName && (
               <AssigneeBadge
                 name={presentationMilestone.ownerName}
@@ -169,10 +161,10 @@ export function ClientIdvMagazineStageCard({
           <button
             type="button"
             onClick={pendingAction ? pendingAction.onTrigger : onTrigger}
-            className="w-full py-3 px-4 rounded-full bg-white text-[var(--color-veronna-navy)] hover:bg-[#FAF7F2] text-[10.5px] font-bold uppercase tracking-[0.16em] inline-flex items-center justify-between transition-colors cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-full bg-white text-[var(--color-veronna-navy)] hover:bg-[#FAF7F2] text-[10px] font-bold uppercase tracking-[0.16em] inline-flex items-center justify-between transition-colors cursor-pointer"
           >
             <span>{pendingAction ? pendingAction.buttonLabel : stage.actionLabel || 'Explorar Capítulo'}</span>
-            <ArrowRight size={14} />
+            <ArrowRight size={13} />
           </button>
         )}
       </div>

@@ -67,6 +67,18 @@ export function useClientIdvPortal() {
     fetchPortal();
   }, [fetchPortal]);
 
+  useEffect(() => {
+    const onOpenSheet = (e: Event) => {
+      const tab = (e as CustomEvent).detail;
+      if (tab === 'cronograma' || tab === 'documentos') {
+        setSheetTab(tab);
+        setSheetOpen(true);
+      }
+    };
+    window.addEventListener('openClientIdvSheet', onOpenSheet);
+    return () => window.removeEventListener('openClientIdvSheet', onOpenSheet);
+  }, []);
+
   useDynamicTitle({
     projectName: payload?.client?.nome || payload?.client?.empresa || undefined,
     tabName: 'Identidade Visual',

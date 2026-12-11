@@ -52,7 +52,7 @@ function ClientIdvPortalShell() {
     p.pendingActions.find(a => a.stageId === p.selectedStage.id) || p.pendingActions[0] || null;
 
   return (
-    <div className="flex flex-col gap-3 w-full max-w-[1400px] mx-auto lg:h-full lg:min-h-0 lg:overflow-hidden px-2 sm:px-4 pt-1 pb-20 lg:pb-12">
+    <div className="flex flex-col gap-2 w-full max-w-[1400px] mx-auto h-full min-h-0 overflow-hidden px-1 sm:px-4 pt-1 pb-2 lg:pb-8">
       <ClientIdvMobileExperience
         greeting={greeting}
         clientFirstName={clientFirstName}
@@ -69,10 +69,6 @@ function ClientIdvPortalShell() {
         onSelectStage={p.setSelectedStageId}
         onTriggerStageAction={p.handleTriggerStageAction}
         onReactToUpdate={p.handleReactToUpdate}
-        onOpenSheet={tab => {
-          p.setSheetTab(tab);
-          p.setSheetOpen(true);
-        }}
       />
 
       <div className="hidden lg:flex lg:flex-col lg:flex-1 lg:min-h-0 lg:overflow-hidden gap-3">
@@ -92,8 +88,8 @@ function ClientIdvPortalShell() {
           onSelectStage={p.setSelectedStageId}
         />
 
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-5 items-stretch overflow-hidden">
-          <div className="col-span-4 flex flex-col items-center justify-center gap-2 min-h-0 overflow-hidden py-1">
+        <div className="flex-1 min-h-0 grid grid-cols-12 gap-5 items-stretch">
+          <div className="col-span-4 flex flex-col items-center justify-center gap-2 min-h-0 px-5 py-5">
             <div className="h-full max-h-full aspect-[9/16] max-w-full flex items-center justify-center">
               {safeDesktopIdx === 0 ? (
                 <ClientIdvMagazineStageCard
