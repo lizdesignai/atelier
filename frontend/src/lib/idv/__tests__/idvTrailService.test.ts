@@ -37,13 +37,23 @@ describe('idvTrailService', () => {
     expect(mapLegacyTaskStatusToTessera('pending', false)).toBe('inbox');
   });
 
-  it('resolve pipeline IDV com fallback para IDV-CORE e inclui a etapa Desenvolvimento da Linkpage', () => {
+  it('resolve pipeline IDV com fallback para IDV-CORE e posiciona Linkpage após a Entrega', () => {
     const ess = resolveIdvPipelineForProduct('IDV-ESS');
     const core = resolveIdvPipelineForProduct('IDV-CORE');
     expect(ess.length).toBeGreaterThan(0);
     expect(resolveIdvPipelineForProduct('IDV-SYSTEM').length).toBe(core.length);
     expect(core.filter(s => s.phase === 'linkpage')).toHaveLength(4);
     expect(ess.filter(s => s.phase === 'linkpage')).toHaveLength(4);
+
+    const coreFirstLinkpage = core.findIndex(s => s.phase === 'linkpage');
+    const coreLastDeliver = core.reduce((acc, s, i) => (s.phase === 'deliver' ? i : acc), -1);
+    expect(coreLastDeliver).toBeGreaterThan(-1);
+    expect(coreLastDeliver).toBeLessThan(coreFirstLinkpage);
+
+    const essFirstLinkpage = ess.findIndex(s => s.phase === 'linkpage');
+    const essLastDeliver = ess.reduce((acc, s, i) => (s.phase === 'deliver' ? i : acc), -1);
+    expect(essLastDeliver).toBeGreaterThan(-1);
+    expect(essLastDeliver).toBeLessThan(essFirstLinkpage);
   });
 
   it('bloqueia duplicidade quando a trilha já existe em tessera_work_items', async () => {

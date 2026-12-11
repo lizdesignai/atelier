@@ -150,6 +150,7 @@ function IdvWorkspaceShell() {
 
       <TaskDrawer
         itemId={selectedWorkItemId}
+        variant="modal"
         onClose={() => setSelectedWorkItemId(null)}
         onUpdated={ws.refreshWorkspace}
       />

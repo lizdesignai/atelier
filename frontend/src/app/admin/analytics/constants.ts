@@ -36,10 +36,10 @@ export const ALL_SKILLS = [
 ];
 
 export const IDV_LINKPAGE_TASKS = [
-  { phase: 'linkpage', type: 'copy', title: 'Arquitetura & Copy da Linkpage', day: 12, estTime: 90, isGate: false },
-  { phase: 'linkpage', type: 'design', title: 'Design Visual da Linkpage (Mobile & Desktop)', day: 13, estTime: 180, isGate: false },
-  { phase: 'linkpage', type: 'setup', title: 'Desenvolvimento, Integrações & Publicação da Linkpage', day: 14, estTime: 180, isGate: false },
-  { phase: 'linkpage', type: 'aprovacao', title: 'QA, Revisão & Aprovação Final da Linkpage', day: 15, estTime: 60, isGate: false },
+  { phase: 'linkpage', type: 'copy', title: 'Arquitetura & Copy da Linkpage', day: 13, estTime: 90, isGate: false },
+  { phase: 'linkpage', type: 'design', title: 'Design Visual da Linkpage (Mobile & Desktop)', day: 14, estTime: 180, isGate: false },
+  { phase: 'linkpage', type: 'setup', title: 'Desenvolvimento, Integrações & Publicação da Linkpage', day: 15, estTime: 180, isGate: false },
+  { phase: 'linkpage', type: 'aprovacao', title: 'QA, Revisão & Aprovação Final da Linkpage', day: 16, estTime: 60, isGate: false },
 ] as const;
 
 export const IDV_FLOW_PIPELINE: Record<string, any[]> = {
@@ -66,12 +66,12 @@ export const IDV_FLOW_PIPELINE: Record<string, any[]> = {
     // FASE 5 - REFINE (D11-D12)
     { phase: 'refine', type: 'design', title: 'Ajustes de Projeto', day: 11, estTime: 180, isGate: false },
 
-    // FASE 6 - DESENVOLVIMENTO DA LINKPAGE (D12-D15)
+    // FASE 6 - DELIVER (D12)
+    { phase: 'deliver', type: 'setup', title: 'Brand Book', day: 12, estTime: 90, isGate: false },
+    { phase: 'deliver', type: 'setup', title: 'Exportação de Arquivos Finais e Handover', day: 12, estTime: 60, isGate: false },
+
+    // FASE 7 - DESENVOLVIMENTO DA LINKPAGE (D13-D16)
     ...IDV_LINKPAGE_TASKS,
-    
-    // FASE 7 - DELIVER (D16)
-    { phase: 'deliver', type: 'setup', title: 'Brand Book', day: 16, estTime: 90, isGate: false },
-    { phase: 'deliver', type: 'setup', title: 'Exportação de Arquivos Finais e Handover', day: 16, estTime: 60, isGate: false },
   ],
   'IDV-ESS': [
     { phase: 'discover', type: 'reuniao', title: 'Reunião de Briefing Express', day: 1, estTime: 45, isGate: false },
@@ -80,8 +80,8 @@ export const IDV_FLOW_PIPELINE: Record<string, any[]> = {
     { phase: 'develop', type: 'design', title: 'Desenvolvimento do Sistema Visual', day: 4, estTime: 240, isGate: false },
     { phase: 'develop', type: 'design', title: 'Mockups e Aplicações', day: 5, estTime: 120, isGate: false },
     { phase: 'present', type: 'presentation', title: 'Apresentação Essencial', day: 6, estTime: 60, isGate: false },
-    ...IDV_LINKPAGE_TASKS.map((t, idx) => ({ ...t, day: 7 + idx })),
-    { phase: 'deliver', type: 'setup', title: 'Entrega de Arquivos Finais e Handover', day: 11, estTime: 60, isGate: false },
+    { phase: 'deliver', type: 'setup', title: 'Entrega de Arquivos Finais e Handover', day: 7, estTime: 60, isGate: false },
+    ...IDV_LINKPAGE_TASKS.map((t, idx) => ({ ...t, day: 8 + idx })),
   ],
   'IDV-SYSTEM': [],
   'REBRAND': []

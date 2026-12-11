@@ -31,8 +31,8 @@ const PHASE_LABELS: Record<string, string> = {
   develop: '03 · Desenvolvimento Visual',
   present: '04 · Apresentação',
   refine: '05 · Refinamento',
-  linkpage: '06 · Desenvolvimento da Linkpage (Obrigatória)',
-  deliver: '07 · Brand Book & Handover',
+  deliver: '06 · Brand Book & Handover',
+  linkpage: '07 · Desenvolvimento da Linkpage',
   outros: 'Demandas Complementares',
 };
 
@@ -69,7 +69,7 @@ export function IdvOverviewTrailTab({
   }, [workItems]);
 
   const groupedItems = useMemo(() => {
-    const order = ['discover', 'define', 'develop', 'present', 'refine', 'linkpage', 'deliver', 'outros'];
+    const order = ['discover', 'define', 'develop', 'present', 'refine', 'deliver', 'linkpage', 'outros'];
     const map = new Map<string, TesseraWorkItem[]>();
     for (const key of order) map.set(key, []);
 

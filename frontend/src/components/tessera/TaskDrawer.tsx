@@ -1,7 +1,7 @@
 // src/components/tessera/TaskDrawer.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, CheckSquare, Clock, FileText, History, MessageSquare, X } from 'lucide-react';
 import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
@@ -18,13 +18,28 @@ import type { DrawerTab } from './drawer/drawerTypes';
 
 interface TaskDrawerProps {
   itemId: string | null;
+  variant?: 'drawer' | 'modal';
   onClose: () => void;
   onUpdated?: () => void;
 }
 
-export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdated }) => {
+export const TaskDrawer: React.FC<TaskDrawerProps> = ({
+  itemId,
+  variant = 'drawer',
+  onClose,
+  onUpdated,
+}) => {
   const [activeTab, setActiveTab] = useState<DrawerTab>('overview');
   const st = useTaskDrawerState(itemId, onUpdated);
+
+  useEffect(() => {
+    if (!itemId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [itemId, onClose]);
 
   if (!itemId) return null;
 
@@ -62,11 +77,19 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({ itemId, onClose, onUpdat
 
   return (
     <div
-      className="fixed inset-0 z-[100000] flex justify-end bg-black/60 backdrop-blur-md animate-in fade-in duration-150"
+      className={
+        variant === 'modal'
+          ? 'fixed inset-0 z-[100000] flex items-center justify-center p-4 sm:p-6 bg-black/55 backdrop-blur-sm animate-in fade-in duration-150'
+          : 'fixed inset-0 z-[100000] flex justify-end bg-black/60 backdrop-blur-md animate-in fade-in duration-150'
+      }
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-[var(--color-atelier-creme)] border-l border-[var(--color-atelier-grafite)]/12 h-full flex flex-col overflow-hidden"
+        className={
+          variant === 'modal'
+            ? 'w-full max-w-3xl max-h-[88vh] bg-[var(--color-atelier-creme)] border border-[var(--color-veronna-navy)]/15 rounded-2xl shadow-[0_32px_90px_rgba(13,29,48,0.28)] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150'
+            : 'w-full max-w-2xl bg-[var(--color-atelier-creme)] border-l border-[var(--color-atelier-grafite)]/12 h-full flex flex-col overflow-hidden'
+        }
         onClick={e => e.stopPropagation()}
       >
         <div className="px-6 py-4 border-b border-[var(--color-atelier-grafite)]/12 tess-surface flex items-center justify-between gap-3">
