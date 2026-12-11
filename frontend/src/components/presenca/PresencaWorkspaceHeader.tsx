@@ -4,19 +4,8 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Archive,
-  ArrowUpRight,
-  BarChart3,
-  Calendar,
-  Check,
-  ChevronDown,
-  Compass,
-  FolderKanban,
-  PauseCircle,
-  Play,
-  Search,
-  Target,
-  X,
+  Archive, ArrowUpRight, BarChart3, Calendar, Check, ChevronDown,
+  Compass, FolderKanban, PauseCircle, Play, Search, Target, X,
 } from 'lucide-react';
 
 export type PresencaTabId = 'presenca' | 'planejamento' | 'identidade' | 'missoes' | 'desempenho';
@@ -26,6 +15,7 @@ interface PresencaWorkspaceHeaderProps {
   currentProject: any;
   activeProjectId: string;
   activeTab: PresencaTabId;
+  hasSynthesisData: boolean;
   isTogglingStatus: boolean;
   onSelectProject: (projectId: string) => void;
   onSelectTab: (tab: PresencaTabId) => void;
@@ -53,6 +43,7 @@ export function PresencaWorkspaceHeader({
   currentProject,
   activeProjectId,
   activeTab,
+  hasSynthesisData,
   isTogglingStatus,
   onSelectProject,
   onSelectTab,
@@ -135,8 +126,8 @@ export function PresencaWorkspaceHeader({
               />
             </button>
 
-            {(clientCompany || clientInstagram) && (
-              <div className="flex items-center gap-2 text-xs text-[var(--color-veronna-grafite)]/60">
+            {(clientCompany || clientInstagram || (Array.isArray(currentProject.client_tags) && currentProject.client_tags.length > 0)) && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-veronna-grafite)]/60">
                 {clientCompany && <span>{clientCompany}</span>}
                 {clientCompany && clientInstagram && <span>·</span>}
                 {clientInstagram && (
@@ -144,6 +135,21 @@ export function PresencaWorkspaceHeader({
                     @{String(clientInstagram).replace(/^@/, '')}
                   </span>
                 )}
+                {Array.isArray(currentProject.client_tags) &&
+                  currentProject.client_tags.map((tag: any) => (
+                    <span
+                      key={tag.id}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border"
+                      style={{
+                        backgroundColor: `${tag.color || '#142C48'}14`,
+                        borderColor: `${tag.color || '#142C48'}35`,
+                        color: tag.color || '#142C48',
+                      }}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: tag.color || '#142C48' }} />
+                      {tag.name}
+                    </span>
+                  ))}
               </div>
             )}
           </div>
@@ -274,9 +280,9 @@ export function PresencaWorkspaceHeader({
         </div>
       </div>
 
-      {/* Navegação Segmentada em 5 Espaços Sem Redundância */}
+      {/* Navegação Segmentada (Síntese & Aprendizado exibida apenas com dados coletados) */}
       <nav aria-label="Áreas do Presença" className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-full bg-white border border-[var(--color-veronna-navy)]/10 w-fit shadow-[0_6px_20px_rgba(20,44,72,0.03)]">
-        {WORKSPACE_TABS.map(tab => {
+        {WORKSPACE_TABS.filter(tab => (tab.id === 'desempenho' ? hasSynthesisData : true)).map(tab => {
           const active = activeTab === tab.id;
           return (
             <button
