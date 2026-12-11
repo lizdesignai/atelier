@@ -30,7 +30,7 @@ export default function RevelarPage() {
     fetchPageData();
   }, []);
 
-  if (isLoading) return <div className="flex items-center justify-center h-screen bg-[#E2ECF3]"><Loader2 size={32} className="animate-spin text-[var(--color-atelier-terracota)] opacity-50" /></div>;
+  if (isLoading) return <div className="flex items-center justify-center h-full min-h-[320px]"><Loader2 size={28} className="animate-spin text-[var(--color-veronna-navy)] opacity-60" /></div>;
 
   if (!project) return <div className="p-6 md:p-8 text-[var(--color-atelier-grafite)]">Nenhum projeto ativo encontrado.</div>;
 
@@ -44,8 +44,8 @@ export default function RevelarPage() {
     <div className="flex flex-col h-[calc(100vh-80px)] w-full max-w-[1400px] mx-auto px-5 md:px-8 lg:px-12 relative z-10 pb-12 gap-6 overflow-y-auto custom-scrollbar">
       <header className="pt-6 flex flex-col gap-2 shrink-0 animate-[fadeInUp_0.8s_ease-out]">
         <div className="flex items-center gap-3">
-          <Presentation size={24} className="text-[var(--color-atelier-terracota)]" />
-          <span className="micro-title text-[var(--color-atelier-terracota)] tracking-[0.3em]">REVELAR</span>
+          <Presentation size={22} className="text-[var(--color-veronna-navy)]" />
+          <span className="micro-title text-[var(--color-veronna-navy)] tracking-[0.3em]">REVELAR</span>
         </div>
         <p className="font-roboto text-sm text-[var(--color-atelier-grafite)]/60">Apresentação da sua nova marca</p>
       </header>
