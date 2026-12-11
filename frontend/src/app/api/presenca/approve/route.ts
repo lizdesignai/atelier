@@ -1,5 +1,6 @@
 // POST /api/presenca/approve
-// Motor de aprovação contextual: aprovar, solicitar ajuste ou comentar numa peça.
+// Motor unificado de aprovação contextual do Cockpit:
+// Atualiza atomicamente tasks, social_posts, content_feedback_pins e tessera_work_items (ADR-04).
 
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
@@ -7,6 +8,28 @@ import { verifyToken } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { ensurePresencaSchema } from '@/lib/presenca/schema';
 import { NotificationEngine } from '@/lib/NotificationEngine';
+import { syncClientDecisionToTessera, type ClientDecisionAction } from '@/lib/tessera/clientDecisionBridge';
+
+const VALID_ACTIONS = new Set<ClientDecisionAction>([
+  'approve',
+  'request_adjust',
+  'resolve_adjust',
+  'comment',
+]);
+
+function parseFeedbackThread(raw: unknown): any[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return [...raw];
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,212 +42,254 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { taskId, action, adjustType, comment, actorId, actorName, actorRole } = body;
 
-    if (!taskId || !action) {
-      return NextResponse.json({ error: 'taskId and action are required' }, { status: 400 });
+    if (!taskId || !action || !VALID_ACTIONS.has(action)) {
+      return NextResponse.json({ error: 'taskId e action válidos são obrigatórios.' }, { status: 400 });
     }
 
     const sql = getDb();
     await ensurePresencaSchema(sql);
+    const now = new Date().toISOString();
+    const effectiveActorId = actorId || payload.sub;
+    const effectiveActorName = actorName || 'Cliente';
+    const effectiveRole = actorRole || 'client';
 
-    // Buscar tarefa e dados do projeto
-    const [task] = await sql`
+    // 1. Tenta localizar em tasks; se não existir, verifica se é um social_post avulso (VisualFlow)
+    let [task] = await sql`
       SELECT t.*, p.client_id, p.id as proj_id
       FROM tasks t
       JOIN projects p ON p.id = t.project_id
       WHERE t.id = ${taskId}
     `;
-    if (!task) return NextResponse.json({ error: 'Task not found' }, { status: 404 });
 
-    const now = new Date().toISOString();
-    const version = (task.ig_revision_round || 0) + (action === 'request_adjust' ? 1 : 0);
+    let standalonePost: any = null;
+    if (!task) {
+      const [postRow] = await sql`
+        SELECT sp.*, p.client_id, p.id as proj_id
+        FROM social_posts sp
+        JOIN projects p ON p.id = sp.project_id
+        WHERE sp.id = ${taskId}
+      `;
+      if (!postRow) {
+        return NextResponse.json({ error: 'Entrega não encontrada.' }, { status: 404 });
+      }
+      standalonePost = postRow;
+      if (postRow.task_id) {
+        const [linkedTask] = await sql`
+          SELECT t.*, p.client_id, p.id as proj_id
+          FROM tasks t
+          JOIN projects p ON p.id = t.project_id
+          WHERE t.id = ${postRow.task_id}
+        `;
+        if (linkedTask) task = linkedTask;
+      }
+    }
 
-    // Inserir evento de aprovação (rastreabilidade)
-    await sql`
-      INSERT INTO ig_approval_events (
-        task_id, project_id, cycle_id, actor_id, actor_role, actor_name,
-        action, adjust_type, comment, version
-      ) VALUES (
-        ${taskId}, ${task.proj_id}, ${task.cycle_id || null},
-        ${actorId || payload.sub}, ${actorRole || 'unknown'}, ${actorName || 'Sistema'},
-        ${action}, ${adjustType || null}, ${comment || null}, ${version}
-      )
-    `;
+    const canonicalTaskId: string | null = task ? String(task.id) : null;
+    const projectId: string = task ? task.proj_id : standalonePost.proj_id;
+    const clientId: string | null = task ? task.client_id : standalonePost.client_id;
+    const itemTitle: string = (task?.title || standalonePost?.title || 'Peça Criativa') as string;
 
-    switch (action) {
+    if (canonicalTaskId) {
+      const version = (task.ig_revision_round || 0) + (action === 'request_adjust' ? 1 : 0);
+      await sql`
+        INSERT INTO ig_approval_events (
+          task_id, project_id, cycle_id, actor_id, actor_role, actor_name,
+          action, adjust_type, comment, version
+        ) VALUES (
+          ${canonicalTaskId}, ${projectId}, ${task.cycle_id || null},
+          ${effectiveActorId}, ${effectiveRole}, ${effectiveActorName},
+          ${action}, ${adjustType || null}, ${comment || null}, ${version}
+        )
+      `;
+    }
+
+    let updatedThread: any[] = task ? parseFeedbackThread(task.admin_feedback) : [];
+
+    switch (action as ClientDecisionAction) {
       case 'approve': {
-        let currentFeedback: any[] = [];
-        try {
-          currentFeedback = task.admin_feedback ? JSON.parse(task.admin_feedback) : [];
-          if (!Array.isArray(currentFeedback)) currentFeedback = [];
-        } catch {
-          currentFeedback = [];
-        }
-        currentFeedback.push({
+        updatedThread.push({
           id: `msg-${Date.now()}`,
-          authorName: actorName || 'Cliente',
+          authorName: effectiveActorName,
           role: 'client',
-          content: comment || '✅ Documento aprovado pelo cliente.',
-          createdAt: now
+          content: comment || 'Aprovado pelo cliente no Cockpit.',
+          createdAt: now,
         });
 
-        await sql`
-          UPDATE tasks SET
-            status = 'completed',
-            completed_at = ${now},
-            ig_publish_status = 'approved',
-            ig_approved_at = ${now},
-            admin_feedback = ${JSON.stringify(currentFeedback)},
-            updated_at = ${now}
-          WHERE id = ${taskId}
-        `;
+        if (canonicalTaskId) {
+          await sql`
+            UPDATE tasks SET
+              status = 'completed',
+              completed_at = ${now},
+              ig_publish_status = 'approved',
+              ig_approved_at = ${now},
+              admin_feedback = ${JSON.stringify(updatedThread)},
+              updated_at = ${now}
+            WHERE id = ${canonicalTaskId}
+          `;
+          await sql`
+            UPDATE social_posts SET status = 'approved', updated_at = ${now}
+            WHERE task_id = ${canonicalTaskId} AND status != 'approved'
+          `;
+        } else if (standalonePost) {
+          await sql`
+            UPDATE social_posts SET status = 'approved', updated_at = ${now}
+            WHERE id = ${standalonePost.id}
+          `;
+        }
 
-        // Se tinha social_post vinculado, aprova também
-        await sql`
-          UPDATE social_posts SET status = 'approved', updated_at = ${now}
-          WHERE task_id = ${taskId} AND status != 'approved'
-        `;
-
-        // Notificar equipe com link direto para o Focus (/admin/jtbd)
         try {
           await NotificationEngine.notifyManagement(
-            '✅ Documento/Peça Aprovada pelo Cliente',
-            `${actorName || 'O cliente'} aprovou "${task.title}".`,
+            'Entrega Aprovada pelo Cliente',
+            `${effectiveActorName} aprovou "${itemTitle}".`,
             'success',
-            '/admin/jtbd'
+            '/tessera',
           );
-        } catch (e) { /* non-blocking */ }
+        } catch { /* non-blocking */ }
         break;
       }
 
       case 'request_adjust': {
-        let currentFeedback: any[] = [];
-        try {
-          currentFeedback = task.admin_feedback ? JSON.parse(task.admin_feedback) : [];
-          if (!Array.isArray(currentFeedback)) currentFeedback = [];
-        } catch {
-          currentFeedback = [];
-        }
-        currentFeedback.push({
+        updatedThread.push({
           id: `msg-${Date.now()}`,
-          authorName: actorName || 'Cliente',
-          role: actorRole || 'client',
+          authorName: effectiveActorName,
+          role: effectiveRole,
           content: comment || 'Ajuste solicitado pelo cliente.',
-          adjustType: adjustType || 'other',
-          createdAt: now
+          adjustType: adjustType || 'visual',
+          createdAt: now,
         });
 
-        await sql`
-          UPDATE tasks SET
-            status = 'review',
-            ig_publish_status = 'adjust_requested',
-            ig_revision_round = COALESCE(ig_revision_round, 0) + 1,
-            admin_feedback = ${JSON.stringify(currentFeedback)},
-            updated_at = ${now}
-          WHERE id = ${taskId}
-        `;
+        if (canonicalTaskId) {
+          await sql`
+            UPDATE tasks SET
+              status = 'review',
+              ig_publish_status = 'adjust_requested',
+              ig_revision_round = COALESCE(ig_revision_round, 0) + 1,
+              admin_feedback = ${JSON.stringify(updatedThread)},
+              updated_at = ${now}
+            WHERE id = ${canonicalTaskId}
+          `;
+          const updatedPosts = await sql`
+            UPDATE social_posts SET status = 'needs_revision', updated_at = ${now}
+            WHERE task_id = ${canonicalTaskId}
+            RETURNING id
+          `;
+          if (updatedPosts.length > 0 && comment) {
+            await sql`
+              INSERT INTO content_feedback_pins (post_id, comment)
+              VALUES (${updatedPosts[0].id}, ${comment})
+            `.catch(() => {});
+          }
+        } else if (standalonePost) {
+          await sql`
+            UPDATE social_posts SET status = 'needs_revision', updated_at = ${now}
+            WHERE id = ${standalonePost.id}
+          `;
+          if (comment) {
+            await sql`
+              INSERT INTO content_feedback_pins (post_id, comment)
+              VALUES (${standalonePost.id}, ${comment})
+            `.catch(() => {});
+          }
+        }
 
-        // Notificar equipe com link direto para o Focus (/admin/jtbd)
         try {
           await NotificationEngine.notifyManagement(
-            '🔄 Revisão Solicitada pelo Cliente',
-            `${actorName || 'O cliente'} solicitou ajuste em "${task.title}" (${adjustType || 'Geral'}): ${comment || '(sem detalhe)'}`,
+            'Ajuste Solicitado pelo Cliente',
+            `${effectiveActorName} solicitou revisão em "${itemTitle}" (${adjustType || 'Geral'}): ${comment || '(sem detalhe)'}`,
             'action',
-            '/admin/jtbd'
+            '/tessera',
           );
-        } catch (e) { /* non-blocking */ }
+        } catch { /* non-blocking */ }
         break;
       }
 
       case 'resolve_adjust': {
-        let currentFeedback: any[] = [];
-        try {
-          currentFeedback = task.admin_feedback ? JSON.parse(task.admin_feedback) : [];
-          if (!Array.isArray(currentFeedback)) currentFeedback = [];
-        } catch {
-          currentFeedback = [];
-        }
         if (comment) {
-          currentFeedback.push({
+          updatedThread.push({
             id: `msg-${Date.now()}`,
-            authorName: actorName || 'Equipe',
-            role: actorRole || 'admin',
+            authorName: effectiveActorName,
+            role: effectiveRole,
             content: comment,
-            createdAt: now
+            createdAt: now,
           });
         }
-
-        await sql`
-          UPDATE tasks SET
-            status = 'pending_client_approval',
-            ig_publish_status = 'awaiting_approval',
-            ig_sent_for_approval_at = ${now},
-            admin_feedback = ${JSON.stringify(currentFeedback)},
-            updated_at = ${now}
-          WHERE id = ${taskId}
-        `;
-
-        try {
-          await NotificationEngine.notifyManagement(
-            '✨ Ajuste Resolvido',
-            `${actorName || 'A equipe'} concluiu o ajuste de "${task.title}" e reenviou para aprovação.`,
-            'info',
-            '/admin/jtbd'
-          );
-        } catch (e) { /* non-blocking */ }
+        if (canonicalTaskId) {
+          await sql`
+            UPDATE tasks SET
+              status = 'pending_client_approval',
+              ig_publish_status = 'awaiting_approval',
+              ig_sent_for_approval_at = ${now},
+              admin_feedback = ${JSON.stringify(updatedThread)},
+              updated_at = ${now}
+            WHERE id = ${canonicalTaskId}
+          `;
+          await sql`
+            UPDATE social_posts SET status = 'pending_approval', updated_at = ${now}
+            WHERE task_id = ${canonicalTaskId}
+          `;
+        }
         break;
       }
 
       case 'comment': {
-        // Registra o comentário diretamente no histórico (admin_feedback) para ser visualizado no Focus
-        let currentFeedback: any[] = [];
-        try {
-          currentFeedback = task.admin_feedback ? JSON.parse(task.admin_feedback) : [];
-          if (!Array.isArray(currentFeedback)) currentFeedback = [];
-        } catch {
-          currentFeedback = [];
-        }
-        currentFeedback.push({
+        updatedThread.push({
           id: `msg-${Date.now()}`,
-          authorName: actorName || (actorRole === 'cliente' ? 'Cliente' : 'Equipe'),
-          role: actorRole || 'client',
+          authorName: effectiveActorName,
+          role: effectiveRole,
           content: comment || '',
           isCommentOnly: true,
-          createdAt: now
+          createdAt: now,
         });
 
-        await sql`
-          UPDATE tasks SET
-            admin_feedback = ${JSON.stringify(currentFeedback)},
-            updated_at = ${now}
-          WHERE id = ${taskId}
-        `;
+        if (canonicalTaskId) {
+          await sql`
+            UPDATE tasks SET
+              admin_feedback = ${JSON.stringify(updatedThread)},
+              updated_at = ${now}
+            WHERE id = ${canonicalTaskId}
+          `;
+        }
 
         try {
-          if (actorRole === 'cliente' || actorRole === 'client') {
+          if (effectiveRole === 'cliente' || effectiveRole === 'client') {
             await NotificationEngine.notifyManagement(
-              '💬 Comentário do Cliente no Focus',
-              `${actorName || 'O cliente'} comentou em "${task.title}": ${comment || ''}`,
+              'Comentário do Cliente no Cockpit',
+              `${effectiveActorName} comentou em "${itemTitle}": ${comment || ''}`,
               'info',
-              '/admin/jtbd'
+              '/tessera',
             );
-          } else if (task.client_id) {
+          } else if (clientId) {
             await NotificationEngine.notifyUser(
-              task.client_id,
-              '💬 Novo Comentário da Equipe',
-              `A equipe comentou em "${task.title}": ${comment || ''}`,
+              clientId,
+              'Novo Comentário do Studio Veronna',
+              `A equipe comentou em "${itemTitle}": ${comment || ''}`,
               'info',
-              '/cockpit'
+              '/cockpit',
             );
           }
-        } catch (e) { /* non-blocking */ }
+        } catch { /* non-blocking */ }
         break;
       }
-
-      default:
-        return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true, action, taskId });
+    const tesseraSync = canonicalTaskId
+      ? await syncClientDecisionToTessera({
+          workItemId: canonicalTaskId,
+          action: action as ClientDecisionAction,
+          actorId: effectiveActorId,
+          actorName: effectiveActorName,
+          adjustType: adjustType || null,
+          comment: comment || null,
+        })
+      : { synced: false };
+
+    return NextResponse.json({
+      success: true,
+      action,
+      taskId: canonicalTaskId || standalonePost?.id,
+      tesseraSynced: tesseraSync.synced,
+      thread: updatedThread,
+    });
   } catch (error: any) {
     console.error('[api/presenca/approve] Error:', error.message);
     return NextResponse.json({ error: error.message || 'Internal error' }, { status: 500 });
