@@ -49,9 +49,8 @@ export function ClientIdvMagazineStageCard({
   const responsibleName = activeItem?.owner_name || presentationMilestone?.ownerName || null;
   const responsibleAvatar = activeItem?.owner_avatar || presentationMilestone?.ownerAvatar || null;
 
-  const badgeText = pendingAction
-    ? 'Sua Decisão'
-    : status === 'completed'
+  const badgeText =
+    status === 'completed'
       ? 'Concluída'
       : status === 'current'
         ? 'Em Criação'
@@ -69,13 +68,29 @@ export function ClientIdvMagazineStageCard({
         />
       )}
 
+      {/* Padrão + símbolo da marca d'água em baixa opacidade */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none opacity-[0.07] brightness-0 invert bg-center bg-repeat"
+        style={{
+          backgroundImage: "url('/images/Ativo%2014.svg')",
+          backgroundSize: '150px auto',
+        }}
+      />
+      <img
+        aria-hidden="true"
+        src="/images/simbolo-veronna.svg"
+        alt=""
+        className="pointer-events-none select-none absolute top-10 left-1/2 -translate-x-1/2 w-36 h-36 object-contain opacity-[0.09] brightness-0 invert"
+      />
+
       {/* Gradiente editorial concentrado na base */}
       <div className="absolute inset-0 bg-gradient-to-t from-[#07111D]/95 via-[#07111D]/55 to-transparent pointer-events-none" />
 
       {/* Número editorial decorativo ao fundo (sem texto no topo) */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute right-4 top-4 font-elegant text-[7.5rem] leading-none text-white/[0.08] tracking-tight"
+        className="pointer-events-none absolute right-4 top-4 font-elegant text-[6.5rem] leading-none text-white/[0.06] tracking-tight"
       >
         {stage.num}
       </span>
@@ -86,11 +101,7 @@ export function ClientIdvMagazineStageCard({
           <span className="text-[9.5px] font-bold uppercase tracking-[0.22em] text-white/75 truncate">
             {brandName} · {stage.num}/07
           </span>
-          <span
-            className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-[0.14em] shrink-0 ${
-              pendingAction ? 'bg-[var(--color-veronna-bordo)] text-white' : 'bg-white/15 text-white'
-            }`}
-          >
+          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-[0.14em] shrink-0 bg-white/15 text-white">
             {badgeText}
           </span>
         </div>

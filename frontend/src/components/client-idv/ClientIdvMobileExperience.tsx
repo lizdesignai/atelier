@@ -84,7 +84,7 @@ export function ClientIdvMobileExperience({
       {/* Etapas concluídas empilhadas + apenas pendentes/atuais visíveis */}
       <div className="shrink-0 flex items-center gap-2 px-2 py-0.5 overflow-x-auto scrollbar-none">
         {completedStages.length > 0 && (
-          <div className="flex items-center -space-x-2 shrink-0 pr-2 border-r border-[var(--color-veronna-navy)]/15">
+          <div className="flex items-center -space-x-2 shrink-0">
             {completedStages.map(stage => {
               const isSelected = stage.id === selectedStage.id;
               return (
