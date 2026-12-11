@@ -1,4 +1,4 @@
 # Estado Atual do Projeto
 - Memoria ativa consolidada em `.agents/memory/SHORT.md` (consulte tambem `MEDIUM.md`, `LONG.md` e `INTELLIGENCE.md`).
-- Ultimo ciclo concluido: Hardening Pre-Fase 4 (`AtelierPMEngine` neutralizado, `Roboto` local, `013`/`014` aplicadas) + Fase 4 do Tessera (`015` snapshots, telemetria de aceitacao, testes HTTP de `/api/tessera/operations/*`).
-- Proximo passo: validacao visual manual em localhost e fatiamento dos monolitos do Tessera (ADR-01).
+- Ultimo ciclo concluido: Alinhamento `CycleEngine` <-> Tessera + rebuild CRM 360° em `/admin/clientes` (Carteira, Rentabilidade, Avulsos, Campanhas/Publicos Inteligentes, Dossie + PDF e Tags Globais Automaticas com overrides manuais).
+- Proximo passo: gravar commits atomicos em `main`, aplicar `npm run db:migrate` (`016`/`017`) e homogeneizar `/admin/projetos` (Studio Veronna IDV).

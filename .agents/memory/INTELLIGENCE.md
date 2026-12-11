@@ -2,25 +2,26 @@
 <!-- Teto rigoroso: 70 linhas | Sem elogios vazios; calibrado por @project-pulse -->
 
 ## 1. Coerencia Produto x Codigo
-- **Nucleo Tessera (ADR-01 & ADR-05):** `tesseraIntelligence.ts`, `TaskDrawer.tsx` e `tessera/productivity/page.tsx` estao fatiados em modulos `<300L`; `OperationalGovernanceCard` agora monitora a proporcao `completion_prompt` vs `tessera_focus` para proteger o modelo Ridge contra chutes retroativos.
-- **Fluxo Editorial Integrado (Presenca -> Cockpit -> Tessera):** planejamento criado uma unica vez em `ig_editorial_plans`, aprovado via Cockpit (calendario ludico) ou PDF/manual no Presenca, gerando demandas roteadas por formato (`reel`, `post_estatico`, `carrossel`, `story`, `texto`) com fonte unica em `tessera_work_items` ↔ `tasks`/`social_posts`.
-- **Cockpit do Cliente:** saiu do visual template com badges pulsantes para um sistema editorial com filtros, seletor de ciclos anteriores e vitrine de artes prontas ao lado do Instagram.
+- **Eixo Unificado (`/cockpit` <-> `/admin/gerenciamento` <-> `/admin/clientes` <-> `/tessera`):** os 3 grandes workspaces ja compartilham linguagem *Editorial Luxury Monograph*, dados reais (B&P, Tessera JTBD, Agenda, Briefing) e tags globais propagadas ate o Presenca.
+- **Governanca de Ciclo & Tags:** `CycleEngine.generateCycleDemands` aposentou os placeholders orfaos `Post 1..N` e `clientAutoTags.ts` automatizou 8 tags de negocio com `source` (`auto`|`manual`) + `crm_client_tag_suppressions`, eliminando tanto a classificacao manual repetitiva quanto o sobrescrever de decisoes humanas.
 
 ## 2. Hotspots, Pontos Cegos & Riscos Silenciosos
-- **Monolitos criticos ainda abertos (ADR-01):** `cockpit/page.tsx` caiu ~440L com a extracao de `InstagramProfileWidget` e `CockpitEditorialTimeline`, mas ainda tem `~2.850L` (modais inline + view IDV/Mapa); seguem `admin/motion-studio/page.tsx` (7.151L), `comunidade/page.tsx` (3.229L), `admin/page.tsx` (2.757L), `ProjectsManager.tsx` (2.259L) e `CommandCenterView.tsx` (~615L).
-- **Edicao reversa Presenca -> Tessera:** edicoes no Tessera sincronizam para `tasks` e `social_posts` via `lifecycleBridge.ts`, mas edicoes pontuais feitas em telas legadas diretamente sobre `tasks` (sem passar por `/api/tessera/work-items/[id]`) ainda nao propagam de volta para `tessera_work_items`.
-- **Estado local de reload no Cockpit:** acoes de aprovar/ajustar arte no `ClientReadyArtsWidget` usam `window.location.reload()` por acoplamento com `fetchCockpitData` dentro de `useEffect` em `cockpit/page.tsx`.
-- **Cobertura de testes:** `editorialPlanningAndRouting.test.ts` cobre roteamento por formato, calculo `-5d` e travas Presenca/Veronna em memoria; fluxos SQL de `editorialPlanService.ts` e `CycleEngine.ts` ainda nao tem teste de integracao contra Neon real.
+- **Working tree muito grande sem commit:** estao acumulados sobre `2b01c5f` os 12 arquivos do refinamento Presenca, o alinhamento do `CycleEngine` e todo o modulo CRM 360° + Auto-Tags; qualquer refactor adicional antes de fatiar commits atomicos eleva o risco de regressao e dificulta rollback.
+- **Dissonancia em `/admin/projetos` (Studio Veronna IDV):** `admin/projetos/page.tsx` (`~1.550L`) segue sendo o ultimo grande modulo operacional fora do padrao, ainda mutando `tasks` direto no cliente Supabase via `VisualFlow.tsx`/`GlobalCalendar.tsx` sem espelhar `tessera_work_items`.
+- **Tags globais ainda ausentes no Tessera e em `/admin/projetos`:** as tags ja estao visiveis na Carteira, no Dossie e no Presenca (`PresencaWorkspaceHeader`), mas ainda nao aparecem no `TaskDrawer` do Tessera nem nos cards de `/admin/projetos`, deixando a equipe de execucao parcialmente cega ao contexto comercial (`VIP`, `Atenção / Risco`, `Renovação Próxima`).
+- **Fallback sintetico em `/api/sync-instagram`:** `GET /api/sync-instagram` ainda devolve `1420` seguidores / `4.2%` sem sync Apify real, podendo aparecer no `InstagramTelemetryDrawer` do `/cockpit`.
+- **Arquivos crescendo acima de 300L no novo CRM:** `clientCampaignService.ts` (~510L), `campanhas/page.tsx` (~415L) e `ClientTagsManagerModal.tsx` (~391L) merecem fatiamento antes de novas features de campanha/automacao.
 
 ## 3. Trade-offs & Dissonancias Abertas
-- `016_editorial_planning.sql` existe como migration formal e tambem como bootstrap idempotente em `schema.ts` (garante resiliencia caso a migration nao tenha sido rodada manualmente antes do deploy).
-- `AnalyticsModals.tsx` normaliza novos links para `{ title, url }`, mas ainda nao usa o componente `ExternalLinksInput.tsx` compartilhado (mantido layout local para evitar regressao fora de escopo).
+- `ensureCrmSchema(sql)` garante idempotencia em runtime mesmo antes de rodar `npm run db:migrate`, mas manter `016_editorial_planning.sql` e `017_crm_tags_and_campaigns.sql` pendentes no runner formal de migrations cria divergencia de historico entre ambientes.
+- `syncAutoClientTags()` usa cooldown em memoria de 10s por instancia serverless: evita sobrecarga em leituras consecutivas, mas em ambientes multi-instancia a sincronizacao apos eventos externos (ex.: pagamento no B&P ou atraso no Tessera) ocorre na proxima leitura expirada ou via `POST /api/clients/tags/sync`.
+- `VisualFlow.tsx` e `GlobalCalendar.tsx` permanecem em `admin/gerenciamento/views/` apenas por dependencia de `/admin/projetos`.
 
 ## 4. Top 3 Alavancas 80/20
-1. **Validar em `localhost:3001`, rodar `npm run db:migrate` e commitar em blocos atomicos** toda a onda atual antes de abrir nova frente.
-2. **Fatiar os modais/views restantes de `cockpit/page.tsx` (`~2.850L` -> `<300L`)** e substituir `window.location.reload()` por `refetchCockpitData`.
-3. **Unificar escritas de `tasks` nas telas legadas (Focus/Analytics/VisualFlow)** para chamar `/api/tessera/work-items/[id]` ou helper unico, fechando 100% da simetria bidirecional.
+1. **Commitar em lotes atomicos + rodar `npm run db:migrate` (`016`/`017`):** consolidar o ganho real da sessao com trilha limpa de git antes de abrir a proxima frente.
+2. **Homogeneizar `/admin/projetos` (Studio Veronna IDV) + propagar Tags Globais ao Tessera:** fecha o ultimo silo operacional que ainda escreve direto em `tasks` e leva o contexto comercial (`VIP`, `Atenção / Risco`) para quem executa as demandas.
+3. **Eliminar fallback sintetico (`1420` seguidores) em `/api/sync-instagram`:** conclui a politica de 100% honestidade de dados no `/cockpit`.
 
 ## 5. Pulso Atual
-- **Coesao/Modularidade:** Excelente no nucleo `lib/tessera/`, `components/cockpit/*`, `components/presenca/planning/*` e `tessera/productivity/`; ainda baixa no shell restante de `cockpit/page.tsx` e monolitos externos.
-- **Risco Principal:** working tree grande ainda sem commit apos 3 entregas encadeadas (Tessera productivity, Planejamento Editorial e Redesign Cockpit).
+- **Coesao/Modularidade:** Alta em `lib/tessera/`, `components/cockpit/*`, `components/presenca/*` e maioria de `lib/clients/`; pontos de atencao em `clientCampaignService.ts` (~510L), `ClientTagsManagerModal.tsx` (~391L) e `/admin/projetos` (~1.550L).
+- **Saude de Build/Testes:** `36/36` suites (`232/232` testes PASS em `5,99s`) e `verify-fast` verde (`139s`).
