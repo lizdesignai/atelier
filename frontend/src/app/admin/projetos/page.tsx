@@ -14,9 +14,6 @@ import RevealCeremonyAdmin from "../../../components/admin/RevealCeremonyAdmin";
 import DiaryModule from "../../../components/admin/DiaryModule";
 import { NotificationEngine } from "../../../lib/NotificationEngine"; // Ã°Å¸â€â€ INJEÃƒâ€¡ÃƒÆ’O DO MOTOR DE NOTIFICAÃƒâ€¡Ãƒâ€¢ES
 
-// IMPORTAÃƒâ€¡ÃƒÆ’O EXTERNA: Traz apenas o Motor de Gestão de Instagram
-import { GerenciamentoWorkspace as ImportWorkspace } from "../gerenciamento/page";
-
 // Importação do nosso Motor de Automação
 import { AtelierPMEngine } from "../../../lib/AtelierPMEngine";
 

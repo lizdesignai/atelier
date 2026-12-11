@@ -208,12 +208,12 @@ export default function VisualFlow({ activeProjectId, activeSubclientId, current
       setNewPostCaption(""); 
       setSelectedTaskId("");
 
-      // 5. Notifica a gestão para aprovar no Kanban
+      // 5. Notifica a gestão para aprovar na Revisão QA do Tessera
       await NotificationEngine.notifyManagement(
-        "🔎 Arte em Revisão Interna",
-        `A peça "${postTitle}" foi concluída pela equipa e aguarda a sua aprovação no Kanban.`,
+        "Arte em Revisão Interna",
+        `A peça "${postTitle}" foi enviada para revisão de qualidade.`,
         "info",
-        "/admin/jtbd"
+        "/tessera/reviews"
       );
 
       showToast("Arte gráfica enviada para o Kanban (Revisão Interna)! ✨");

@@ -1,5 +1,6 @@
 // GET /api/presenca?projectId=xxx[&cycleId=yyy]
-// Dashboard completo do módulo Presença para um projeto de Instagram.
+// Dashboard completo do módulo Presença para um projeto de Instagram,
+// enriquecido com social_posts (espelho exato do Cockpit) e tessera_work_items (espelho exato do Tessera).
 
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
@@ -20,55 +21,73 @@ export async function GET(request: NextRequest) {
     if (!projectId) return NextResponse.json({ error: 'projectId is required' }, { status: 400 });
 
     const cycleId = searchParams.get('cycleId') || undefined;
-
     const sql = getDb();
 
     // 1. Dashboard do ciclo (motor central)
     const dashboard = await CycleEngine.getCycleDashboard(projectId, cycleId);
 
-    // 2. Dados complementares do projeto
-    const [project] = await sql`
-      SELECT p.id, p.billing_date, p.type, p.service_type, p.posts_quantity, p.videos_quantity,
-             p.financial_value, p.payment_recurrence, p.contract_start, p.contract_end,
-             p.content_release_day, p.current_cycle_id, p.approval_owner_id,
-             pr.nome as client_name, pr.avatar_url as client_avatar, pr.empresa as client_empresa,
-             pr.instagram as client_instagram, pr.username as client_username
-      FROM projects p
-      LEFT JOIN profiles pr ON p.client_id = pr.id
-      WHERE p.id = ${projectId}
-      LIMIT 1
-    `;
-
-    // 3. Planejamentos do período do ciclo
-    const plannings = await sql`
-      SELECT * FROM content_planning
-      WHERE project_id = ${projectId}
-        AND created_at >= ${dashboard.cycle.period_start}::date
-        AND created_at <= (${dashboard.cycle.period_end}::date + interval '1 day')
-      ORDER BY created_at DESC
-    `;
-
-    // 4. Materiais/Assets do projeto
-    const assets = await sql`
-      SELECT * FROM project_assets
-      WHERE project_id = ${projectId}
-      ORDER BY created_at DESC
-      LIMIT 100
-    `;
-
-    // 5. Perfil do Instagram (se vinculado)
-    const [igProfile] = await sql`
-      SELECT * FROM instagram_profiles
-      WHERE project_id = ${projectId}
-      LIMIT 1
-    `;
+    // 2. Dados complementares em paralelo (Projeto, Planejamentos, Assets, IG Profile, Social Posts e Tessera Items)
+    const [
+      projectRows,
+      plannings,
+      assets,
+      igProfileRows,
+      socialPosts,
+      tesseraItems,
+    ] = await Promise.all([
+      sql`
+        SELECT p.id, p.billing_date, p.type, p.service_type, p.posts_quantity, p.videos_quantity,
+               p.financial_value, p.payment_recurrence, p.contract_start, p.contract_end,
+               p.content_release_day, p.current_cycle_id, p.approval_owner_id,
+               pr.nome as client_name, pr.avatar_url as client_avatar, pr.empresa as client_empresa,
+               pr.instagram as client_instagram, pr.username as client_username
+        FROM projects p
+        LEFT JOIN profiles pr ON p.client_id = pr.id
+        WHERE p.id = ${projectId}
+        LIMIT 1
+      `,
+      sql`
+        SELECT * FROM content_planning
+        WHERE project_id = ${projectId}
+          AND created_at >= ${dashboard.cycle.period_start}::date
+          AND created_at <= (${dashboard.cycle.period_end}::date + interval '1 day')
+        ORDER BY created_at DESC
+      `,
+      sql`
+        SELECT * FROM project_assets
+        WHERE project_id = ${projectId}
+        ORDER BY created_at DESC
+        LIMIT 100
+      `,
+      sql`
+        SELECT * FROM instagram_profiles
+        WHERE project_id = ${projectId}
+        LIMIT 1
+      `,
+      sql`
+        SELECT id, task_id, title, caption, image_url, media_assets, external_links, status, post_type, scheduled_for
+        FROM social_posts
+        WHERE project_id = ${projectId}
+        ORDER BY created_at DESC
+        LIMIT 120
+      `.catch(() => []),
+      sql`
+        SELECT w.id, w.status_id, w.priority, w.owner_id, w.due_at, w.internal_due_at, pr.nome as owner_name
+        FROM tessera_work_items w
+        LEFT JOIN profiles pr ON pr.id = w.owner_id
+        WHERE w.project_id = ${projectId}
+          AND w.archived_at IS NULL
+      `.catch(() => []),
+    ]);
 
     return NextResponse.json({
       ...dashboard,
-      project,
+      project: projectRows[0] || null,
       plannings,
       assets,
-      igProfile,
+      igProfile: igProfileRows[0] || null,
+      socialPosts,
+      tesseraItems,
     });
   } catch (error: any) {
     console.error('[api/presenca] Error:', error.message);
