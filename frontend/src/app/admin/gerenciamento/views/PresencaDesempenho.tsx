@@ -7,6 +7,10 @@ import {
   OBJECTIVE_KINDS,
   PILLARS,
 } from '@/lib/presenca/constants';
+import {
+  computeCycleTemporalState,
+  hasCollectedCycleResults,
+} from '@/lib/presenca/synthesisEligibility';
 
 interface Props {
   activeProjectId: string;
@@ -81,22 +85,66 @@ export default function PresencaDesempenho({ activeProjectId }: Props) {
     );
   }
 
-  if (!data?.cycle) {
+  if (!data?.cycle || !data?.hasSynthesisData) {
     return (
-      <div className="py-20 flex flex-col items-center justify-center gap-3 opacity-50">
-        <BarChart3 size={34} />
-        <p className="font-elegant text-2xl">Nenhum histórico de ciclo disponível.</p>
+      <div className="py-20 flex flex-col items-center justify-center gap-2 opacity-60 text-center">
+        <BarChart3 size={30} className="text-[var(--color-veronna-navy)]" />
+        <p className="font-elegant text-2xl text-[var(--color-veronna-grafite)]">
+          Síntese aguardando coleta de dados do ciclo.
+        </p>
       </div>
     );
   }
 
-  const { cycle, allCycles = [], metrics } = data;
+  const { cycle, allCycles = [], metrics, igProfile, igFeedPosts = [] } = data;
   const objectiveConfig = cycle.objective_kind ? OBJECTIVE_KINDS[cycle.objective_kind] : null;
   const execPct = metrics.totalPieces > 0 ? Math.round((metrics.published / metrics.totalPieces) * 100) : 0;
 
+  // Cartões de Governança exibidos apenas quando há dados reais coletados (sem SLA fictício de 100%)
+  const governanceCards: Array<{ label: string; value: string; sub: string }> = [];
+  if (Number(metrics.published || 0) > 0) {
+    governanceCards.push({
+      label: 'Execução da Pauta',
+      value: `${metrics.published}/${metrics.totalPieces}`,
+      sub: `${execPct}% das entregas publicadas`,
+    });
+  }
+  if (Number(metrics.approvalCount || 0) > 0) {
+    governanceCards.push(
+      {
+        label: 'Aprovação no Prazo',
+        value: `${metrics.onTimeRate}%`,
+        sub: `SLA de ${APPROVAL_SLA_BUSINESS_DAYS} dias úteis (${metrics.approvalCount} decisões)`,
+      },
+      {
+        label: 'Tempo de Decisão',
+        value: `${metrics.avgApprovalDays}d`,
+        sub: 'Média real em dias úteis por peça',
+      },
+    );
+  }
+  if (Number(metrics.published || 0) > 0 || Number(metrics.avgRevisions || 0) > 0) {
+    governanceCards.push({
+      label: 'Índice de Revisão',
+      value: `${metrics.avgRevisions}`,
+      sub: 'Rodadas médias de ajuste por peça',
+    });
+  }
+
+  // Telemetria real sincronizada do Instagram (exibida apenas quando perfil e posts foram coletados)
+  const hasRealIgTelemetry = Boolean(igProfile?.last_synced_at && igFeedPosts.length > 0);
+  const totalLikes = igFeedPosts.reduce((s: number, p: any) => s + Number(p.likes_count || 0), 0);
+  const totalComments = igFeedPosts.reduce((s: number, p: any) => s + Number(p.comments_count || 0), 0);
+  const followers = Number(igProfile?.followers_count || 0);
+  const avgEngagement =
+    hasRealIgTelemetry && followers > 0
+      ? Number((((totalLikes + totalComments) / igFeedPosts.length / followers) * 100).toFixed(2))
+      : null;
+
+  const hasPillarResults = hasCollectedCycleResults(cycle.results);
+
   return (
     <div className="space-y-8">
-      {/* Cabeçalho & Seletor de Ciclo */}
       <div className="bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-6 sm:p-7 shadow-[0_10px_32px_rgba(20,44,72,0.035)] flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-veronna-navy)]">
@@ -116,52 +164,47 @@ export default function PresencaDesempenho({ activeProjectId }: Props) {
             }}
             className="px-4 py-2 rounded-full bg-[#FAF7F2] border border-[var(--color-veronna-navy)]/15 text-xs font-medium text-[var(--color-veronna-grafite)] outline-none cursor-pointer"
           >
-            {allCycles.map((c: any) => (
-              <option key={c.id} value={c.id}>
-                Ciclo {String(c.cycle_number).padStart(2, '0')} · {new Date(c.period_start).toLocaleDateString('pt-BR')} — {new Date(c.period_end).toLocaleDateString('pt-BR')}
-              </option>
-            ))}
+            {allCycles.map((c: any) => {
+              const t = computeCycleTemporalState(c.period_start, c.period_end, c.status);
+              return (
+                <option key={c.id} value={c.id}>
+                  Ciclo {String(c.cycle_number).padStart(2, '0')} · {t.formattedRange}
+                </option>
+              );
+            })}
           </select>
         )}
       </div>
 
-      {/* 4 Indicadores Tabulares de Governança */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          {
-            label: 'Execução da Pauta',
-            value: `${metrics.published}/${metrics.totalPieces}`,
-            sub: `${execPct}% das entregas publicadas`,
-          },
-          {
-            label: 'Aprovação no Prazo',
-            value: `${metrics.onTimeRate}%`,
-            sub: `SLA de ${APPROVAL_SLA_BUSINESS_DAYS} dias úteis no Cockpit`,
-          },
-          {
-            label: 'Tempo de Decisão',
-            value: `${metrics.avgApprovalDays}d`,
-            sub: 'Média em dias úteis por peça',
-          },
-          {
-            label: 'Índice de Revisão',
-            value: `${metrics.avgRevisions}`,
-            sub: 'Rodadas médias de ajuste por peça',
-          },
-        ].map(card => (
-          <div key={card.label} className="bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-5 shadow-[0_8px_24px_rgba(20,44,72,0.03)] space-y-1.5">
-            <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-grafite)]/55">
-              {card.label}
-            </span>
-            <span className="block font-elegant text-4xl font-bold text-[var(--color-veronna-grafite)] tabular-nums leading-none">
-              {card.value}
-            </span>
-            <p className="text-[11px] text-[var(--color-veronna-grafite)]/60 pt-1">{card.sub}</p>
-          </div>
-        ))}
-      </div>
+      {hasRealIgTelemetry && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { label: 'Seguidores Auditados', value: followers.toLocaleString('pt-BR'), sub: `@${igProfile.username} sincronizado` },
+            ...(avgEngagement !== null ? [{ label: 'Engajamento Médio', value: `${avgEngagement}%`, sub: `Base de ${igFeedPosts.length} publicações` }] : []),
+            { label: 'Interações Coletadas', value: (totalLikes + totalComments).toLocaleString('pt-BR'), sub: `${totalLikes.toLocaleString('pt-BR')} curt. · ${totalComments.toLocaleString('pt-BR')} com.` },
+            { label: 'Publicações no Perfil', value: Number(igProfile.posts_count || igFeedPosts.length).toLocaleString('pt-BR'), sub: 'Acervo público auditado' },
+          ].map(card => (
+            <div key={card.label} className="bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-5 shadow-[0_8px_24px_rgba(20,44,72,0.03)] space-y-1.5">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-navy)]">{card.label}</span>
+              <span className="block font-elegant text-4xl font-bold text-[var(--color-veronna-grafite)] tabular-nums leading-none">{card.value}</span>
+              <p className="text-[11px] text-[var(--color-veronna-grafite)]/60 pt-1">{card.sub}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
-      {/* Caderno de Síntese: Nossa Leitura & Próxima Decisão */}
+      {governanceCards.length > 0 && (
+        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${governanceCards.length >= 4 ? 'lg:grid-cols-4' : governanceCards.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+          {governanceCards.map(card => (
+            <div key={card.label} className="bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-5 shadow-[0_8px_24px_rgba(20,44,72,0.03)] space-y-1.5">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-grafite)]/55">{card.label}</span>
+              <span className="block font-elegant text-4xl font-bold text-[var(--color-veronna-grafite)] tabular-nums leading-none">{card.value}</span>
+              <p className="text-[11px] text-[var(--color-veronna-grafite)]/60 pt-1">{card.sub}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <section className="bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-6 sm:p-7 shadow-[0_10px_32px_rgba(20,44,72,0.035)] space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--color-veronna-navy)]/10">
           <div>
@@ -211,38 +254,43 @@ export default function PresencaDesempenho({ activeProjectId }: Props) {
         </div>
       </section>
 
-      {/* Equilíbrio por Pilar Editorial */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {PILLARS.map(pillar => {
-          const weight = cycle.pillars?.[pillar.id] ?? 25;
-          const relMetrics = objectiveConfig?.metrics || [
-            { key: 'engagement', label: 'Engajamento' },
-            { key: 'saves', label: 'Salvamentos' },
-            { key: 'shares', label: 'Compartilhamentos' },
-          ];
-          return (
-            <div key={pillar.id} className="bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 font-elegant text-2xl text-[var(--color-veronna-grafite)]">
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: pillar.color }} />
-                  {pillar.label}
-                </span>
-                <span className="text-xs font-bold tabular-nums text-[var(--color-veronna-navy)]">{weight}%</span>
+      {hasPillarResults && (
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {PILLARS.map(pillar => {
+            const weight = cycle.pillars?.[pillar.id] ?? 25;
+            const relMetrics = (
+              objectiveConfig?.metrics || [
+                { key: 'engagement', label: 'Engajamento' },
+                { key: 'saves', label: 'Salvamentos' },
+                { key: 'shares', label: 'Compartilhamentos' },
+              ]
+            ).filter(m => cycle.results?.[m.key] !== undefined && cycle.results?.[m.key] !== null);
+            if (relMetrics.length === 0) return null;
+
+            return (
+              <div key={pillar.id} className="bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2 font-elegant text-2xl text-[var(--color-veronna-grafite)]">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: pillar.color }} />
+                    {pillar.label}
+                  </span>
+                  <span className="text-xs font-bold tabular-nums text-[var(--color-veronna-navy)]">{weight}%</span>
+                </div>
+                <div className="space-y-1.5 pt-2 border-t border-[var(--color-veronna-navy)]/8 text-xs">
+                  {relMetrics.map(m => (
+                    <div key={m.key} className="flex justify-between text-[var(--color-veronna-grafite)]/70">
+                      <span>{m.label}</span>
+                      <span className="font-semibold text-[var(--color-veronna-grafite)] tabular-nums">
+                        {cycle.results[m.key]}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className="space-y-1.5 pt-2 border-t border-[var(--color-veronna-navy)]/8 text-xs">
-                {relMetrics.map(m => (
-                  <div key={m.key} className="flex justify-between text-[var(--color-veronna-grafite)]/70">
-                    <span>{m.label}</span>
-                    <span className="font-semibold text-[var(--color-veronna-grafite)] tabular-nums">
-                      {cycle.results?.[m.key] ?? '—'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </section>
+            );
+          })}
+        </section>
+      )}
     </div>
   );
 }

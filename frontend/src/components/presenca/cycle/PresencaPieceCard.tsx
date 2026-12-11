@@ -62,70 +62,76 @@ export function PresencaPieceCard({
         isExpanded ? 'sm:col-span-2 shadow-[0_18px_42px_rgba(20,44,72,0.08)]' : 'shadow-[0_8px_24px_rgba(20,44,72,0.03)]'
       } ${isAdjust ? 'border-[var(--color-veronna-bordo)]/40' : 'border-[var(--color-veronna-navy)]/10 hover:border-[var(--color-veronna-navy)]/25'}`}
     >
-      <div onClick={onToggleExpand} className="p-4 sm:p-5 cursor-pointer space-y-3">
-        {isAdjust && latestFeedback && (
-          <div className="px-3 py-1.5 rounded-xl bg-[#FAF7F2] border border-[var(--color-veronna-bordo)]/25 text-[11px] text-[var(--color-veronna-bordo)] font-semibold flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 truncate">
-              <RotateCcw size={12} className="shrink-0" />
-              <span className="truncate">Ajuste solicitado: {latestFeedback.content || latestFeedback.text}</span>
-            </span>
-            <span className="text-[9.5px] uppercase tracking-wider shrink-0 opacity-75">{latestFeedback.authorName || 'Cliente'}</span>
-          </div>
-        )}
-
-        <div className="flex items-start gap-4">
-          <div className="w-16 aspect-[4/5] rounded-xl bg-[#F4EFEA] border border-[var(--color-veronna-navy)]/10 overflow-hidden shrink-0 flex items-center justify-center relative">
-            {isPdf ? (
-              <FileText size={18} className="text-[var(--color-veronna-navy)]" />
-            ) : coverUrl ? (
-              isVideo ? <video src={coverUrl} muted playsInline preload="metadata" className="w-full h-full object-cover" /> : <img src={coverUrl} alt="" className="w-full h-full object-cover" />
-            ) : isVideo ? (
-              <Video size={18} className="text-[var(--color-veronna-navy)]/35" />
+      <div onClick={onToggleExpand} className="group flex items-stretch cursor-pointer min-h-[118px]">
+        <div className="w-24 sm:w-28 self-stretch bg-[#F4EFEA] overflow-hidden shrink-0 flex items-center justify-center relative">
+          {isPdf ? (
+            <FileText size={20} className="text-[var(--color-veronna-navy)]" />
+          ) : coverUrl ? (
+            isVideo ? (
+              <video src={coverUrl} muted playsInline preload="metadata" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
             ) : (
-              <ImageIcon size={18} className="text-[var(--color-veronna-navy)]/35" />
-            )}
-            {slideCount > 1 && (
-              <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[#0D1D30]/75 text-white text-[8px] font-bold tabular-nums">{slideCount}x</span>
+              <img src={coverUrl} alt="" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+            )
+          ) : isVideo ? (
+            <Video size={20} className="text-[var(--color-veronna-navy)]/35" />
+          ) : (
+            <ImageIcon size={20} className="text-[var(--color-veronna-navy)]/35" />
+          )}
+          {slideCount > 1 && (
+            <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md bg-[#0D1D30]/75 backdrop-blur-xs text-white text-[8.5px] font-bold tabular-nums">
+              {slideCount}x
+            </span>
+          )}
+        </div>
+
+        <div className="flex-1 min-w-0 p-4 sm:p-5 flex flex-col justify-center gap-2">
+          {isAdjust && latestFeedback && (
+            <div className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] text-[11px] text-[var(--color-veronna-bordo)] font-semibold flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <RotateCcw size={11} className="shrink-0" />
+                <span className="truncate">Ajuste: {latestFeedback.content || latestFeedback.text}</span>
+              </span>
+              <span className="text-[9px] uppercase tracking-wider shrink-0 opacity-75">{latestFeedback.authorName || 'Cliente'}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
+            <span className={`text-[10px] font-bold uppercase tracking-[0.15em] ${isAdjust ? 'text-[var(--color-veronna-bordo)]' : status === 'approved' || status === 'published' ? 'text-[#1F513F]' : status === 'awaiting_approval' ? 'text-[var(--color-veronna-navy)]' : 'text-[var(--color-veronna-grafite)]/55'}`}>
+              {statusInfo.label}
+            </span>
+            {piece.deadline && (
+              <span className="text-[11px] text-[var(--color-veronna-grafite)]/55 tabular-nums inline-flex items-center gap-1">
+                <Calendar size={11} className="text-[var(--color-veronna-navy)]" />
+                {new Date(piece.deadline).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}
+              </span>
             )}
           </div>
 
-          <div className="flex-1 min-w-0 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className={`text-[10px] font-bold uppercase tracking-[0.15em] ${isAdjust ? 'text-[var(--color-veronna-bordo)]' : status === 'approved' || status === 'published' ? 'text-[#1F513F]' : status === 'awaiting_approval' ? 'text-[var(--color-veronna-navy)]' : 'text-[var(--color-veronna-grafite)]/55'}`}>
-                {statusInfo.label}
+          <h4 className="font-elegant text-xl text-[var(--color-veronna-grafite)] leading-snug truncate group-hover:text-[var(--color-veronna-navy)] transition-colors">
+            {piece.title}
+          </h4>
+
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {piece.ig_format && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FAF7F2] border border-[var(--color-veronna-navy)]/10 text-[9.5px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)]">{piece.ig_format}</span>
+            )}
+            {pillar && (
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FAF7F2] text-[9.5px] font-semibold text-[var(--color-veronna-grafite)]/75 inline-flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: pillar.color }} />
+                {pillar.label}
               </span>
-              {piece.deadline && (
-                <span className="text-[11px] text-[var(--color-veronna-grafite)]/55 tabular-nums inline-flex items-center gap-1">
-                  <Calendar size={11} className="text-[var(--color-veronna-navy)]" />
-                  {new Date(piece.deadline).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}
-                </span>
-              )}
-            </div>
-
-            <h4 className="font-elegant text-xl text-[var(--color-veronna-grafite)] leading-snug truncate">{piece.title}</h4>
-
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              {piece.ig_format && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#FAF7F2] border border-[var(--color-veronna-navy)]/10 text-[9.5px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)]">{piece.ig_format}</span>
-              )}
-              {pillar && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#FAF7F2] text-[9.5px] font-semibold text-[var(--color-veronna-grafite)]/75 inline-flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: pillar.color }} />
-                  {pillar.label}
-                </span>
-              )}
-              {tesseraInfo && (
-                <button
-                  type="button"
-                  onClick={e => { e.stopPropagation(); onOpenTesseraDrawer(tesseraInfo.id); }}
-                  className="px-2.5 py-0.5 rounded-full bg-[var(--color-veronna-pale)]/70 hover:bg-[var(--color-veronna-pale)] text-[9.5px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)] inline-flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Abrir ficha operacional completa no Tessera"
-                >
-                  <FolderKanban size={10} />
-                  <span>{tesseraInfo.owner_name ? tesseraInfo.owner_name.split(' ')[0] : 'Tessera'}</span>
-                </button>
-              )}
-            </div>
+            )}
+            {tesseraInfo && (
+              <button
+                type="button"
+                onClick={e => { e.stopPropagation(); onOpenTesseraDrawer(tesseraInfo.id); }}
+                className="px-2.5 py-0.5 rounded-full bg-[var(--color-veronna-pale)]/70 hover:bg-[var(--color-veronna-pale)] text-[9.5px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                title="Abrir ficha operacional completa no Tessera"
+              >
+                <FolderKanban size={10} />
+                <span>{tesseraInfo.owner_name ? tesseraInfo.owner_name.split(' ')[0] : 'Tessera'}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

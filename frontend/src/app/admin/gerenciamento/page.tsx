@@ -31,6 +31,7 @@ function GerenciamentoInstagram() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<PresencaTabId>('presenca');
   const [isTogglingStatus, setIsTogglingStatus] = useState(false);
+  const [synthesisOverrides, setSynthesisOverrides] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const fetchInstagramProjects = async () => {
@@ -123,13 +124,19 @@ function GerenciamentoInstagram() {
     );
   }
 
+  const hasSynthesisData =
+    synthesisOverrides[activeProjectId] ?? Boolean(currentProject.has_synthesis_data);
+  const resolvedTab: PresencaTabId =
+    activeTab === 'desempenho' && !hasSynthesisData ? 'presenca' : activeTab;
+
   return (
     <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-8 pt-4 pb-28 space-y-8">
       <PresencaWorkspaceHeader
         projects={dbProjects}
         currentProject={currentProject}
         activeProjectId={activeProjectId}
-        activeTab={activeTab}
+        activeTab={resolvedTab}
+        hasSynthesisData={hasSynthesisData}
         isTogglingStatus={isTogglingStatus}
         onSelectProject={handleSelectProject}
         onSelectTab={setActiveTab}
@@ -138,25 +145,36 @@ function GerenciamentoInstagram() {
 
       <AnimatePresence mode="wait">
         <motion.div
-          key={`${activeProjectId}-${activeTab}`}
+          key={`${activeProjectId}-${resolvedTab}`}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ type: 'spring', stiffness: 400, damping: 38 }}
         >
-          {activeTab === 'presenca' && (
-            <PresencaDashboard activeProjectId={activeProjectId} currentProject={currentProject} />
+          {resolvedTab === 'presenca' && (
+            <PresencaDashboard
+              activeProjectId={activeProjectId}
+              currentProject={currentProject}
+              onNavigateTab={setActiveTab}
+              onSynthesisAvailabilityChange={available =>
+                setSynthesisOverrides(prev =>
+                  prev[activeProjectId] === available
+                    ? prev
+                    : { ...prev, [activeProjectId]: available },
+                )
+              }
+            />
           )}
-          {activeTab === 'planejamento' && (
+          {resolvedTab === 'planejamento' && (
             <EditorialPlanningTab activeProjectId={activeProjectId} currentProject={currentProject} />
           )}
-          {activeTab === 'identidade' && (
+          {resolvedTab === 'identidade' && (
             <BrandIdentity activeProjectId={activeProjectId} currentProject={currentProject} />
           )}
-          {activeTab === 'missoes' && (
+          {resolvedTab === 'missoes' && (
             <MissionsView activeProjectId={activeProjectId} currentProject={currentProject} />
           )}
-          {activeTab === 'desempenho' && (
+          {resolvedTab === 'desempenho' && hasSynthesisData && (
             <PresencaDesempenho activeProjectId={activeProjectId} currentProject={currentProject} />
           )}
         </motion.div>

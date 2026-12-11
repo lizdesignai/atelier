@@ -1,15 +1,22 @@
 'use client';
 
-import React, { useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Loader2, PauseCircle, RefreshCw, X } from 'lucide-react';
-import { MOVEMENTS } from '@/lib/presenca/constants';
+import React, { useMemo, useState } from 'react';
+import { Check, PauseCircle, RefreshCw } from 'lucide-react';
+import { MOVEMENTS, OBJECTIVE_KINDS, type MovementId } from '@/lib/presenca/constants';
+import { computeCycleTemporalState } from '@/lib/presenca/synthesisEligibility';
+import { PresencaCycleRenewModal } from './PresencaCycleRenewModal';
+import type { PieceFilter } from './usePresencaCycleController';
+import type { PresencaTabId } from '../PresencaWorkspaceHeader';
 
 interface PresencaCycleHeaderBarProps {
   cycle: any;
   metrics: any;
   currentMovement: string;
   isPaused: boolean;
+  hasSynthesisData: boolean;
+  activeFilter?: PieceFilter;
+  onSelectFilter?: (filter: PieceFilter) => void;
+  onNavigateTab?: (tab: PresencaTabId) => void;
   onRenewCycle: (learnings?: string, nextDecision?: string) => Promise<void>;
 }
 
@@ -18,173 +25,298 @@ export function PresencaCycleHeaderBar({
   metrics,
   currentMovement,
   isPaused,
+  hasSynthesisData,
+  activeFilter = 'all',
+  onSelectFilter,
+  onNavigateTab,
   onRenewCycle,
 }: PresencaCycleHeaderBarProps) {
   const [renewOpen, setRenewOpen] = useState(false);
-  const [isRenewing, setIsRenewing] = useState(false);
-  const [learnings, setLearnings] = useState('');
-  const [nextDecision, setNextDecision] = useState('');
 
-  const activeIdx = MOVEMENTS.findIndex(m => m.id === currentMovement);
+  const temporal = useMemo(
+    () => computeCycleTemporalState(cycle.period_start, cycle.period_end, cycle.status),
+    [cycle.period_start, cycle.period_end, cycle.status],
+  );
 
-  const confirmRenew = async () => {
-    setIsRenewing(true);
-    try {
-      await onRenewCycle(learnings.trim() || undefined, nextDecision.trim() || undefined);
-      setRenewOpen(false);
-      setLearnings('');
-      setNextDecision('');
-    } finally {
-      setIsRenewing(false);
-    }
+  const visibleMovements = useMemo(
+    () => MOVEMENTS.filter(m => (m.id === 'aprender' ? hasSynthesisData : true)),
+    [hasSynthesisData],
+  );
+
+  const rawActiveIdx = visibleMovements.findIndex(m => m.id === currentMovement);
+  const activeIdx =
+    rawActiveIdx >= 0
+      ? rawActiveIdx
+      : currentMovement === 'aprender'
+        ? visibleMovements.length - 1
+        : 0;
+
+  const totalPieces = Number(metrics.totalPieces || 0);
+  const publishedCount = Number(metrics.published || 0);
+  const approvedCount = Number(metrics.approved || 0);
+  const adjustCount = Number(metrics.adjustRequested || 0);
+  const cockpitCount = Number(metrics.awaitingApproval || 0);
+  const inDirectionCount = Number(metrics.inProduction || 0);
+  const deliveryPct = totalPieces > 0 ? Math.round((publishedCount / totalPieces) * 100) : 0;
+  const objectiveLabel = cycle.objective_kind ? OBJECTIVE_KINDS[cycle.objective_kind]?.label : null;
+
+  const toggleFilter = (target: PieceFilter) => {
+    if (!onSelectFilter) return;
+    onSelectFilter(activeFilter === target ? 'all' : target);
   };
 
+  const handleMovementClick = (id: MovementId) => {
+    if (id === 'planejar' && onNavigateTab) return onNavigateTab('planejamento');
+    if (id === 'aprender' && hasSynthesisData && onNavigateTab) return onNavigateTab('desempenho');
+    if (id === 'produzir') return toggleFilter('production');
+    if (id === 'aprovar') return toggleFilter('cockpit');
+    if (id === 'publicar') return toggleFilter('approved');
+    if (id === 'direcionar' && onSelectFilter) onSelectFilter('all');
+  };
+
+  const ledgerCells: Array<{
+    key: PieceFilter;
+    label: string;
+    value: number;
+    hint: string;
+    valueTone: string;
+    barTone: string;
+    alertDot?: boolean;
+  }> = [
+    {
+      key: 'production',
+      label: 'Em Direção',
+      value: inDirectionCount,
+      hint: inDirectionCount === 1 ? 'peça em criação' : 'peças em criação',
+      valueTone: 'text-[var(--color-veronna-grafite)]',
+      barTone: 'bg-[var(--color-veronna-grafite)]',
+    },
+    {
+      key: 'cockpit',
+      label: 'No Cockpit',
+      value: cockpitCount,
+      hint: cockpitCount > 0 ? 'aguardando cliente' : 'nenhuma pendente',
+      valueTone: cockpitCount > 0 ? 'text-[var(--color-veronna-navy)]' : 'text-[var(--color-veronna-grafite)]/45',
+      barTone: 'bg-[var(--color-veronna-navy)]',
+    },
+    {
+      key: 'adjust',
+      label: 'Com Ajuste',
+      value: adjustCount,
+      hint: adjustCount > 0 ? 'revisão solicitada' : 'sem ressalvas',
+      valueTone: adjustCount > 0 ? 'text-[var(--color-veronna-bordo)]' : 'text-[var(--color-veronna-grafite)]/45',
+      barTone: 'bg-[var(--color-veronna-bordo)]',
+      alertDot: adjustCount > 0,
+    },
+    {
+      key: 'approved',
+      label: 'Aprovadas',
+      value: approvedCount,
+      hint: publishedCount > 0 ? `${publishedCount} já publicadas` : 'prontas para agenda',
+      valueTone: approvedCount > 0 ? 'text-[#1F513F]' : 'text-[var(--color-veronna-grafite)]/45',
+      barTone: 'bg-[#1F513F]',
+    },
+  ];
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       {isPaused && (
-        <div className="px-5 py-3.5 rounded-2xl bg-white border border-[var(--color-veronna-bordo)]/25 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 text-xs text-[var(--color-veronna-grafite)]">
-            <PauseCircle size={18} className="text-[var(--color-veronna-bordo)] shrink-0" />
-            <span>
-              <strong className="text-[var(--color-veronna-bordo)]">Contrato em pausa sazonal:</strong> este ciclo permanece preservado e não contabiliza carga ativa.
-            </span>
-          </div>
+        <div className="px-5 py-3.5 rounded-2xl bg-white border border-[var(--color-veronna-bordo)]/25 flex items-center gap-3 text-xs text-[var(--color-veronna-grafite)]">
+          <PauseCircle size={17} className="text-[var(--color-veronna-bordo)] shrink-0" />
+          <span>
+            <strong className="text-[var(--color-veronna-bordo)]">Contrato em pausa sazonal:</strong> este ciclo permanece preservado e sem carga ativa.
+          </span>
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 p-6 shadow-[0_10px_32px_rgba(20,44,72,0.035)] space-y-5">
-        {/* Linha Superior: Vigência do Ciclo + KPIs Tabulares + Renovar */}
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5 pb-5 border-b border-[var(--color-veronna-navy)]/10">
-          <div>
-            <div className="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.2em]">
-              <span className="text-[var(--color-veronna-navy)]">
+      <section className="rounded-[24px] bg-white border border-[var(--color-veronna-navy)]/10 shadow-[0_14px_40px_rgba(20,44,72,0.038)] overflow-hidden">
+        {/* Tier 1: Masthead de Identidade e Vigência Editorial */}
+        <div className="px-6 sm:px-8 pt-6 pb-5 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.22em]">
+              <span className="w-4 h-[1px] bg-[var(--color-veronna-bordo)]" />
+              <span className="text-[var(--color-veronna-navy)] tabular-nums">
                 Ciclo {String(cycle.cycle_number || 1).padStart(2, '0')}
               </span>
               <span className="text-[var(--color-veronna-navy)]/25">·</span>
-              <span className={cycle.status === 'open' ? 'text-[#1F513F]' : 'text-[var(--color-veronna-grafite)]/50'}>
-                {cycle.status === 'open' ? 'Em Curso' : 'Encerrado'}
+              <span
+                className={`inline-flex items-center gap-1.5 ${
+                  temporal.phase === 'active'
+                    ? 'text-[#1F513F]'
+                    : temporal.phase === 'scheduled'
+                      ? 'text-[var(--color-veronna-navy)]'
+                      : 'text-[var(--color-veronna-grafite)]/50'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    temporal.phase === 'active'
+                      ? 'bg-[#1F513F]'
+                      : temporal.phase === 'scheduled'
+                        ? 'bg-[var(--color-veronna-navy)]'
+                        : 'bg-[var(--color-veronna-grafite)]/35'
+                  }`}
+                />
+                {temporal.statusLabel}
               </span>
+              {objectiveLabel && (
+                <>
+                  <span className="text-[var(--color-veronna-navy)]/25">·</span>
+                  <span className="text-[var(--color-veronna-grafite)]/60">Ênfase: {objectiveLabel}</span>
+                </>
+              )}
             </div>
-            <p className="font-elegant text-2xl sm:text-3xl text-[var(--color-veronna-grafite)] mt-0.5 tabular-nums">
-              {new Date(cycle.period_start).toLocaleDateString('pt-BR')} — {new Date(cycle.period_end).toLocaleDateString('pt-BR')}
-            </p>
+
+            <h2 className="font-elegant text-[1.85rem] sm:text-[2.25rem] text-[var(--color-veronna-grafite)] leading-none tracking-[-0.015em] tabular-nums">
+              {temporal.formattedRange}
+            </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6">
-            {[
-              { label: 'Em Direção', value: metrics.inProduction ?? 0, accent: 'text-[var(--color-veronna-grafite)]' },
-              { label: 'No Cockpit', value: metrics.awaitingApproval ?? 0, accent: 'text-[var(--color-veronna-navy)]' },
-              { label: 'Com Ajuste', value: metrics.adjustRequested ?? 0, accent: Number(metrics.adjustRequested) > 0 ? 'text-[var(--color-veronna-bordo)]' : 'text-[var(--color-veronna-grafite)]' },
-              { label: 'Aprovadas', value: metrics.approved ?? 0, accent: 'text-[#1F513F]' },
-              { label: 'Dias Restantes', value: metrics.daysRemaining ?? 0, accent: 'text-[var(--color-veronna-grafite)]' },
-            ].map(k => (
-              <div key={k.label} className="min-w-[72px]">
-                <span className="block text-[9.5px] font-bold uppercase tracking-[0.15em] text-[var(--color-veronna-grafite)]/50">
-                  {k.label}
+          <div className="flex flex-wrap items-center gap-4">
+            {totalPieces > 0 && (
+              <div className="hidden sm:flex flex-col items-end gap-1.5 pr-2">
+                <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-grafite)]/50 tabular-nums">
+                  Cadência · {publishedCount}/{totalPieces} no ar
                 </span>
-                <span className={`block font-elegant text-2xl font-bold tabular-nums leading-none mt-1 ${k.accent}`}>
-                  {k.value}
-                </span>
+                <div className="w-28 h-[3px] rounded-full bg-[var(--color-veronna-navy)]/10 overflow-hidden">
+                  <div
+                    className="h-full bg-[#1F513F] transition-all duration-500"
+                    style={{ width: `${Math.max(deliveryPct, publishedCount > 0 ? 8 : 0)}%` }}
+                  />
+                </div>
               </div>
-            ))}
+            )}
 
             <button
               type="button"
               onClick={() => setRenewOpen(true)}
-              className="px-4 py-2.5 rounded-full bg-[#FAF7F2] hover:bg-[var(--color-veronna-pedra)] border border-[var(--color-veronna-navy)]/15 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[#FAF7F2] hover:bg-[var(--color-veronna-navy)] text-[var(--color-veronna-navy)] hover:text-white border border-[var(--color-veronna-navy)]/14 text-[10px] font-bold uppercase tracking-[0.16em] inline-flex items-center gap-1.5 transition-all cursor-pointer"
             >
-              <RefreshCw size={12} />
+              <RefreshCw size={11} />
               <span>Renovar Ciclo</span>
             </button>
           </div>
         </div>
 
-        {/* Régua Editorial dos 6 Movimentos do Ciclo */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-          {MOVEMENTS.map((m, idx) => {
-            const isActive = idx === activeIdx;
-            const isDone = activeIdx > idx;
+        {/* Tier 2: Ledger Tabular Arquitetural (4 Estágios Filtráveis + Janela Temporal Real) */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 border-y border-[var(--color-veronna-navy)]/9 bg-[#FAF7F2]/55 divide-y lg:divide-y-0 sm:divide-x divide-[var(--color-veronna-navy)]/9">
+          {ledgerCells.map(cell => {
+            const selected = activeFilter === cell.key;
             return (
-              <div
-                key={m.id}
-                className={`px-3.5 py-2.5 rounded-xl border text-xs transition-colors flex items-center gap-2 ${
-                  isActive
-                    ? 'bg-[var(--color-veronna-navy)] text-white border-[var(--color-veronna-navy)]'
-                    : isDone
-                      ? 'bg-[#FAF7F2] text-[var(--color-veronna-navy)] border-[var(--color-veronna-navy)]/15'
-                      : 'bg-white text-[var(--color-veronna-grafite)]/45 border-[var(--color-veronna-navy)]/8'
+              <button
+                key={cell.key}
+                type="button"
+                onClick={() => toggleFilter(cell.key)}
+                className={`relative px-5 sm:px-6 py-4 text-left transition-colors cursor-pointer group ${
+                  selected ? 'bg-white' : 'hover:bg-white/70'
                 }`}
               >
-                <span className="text-[10px] font-bold tabular-nums opacity-70">{m.n}</span>
-                <span className="font-semibold truncate">{m.label}</span>
-              </div>
+                {selected && <span className={`absolute inset-x-0 top-0 h-[2px] ${cell.barTone}`} />}
+                <span className="flex items-center justify-between gap-2 text-[9.5px] font-bold uppercase tracking-[0.17em] text-[var(--color-veronna-grafite)]/55 group-hover:text-[var(--color-veronna-navy)] transition-colors">
+                  <span>{cell.label}</span>
+                  {cell.alertDot && <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-veronna-bordo)]" />}
+                </span>
+                <span className={`block font-elegant text-[2.05rem] font-bold tabular-nums leading-none mt-1.5 ${cell.valueTone}`}>
+                  {cell.value}
+                </span>
+                <span className="block text-[11px] text-[var(--color-veronna-grafite)]/55 mt-1 truncate">
+                  {cell.hint}
+                </span>
+              </button>
             );
           })}
+
+          <div className="col-span-2 lg:col-span-1 px-5 sm:px-6 py-4 flex flex-col justify-between bg-white/40">
+            <span className="block text-[9.5px] font-bold uppercase tracking-[0.17em] text-[var(--color-veronna-grafite)]/55">
+              {temporal.primaryMetricLabel}
+            </span>
+            <span className="block font-elegant text-[2.05rem] font-bold tabular-nums leading-none text-[var(--color-veronna-grafite)] mt-1.5">
+              {temporal.primaryMetricValue}
+            </span>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-[var(--color-veronna-grafite)]/55 truncate">
+                {temporal.secondaryMetricHint}
+              </span>
+              {temporal.phase === 'active' && (
+                <span className="w-10 h-[2px] rounded-full bg-[var(--color-veronna-navy)]/12 overflow-hidden shrink-0">
+                  <span className="block h-full bg-[var(--color-veronna-navy)]" style={{ width: `${temporal.elapsedPct}%` }} />
+                </span>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* Modal Editorial de Renovação de Ciclo */}
-      <AnimatePresence>
-        {renewOpen && (
-          <div className="fixed inset-0 z-[280] flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setRenewOpen(false)} className="absolute inset-0 bg-[#0D1D30]/70 backdrop-blur-sm cursor-pointer" />
-            <motion.div
-              initial={{ opacity: 0, y: 14, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 14, scale: 0.98 }}
-              className="relative z-10 w-full max-w-lg rounded-2xl bg-[#FAF7F2] border border-white/40 p-7 shadow-2xl space-y-5"
-            >
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-veronna-navy)]">
-                    Transição Mensal
-                  </span>
-                  <h3 className="font-elegant text-3xl text-[var(--color-veronna-grafite)]">
-                    Iniciar Ciclo {Number(cycle.cycle_number || 1) + 1}
-                  </h3>
-                </div>
-                <button type="button" onClick={() => setRenewOpen(false)} className="w-8 h-8 rounded-full bg-white flex items-center justify-center cursor-pointer">
-                  <X size={15} />
-                </button>
-              </div>
-
-              <p className="text-xs text-[var(--color-veronna-grafite)]/75 leading-relaxed">
-                O Ciclo {cycle.cycle_number} será arquivado no histórico oficial e um novo período de 30 dias será aberto com geração automática das entregas contratuais.
-              </p>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-veronna-grafite)]/60 mb-1">
-                    Síntese de Aprendizados (Opcional)
-                  </label>
-                  <textarea rows={2} value={learnings} onChange={e => setLearnings(e.target.value)} placeholder="O que mais ressoou na audiência neste ciclo?" className="w-full p-3 rounded-xl bg-white border border-[var(--color-veronna-navy)]/15 text-xs outline-none resize-none" />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-veronna-grafite)]/60 mb-1">
-                    Direção do Novo Ciclo (Opcional)
-                  </label>
-                  <textarea rows={2} value={nextDecision} onChange={e => setNextDecision(e.target.value)} placeholder="Ênfase estratégica para os próximos 30 dias..." className="w-full p-3 rounded-xl bg-white border border-[var(--color-veronna-navy)]/15 text-xs outline-none resize-none" />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button type="button" onClick={() => setRenewOpen(false)} className="px-4 py-2.5 rounded-full text-[10.5px] font-bold uppercase tracking-wider text-[var(--color-veronna-grafite)]/60 cursor-pointer">
-                  Cancelar
-                </button>
+        {/* Tier 3: Trilho Editorial Contínuo de Movimentos (Sem caixas, 06 oculto sem dados) */}
+        <nav
+          aria-label="Movimentos do Ciclo"
+          className="px-6 sm:px-8 py-3.5 bg-white flex flex-wrap lg:flex-nowrap items-center justify-between gap-y-2.5 gap-x-2"
+        >
+          {visibleMovements.map((m, idx) => {
+            const isActive = idx === activeIdx;
+            const isDone = idx < activeIdx;
+            return (
+              <React.Fragment key={m.id}>
                 <button
                   type="button"
-                  disabled={isRenewing}
-                  onClick={confirmRenew}
-                  className="px-6 py-2.5 rounded-full bg-[var(--color-veronna-navy)] text-white text-[10.5px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  onClick={() => handleMovementClick(m.id)}
+                  className="group inline-flex items-center gap-2 py-1 text-left transition-colors cursor-pointer shrink-0"
+                  title={m.hint}
                 >
-                  {isRenewing ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-                  <span>Confirmar Renovação</span>
+                  {isDone ? (
+                    <span className="w-5 h-5 rounded-full bg-[#1F513F]/12 text-[#1F513F] inline-flex items-center justify-center shrink-0">
+                      <Check size={10} strokeWidth={2.6} />
+                    </span>
+                  ) : (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[9.5px] font-bold tabular-nums transition-colors ${
+                        isActive
+                          ? 'bg-[var(--color-veronna-navy)] text-white'
+                          : 'text-[var(--color-veronna-grafite)]/35 group-hover:text-[var(--color-veronna-navy)]'
+                      }`}
+                    >
+                      {m.n}
+                    </span>
+                  )}
+
+                  <span
+                    className={`text-xs transition-colors ${
+                      isActive
+                        ? 'font-bold text-[var(--color-veronna-grafite)]'
+                        : isDone
+                          ? 'font-medium text-[var(--color-veronna-navy)]'
+                          : 'text-[var(--color-veronna-grafite)]/45 group-hover:text-[var(--color-veronna-navy)]'
+                    }`}
+                  >
+                    {m.label}
+                  </span>
+
+                  {isActive && (
+                    <span className="hidden xl:inline text-[11px] text-[var(--color-veronna-grafite)]/50 pl-0.5">
+                      · {m.hint}
+                    </span>
+                  )}
                 </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+
+                {idx < visibleMovements.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className={`hidden lg:block flex-1 h-[1px] mx-1.5 min-w-[14px] ${
+                      isDone ? 'bg-[#1F513F]/30' : 'bg-[var(--color-veronna-navy)]/10'
+                    }`}
+                  />
+                )}
+              </React.Fragment>
+            );
+          })}
+        </nav>
+      </section>
+
+      <PresencaCycleRenewModal
+        isOpen={renewOpen}
+        cycleNumber={Number(cycle.cycle_number || 1)}
+        onClose={() => setRenewOpen(false)}
+        onConfirm={onRenewCycle}
+      />
     </div>
   );
 }

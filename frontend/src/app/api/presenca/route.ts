@@ -1,12 +1,13 @@
 // GET /api/presenca?projectId=xxx[&cycleId=yyy]
 // Dashboard completo do módulo Presença para um projeto de Instagram,
-// enriquecido com social_posts (espelho exato do Cockpit) e tessera_work_items (espelho exato do Tessera).
+// enriquecido com social_posts (espelho exato do Cockpit), tessera_work_items e elegibilidade real de síntese.
 
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 import { CycleEngine } from '@/lib/presenca/CycleEngine';
+import { evaluateSynthesisEligibility } from '@/lib/presenca/synthesisEligibility';
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     // 1. Dashboard do ciclo (motor central)
     const dashboard = await CycleEngine.getCycleDashboard(projectId, cycleId);
 
-    // 2. Dados complementares em paralelo (Projeto, Planejamentos, Assets, IG Profile, Social Posts e Tessera Items)
+    // 2. Dados complementares em paralelo
     const [
       projectRows,
       plannings,
@@ -62,8 +63,9 @@ export async function GET(request: NextRequest) {
       sql`
         SELECT * FROM instagram_profiles
         WHERE project_id = ${projectId}
+        ORDER BY updated_at DESC
         LIMIT 1
-      `,
+      `.catch(() => []),
       sql`
         SELECT id, task_id, title, caption, image_url, media_assets, external_links, status, post_type, scheduled_for
         FROM social_posts
@@ -80,14 +82,44 @@ export async function GET(request: NextRequest) {
       `.catch(() => []),
     ]);
 
+    const igProfile = igProfileRows[0] || null;
+    const igFeedPosts =
+      igProfile?.id && igProfile?.last_synced_at
+        ? await sql`
+            SELECT id, post_id_external, caption, image_url, likes_count, comments_count, timestamp
+            FROM instagram_feed_posts
+            WHERE instagram_profile_id = ${igProfile.id}
+            ORDER BY display_order ASC, created_at DESC
+            LIMIT 12
+          `.catch(() => [])
+        : [];
+
+    const hasAnyCycleSynthesis =
+      (dashboard.allCycles || []).some(
+        (c: any) => Boolean(c.learnings && String(c.learnings).trim()),
+      ) || Boolean(dashboard.cycle?.next_decision && String(dashboard.cycle.next_decision).trim());
+
+    const hasSynthesisData =
+      hasAnyCycleSynthesis ||
+      evaluateSynthesisEligibility({
+        cycleResults: dashboard.cycle?.results,
+        learnings: dashboard.cycle?.learnings,
+        nextDecision: dashboard.cycle?.next_decision,
+        publishedPiecesCount: dashboard.metrics?.published,
+        hasSyncedIgProfile: Boolean(igProfile?.last_synced_at),
+        syncedIgPostsCount: igFeedPosts.length,
+      });
+
     return NextResponse.json({
       ...dashboard,
       project: projectRows[0] || null,
       plannings,
       assets,
-      igProfile: igProfileRows[0] || null,
+      igProfile,
+      igFeedPosts,
       socialPosts,
       tesseraItems,
+      hasSynthesisData,
     });
   } catch (error: any) {
     console.error('[api/presenca] Error:', error.message);

@@ -422,6 +422,7 @@ export class CycleEngine {
         awaitingApproval: awaitingApproval.length,
         adjustRequested: adjustRequested.length,
         inProduction: inProduction.length,
+        approvalCount,
         avgApprovalDays,
         onTimeRate,
         avgRevisions,
@@ -593,28 +594,37 @@ export class CycleEngine {
   }
 
   // ==========================================================================
-  // 9. GERAR DEMANDAS DO CICLO (MANDATÓRIAS + PEÇAS)
+  // 9. GERAR DEMANDAS DE GOVERNANÇA DO CICLO (ESPELHADAS NO TESSERA)
   // ==========================================================================
   /**
-   * Gera as demandas operacionais do ciclo com base no contrato do cliente.
-   * Cria tarefas mandatórias (Estratégia, Pulso/Alinhamento, Aprovação, Relatório)
-   * e as peças de conteúdo (Posts e Reels) vinculadas diretamente ao ciclo.
+   * Gera exclusivamente os 4 marcos obrigatórios de governança do ciclo
+   * (Planejamento Editorial, Reunião de Alinhamento, Aprovação/Agendamento e Relatório)
+   * em `tasks` e espelha cada marco em `tessera_work_items`.
+   *
+   * Peças reais de conteúdo (Posts, Carrosséis, Reels, Stories) nascem exclusivamente
+   * da aprovação da Pauta Editorial (`editorialPlanService`) ou criação explícita (`pieceLifecycleService`),
+   * aposentando os antigos placeholders genéricos `Post 1..N` e `Reels 1..N`.
    */
   static async generateCycleDemands(projectId: string, cycle: any, projectData?: any) {
     const db = sql();
     await ensurePresencaSchema(db);
 
-    // Verificar se já foram geradas demandas reais (peças ou estratégia) para este ciclo
+    // Idempotência: verificar se os marcos de governança deste ciclo já foram gerados
     const [existing] = await db`
       SELECT COUNT(*)::int as count
       FROM tasks
-      WHERE project_id = ${projectId} 
+      WHERE project_id = ${projectId}
         AND cycle_id = ${cycle.id}
-        AND (ig_is_piece = true OR title ILIKE 'Post %' OR title ILIKE 'Reels %' OR title ILIKE 'Planejamento Editorial%')
+        AND (
+          title ILIKE 'Planejamento Editorial%'
+          OR title ILIKE 'Reunião de Alinhamento%'
+          OR title ILIKE 'Aprovação de Conteúdos%'
+          OR title ILIKE 'Relatório de Desempenho%'
+        )
     `;
 
     if (existing && Number(existing.count) > 0) {
-      return; // Idempotente: tarefas reais deste ciclo já existem
+      return; // Idempotente: marcos de governança deste ciclo já existem
     }
 
     // Limpar tarefas legadas automáticas de "Novo Ciclo Iniciado" que possam ter sido criadas
@@ -625,51 +635,18 @@ export class CycleEngine {
         AND (cycle_id = ${cycle.id} OR cycle_id IS NULL)
     `;
 
-    // Buscar dados do projeto se não fornecidos
+    // Buscar client_id do projeto se não fornecido
     let proj = projectData;
-    if (!proj || proj.posts_quantity === undefined) {
+    if (!proj || proj.client_id === undefined) {
       const [fetched] = await db`
-        SELECT id, client_id, posts_quantity, videos_quantity, type, service_type
+        SELECT id, client_id
         FROM projects WHERE id = ${projectId} LIMIT 1
       `;
       proj = fetched;
     }
     if (!proj) return;
 
-    let postsQty = parseInt(proj.posts_quantity) || 0;
-    let videosQty = parseInt(proj.videos_quantity) || 0;
-
-    // Se as quantidades não estiverem configuradas, deduzir do pacote/serviço contratado
-    if (postsQty === 0 && videosQty === 0) {
-      const pkg = `${proj.type || ''} ${proj.service_type || ''}`.toLowerCase();
-      if (pkg.includes('pacote 4')) {
-        postsQty = 12;
-        videosQty = 0;
-      } else if (pkg.includes('pacote 3')) {
-        postsQty = 8;
-        videosQty = 0;
-      } else if (pkg.includes('pacote 2')) {
-        postsQty = 4;
-        videosQty = 0;
-      } else if (pkg.includes('pacote 1')) {
-        postsQty = 0;
-        videosQty = 6;
-      } else {
-        postsQty = 8;
-        videosQty = 0;
-      }
-
-      // Persistir no projeto para consistência
-      await db`
-        UPDATE projects 
-        SET posts_quantity = ${postsQty}, videos_quantity = ${videosQty}
-        WHERE id = ${projectId}
-      `;
-      proj.posts_quantity = postsQty;
-      proj.videos_quantity = videosQty;
-    }
-
-    // Buscar regras de roteamento (para atribuir aos membros certos no Analytics e no Focus)
+    // Buscar regras de roteamento (para atribuir aos membros certos no Analytics, Focus e Tessera)
     const rules = await db`
       SELECT task_type, assignee_id FROM routing_rules WHERE project_id = ${projectId}
     `;
@@ -678,7 +655,6 @@ export class CycleEngine {
       if (r.task_type && r.assignee_id) rulesMap[r.task_type] = r.assignee_id;
     }
 
-    // Regras globais caso o projeto não tenha regra específica
     const globalRules = await db`
       SELECT task_type, assignee_id FROM routing_rules WHERE assignee_id IS NOT NULL
     `;
@@ -688,11 +664,23 @@ export class CycleEngine {
       }
     }
 
-    // Buscar admin/gestor default para tarefas estratégicas
+    // Buscar admin/gestor default para tarefas estratégicas e created_by
     const [defaultAdmin] = await db`
       SELECT id FROM profiles WHERE role IN ('admin', 'gestor') ORDER BY CASE WHEN role = 'admin' THEN 0 ELSE 1 END LIMIT 1
     `;
     const adminId = defaultAdmin?.id || null;
+
+    // Resolver organization_id do Tessera para espelhamento garantido
+    const [orgFromItem] = await db`
+      SELECT organization_id FROM public.tessera_work_items
+      WHERE project_id = ${projectId}::uuid AND organization_id IS NOT NULL
+      LIMIT 1
+    `;
+    let tesseraOrgId: string | null = orgFromItem?.organization_id ? String(orgFromItem.organization_id) : null;
+    if (!tesseraOrgId) {
+      const [anyOrg] = await db`SELECT id FROM public.tessera_organizations ORDER BY created_at ASC LIMIT 1`;
+      tesseraOrgId = anyOrg?.id ? String(anyOrg.id) : null;
+    }
 
     const cycleNumber = cycle.cycle_number || 1;
     const periodStart = new Date(cycle.period_start);
@@ -700,132 +688,109 @@ export class CycleEngine {
 
     const calcDeadline = (daysFromStart: number): string => {
       const d = new Date(periodStart);
-      d.setDate(d.getDate() + daysFromStart);
+      d.setUTCDate(d.getUTCDate() + daysFromStart);
       if (d > periodEnd) return periodEnd.toISOString();
       return d.toISOString();
     };
 
-    const tasksToCreate: any[] = [];
-
-    // 1. Mandatória: Planejamento Editorial & Estratégia
-    tasksToCreate.push({
-      title: `Planejamento Editorial & Estratégia • Ciclo #${cycleNumber}`,
-      description: `Definição de objetivos, prioridades comerciais, temas estratégicos e o mix editorial do ciclo.`,
-      stage: 'Estratégia',
-      task_type: 'copy',
-      status: 'pending',
-      priority_score: 950,
-      deadline: calcDeadline(5),
-      estimated_minutes: 90,
-      is_blocked: false,
-      ig_is_piece: false,
-      urgency: true,
-    });
-
-    // 2. Mandatória: Reunião de Alinhamento & Pulso Mensal
-    tasksToCreate.push({
-      title: `Reunião de Alinhamento & Pulso • Ciclo #${cycleNumber}`,
-      description: `Reunião mensal de alinhamento com o cliente para coleta de novidades, prioridades e direcionamento estratégico.`,
-      stage: 'Planejamento',
-      task_type: 'reuniao',
-      status: 'pending',
-      priority_score: 850,
-      deadline: calcDeadline(7),
-      estimated_minutes: 60,
-      is_blocked: false,
-      ig_is_piece: false,
-      urgency: false,
-    });
-
-    // 3. Peças de Vídeo / Reels (se contratadas)
-    for (let i = 1; i <= videosQty; i++) {
-      tasksToCreate.push({
-        title: `Reels ${i} • Ciclo #${cycleNumber}`,
-        description: `Roteirização, edição e capa para o vídeo Reels ${i}.`,
-        stage: 'Produção',
-        task_type: 'video',
-        status: 'pending',
-        priority_score: 720 - i,
-        deadline: calcDeadline(8 + i * 2),
+    const governanceMilestones = [
+      {
+        title: `Planejamento Editorial & Estratégia • Ciclo #${cycleNumber}`,
+        description: `Definição de objetivos, prioridades comerciais, temas estratégicos e o mix editorial do ciclo.`,
+        stage: 'Estratégia',
+        task_type: 'copy',
+        tessera_type: 'planning',
+        priority: 'urgent',
+        priority_score: 950,
+        deadline: calcDeadline(5),
+        estimated_minutes: 90,
+        urgency: true,
+        client_visible: false,
+      },
+      {
+        title: `Reunião de Alinhamento & Pulso • Ciclo #${cycleNumber}`,
+        description: `Reunião mensal de alinhamento com o cliente para coleta de novidades, prioridades e direcionamento estratégico.`,
+        stage: 'Planejamento',
+        task_type: 'reuniao',
+        tessera_type: 'reuniao',
+        priority: 'high',
+        priority_score: 850,
+        deadline: calcDeadline(7),
         estimated_minutes: 60,
-        is_blocked: false,
-        ig_is_piece: true,
-        ig_format: 'Reels',
-        ig_publish_status: 'in_production',
         urgency: false,
-      });
-    }
-
-    // 4. Peças Gráficas / Posts
-    for (let i = 1; i <= postsQty; i++) {
-      tasksToCreate.push({
-        title: `Post ${i} • Ciclo #${cycleNumber}`,
-        description: `Criação de arte, carrossel ou design gráfico com copy para o Post ${i}.`,
-        stage: 'Produção',
-        task_type: 'design',
-        status: 'pending',
-        priority_score: 700 - i,
-        deadline: calcDeadline(10 + Math.floor(i * 1.5)),
+        client_visible: false,
+      },
+      {
+        title: `Aprovação de Conteúdos & Agendamento • Ciclo #${cycleNumber}`,
+        description: `Validação interna e envio do lote completo para aprovação do cliente no Cockpit Atelier, com posterior agendamento.`,
+        stage: 'Aprovação',
+        task_type: 'aprovacao',
+        tessera_type: 'aprovacao',
+        priority: 'high',
+        priority_score: 600,
+        deadline: calcDeadline(18),
+        estimated_minutes: 45,
+        urgency: false,
+        client_visible: true,
+      },
+      {
+        title: `Relatório de Desempenho & Inteligência • Ciclo #${cycleNumber}`,
+        description: `Consolidação das métricas do ciclo, levantamento de aprendizados e recomendações estratégicas para o próximo mês.`,
+        stage: 'Relatório',
+        task_type: 'relatorio',
+        tessera_type: 'relatorio',
+        priority: 'medium',
+        priority_score: 550,
+        deadline: periodEnd.toISOString(),
         estimated_minutes: 60,
-        is_blocked: false,
-        ig_is_piece: true,
-        ig_format: 'Carrossel / Post',
-        ig_publish_status: 'in_production',
         urgency: false,
-      });
-    }
+        client_visible: false,
+      },
+    ];
 
-    // 5. Mandatória: Aprovação de Conteúdos & Agendamento
-    tasksToCreate.push({
-      title: `Aprovação de Conteúdos & Agendamento • Ciclo #${cycleNumber}`,
-      description: `Validação interna e envio do lote completo para aprovação do cliente no Cockpit Atelier, com posterior agendamento.`,
-      stage: 'Aprovação',
-      task_type: 'aprovacao',
-      status: 'pending',
-      priority_score: 600,
-      deadline: calcDeadline(18),
-      estimated_minutes: 45,
-      is_blocked: false,
-      ig_is_piece: false,
-      urgency: false,
-    });
-
-    // 6. Mandatória: Relatório de Desempenho & Inteligência
-    tasksToCreate.push({
-      title: `Relatório de Desempenho & Inteligência • Ciclo #${cycleNumber}`,
-      description: `Consolidação das métricas do ciclo, levantamento de aprendizados e recomendações estratégicas para o próximo mês.`,
-      stage: 'Relatório',
-      task_type: 'relatorio',
-      status: 'pending',
-      priority_score: 550,
-      deadline: periodEnd.toISOString(),
-      estimated_minutes: 60,
-      is_blocked: false,
-      ig_is_piece: false,
-      urgency: false,
-    });
-
-    // Inserir todas as demandas vinculadas ao novo ciclo com atribuição inteligente
-    for (const t of tasksToCreate) {
-      // Tarefas estratégicas de governança (Aprovação de Conteúdos, Agendamento e Relatório de Desempenho)
-      // são direcionadas à gestão/admin (adminId) e não à esteira operacional de designers.
-      const isGovernance = t.stage === 'Aprovação' || t.stage === 'Relatório' || t.task_type === 'aprovacao' || t.task_type === 'relatorio' || t.task_type === 'management';
+    // Inserir os 4 marcos em `tasks` e espelhar em `tessera_work_items`
+    for (const t of governanceMilestones) {
+      const isGovernance = t.stage === 'Aprovação' || t.stage === 'Relatório' || t.task_type === 'aprovacao' || t.task_type === 'relatorio';
       const assignedTo = isGovernance
         ? adminId
-        : (rulesMap[t.task_type] || (t.task_type === 'copy' || t.task_type === 'reuniao' ? adminId : null));
+        : (rulesMap[t.task_type] || adminId);
 
-      await db`
+      const [insertedTask] = await db`
         INSERT INTO tasks (
           project_id, client_id, cycle_id, title, description, stage, type, task_type,
           status, priority_score, assigned_to, deadline, estimated_minutes, is_blocked,
           ig_is_piece, ig_format, ig_publish_status, urgency, created_at, updated_at
         ) VALUES (
-          ${projectId}, ${proj.client_id || null}, ${cycle.id}, ${t.title}, ${t.description || null},
+          ${projectId}, ${proj.client_id || null}, ${cycle.id}, ${t.title}, ${t.description},
           ${t.stage}, ${t.task_type}, ${t.task_type},
-          ${t.status}, ${t.priority_score}, ${assignedTo}, ${t.deadline}, ${t.estimated_minutes}, ${t.is_blocked},
-          ${t.ig_is_piece || false}, ${t.ig_format || null}, ${t.ig_publish_status || null}, ${t.urgency || false}, NOW(), NOW()
+          'pending', ${t.priority_score}, ${assignedTo}, ${t.deadline}, ${t.estimated_minutes}, false,
+          false, ${null}, ${null}, ${t.urgency}, NOW(), NOW()
         )
+        RETURNING id
       `;
+
+      if (insertedTask?.id && tesseraOrgId) {
+        const tesseraStatus = assignedTo ? 'ready' : 'inbox';
+        await db`
+          INSERT INTO public.tessera_work_items (
+            id, organization_id, project_id, cycle_id, owner_id, created_by,
+            type, title, description, status_id, priority,
+            due_at, internal_due_at, estimate_minutes, client_visible, stage_id,
+            created_at, updated_at
+          ) VALUES (
+            ${insertedTask.id}::uuid, ${tesseraOrgId}::uuid, ${projectId}::uuid, ${cycle.id}::uuid,
+            ${assignedTo || null}, ${adminId || null},
+            ${t.tessera_type}, ${t.title}, ${t.description}, ${tesseraStatus}, ${t.priority},
+            ${t.deadline}::timestamptz, ${t.deadline}::timestamptz, ${t.estimated_minutes}, ${t.client_visible}, ${t.stage},
+            NOW(), NOW()
+          )
+          ON CONFLICT (id) DO UPDATE SET
+            cycle_id = COALESCE(public.tessera_work_items.cycle_id, EXCLUDED.cycle_id),
+            type = EXCLUDED.type,
+            created_by = COALESCE(public.tessera_work_items.created_by, EXCLUDED.created_by),
+            updated_at = NOW()
+        `;
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Compass, Loader2, Package, Send } from 'lucide-react';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { deriveStatus } from '@/lib/presenca/constants';
@@ -8,14 +8,28 @@ import { PresencaCycleHeaderBar } from '@/components/presenca/cycle/PresencaCycl
 import { PresencaPieceCard } from '@/components/presenca/cycle/PresencaPieceCard';
 import { PresencaStrategySidebar } from '@/components/presenca/cycle/PresencaStrategySidebar';
 import { usePresencaCycleController } from '@/components/presenca/cycle/usePresencaCycleController';
+import type { PresencaTabId } from '@/components/presenca/PresencaWorkspaceHeader';
 
 interface Props {
   activeProjectId: string;
   currentProject: any;
+  onNavigateTab?: (tab: PresencaTabId) => void;
+  onSynthesisAvailabilityChange?: (available: boolean) => void;
 }
 
-export default function PresencaDashboard({ activeProjectId, currentProject }: Props) {
+export default function PresencaDashboard({
+  activeProjectId,
+  currentProject,
+  onNavigateTab,
+  onSynthesisAvailabilityChange,
+}: Props) {
   const c = usePresencaCycleController(activeProjectId, currentProject);
+
+  useEffect(() => {
+    if (typeof c.data?.hasSynthesisData === 'boolean' && onSynthesisAvailabilityChange) {
+      onSynthesisAvailabilityChange(c.data.hasSynthesisData);
+    }
+  }, [c.data?.hasSynthesisData, onSynthesisAvailabilityChange]);
 
   if (c.loading) {
     return (
@@ -58,6 +72,10 @@ export default function PresencaDashboard({ activeProjectId, currentProject }: P
         metrics={c.data.metrics || {}}
         currentMovement={c.data.currentMovement}
         isPaused={currentProject?.status === 'paused'}
+        hasSynthesisData={Boolean(c.data.hasSynthesisData)}
+        activeFilter={c.pieceFilter}
+        onSelectFilter={c.setPieceFilter}
+        onNavigateTab={onNavigateTab}
         onRenewCycle={c.handleRenewCycle}
       />
 
