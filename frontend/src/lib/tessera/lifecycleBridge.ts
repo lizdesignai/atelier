@@ -16,6 +16,7 @@ const IDV_PHASE_ORDER = [
   'present',
   'client_review',
   'refine',
+  'linkpage',
   'deliver',
   'activate',
 ] as const;
@@ -29,6 +30,7 @@ const IDV_ADMIN_FASE_MAP: Record<string, string> = {
   present: 'apresentacao',
   client_review: 'client_review',
   refine: 'refinamento',
+  linkpage: 'linkpage',
   deliver: 'entrega',
   activate: 'ativacao',
 };

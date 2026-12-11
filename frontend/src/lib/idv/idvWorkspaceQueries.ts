@@ -25,7 +25,14 @@ export async function listIdvProjectsWithMeta() {
         (SELECT COUNT(*)::int FROM public.tessera_work_items w WHERE w.project_id = p.id AND w.archived_at IS NULL AND w.blocked_at IS NOT NULL) AS trail_blocked,
         (
           EXISTS (SELECT 1 FROM public.client_briefings cb WHERE cb.project_id = p.id AND cb.is_completed IS TRUE)
-          OR EXISTS (SELECT 1 FROM public.briefings_identidade_visual biv WHERE biv.project_id = p.id)
+          OR (
+            pr.email IS NOT NULL AND TRIM(pr.email) <> '' AND EXISTS (
+              SELECT 1 FROM public.briefings_identidade_visual biv
+              WHERE biv."Email" ILIKE pr.email
+                 OR (biv.dados_completos->>'Email') ILIKE pr.email
+                 OR (biv.dados_completos->>'email') ILIKE pr.email
+            )
+          )
         ) AS has_briefing
       FROM public.projects p
       LEFT JOIN public.profiles pr ON pr.id = p.client_id

@@ -35,6 +35,13 @@ export const ALL_SKILLS = [
   { id: 'gate', label: 'Stage-Gate / Aprovação' }
 ];
 
+export const IDV_LINKPAGE_TASKS = [
+  { phase: 'linkpage', type: 'copy', title: 'Arquitetura & Copy da Linkpage', day: 12, estTime: 90, isGate: false },
+  { phase: 'linkpage', type: 'design', title: 'Design Visual da Linkpage (Mobile & Desktop)', day: 13, estTime: 180, isGate: false },
+  { phase: 'linkpage', type: 'setup', title: 'Desenvolvimento, Integrações & Publicação da Linkpage', day: 14, estTime: 180, isGate: false },
+  { phase: 'linkpage', type: 'aprovacao', title: 'QA, Revisão & Aprovação Final da Linkpage', day: 15, estTime: 60, isGate: false },
+] as const;
+
 export const IDV_FLOW_PIPELINE: Record<string, any[]> = {
   'IDV-CORE': [
     // FASE 1 - DISCOVER (D1-D2)
@@ -58,10 +65,13 @@ export const IDV_FLOW_PIPELINE: Record<string, any[]> = {
     
     // FASE 5 - REFINE (D11-D12)
     { phase: 'refine', type: 'design', title: 'Ajustes de Projeto', day: 11, estTime: 180, isGate: false },
+
+    // FASE 6 - DESENVOLVIMENTO DA LINKPAGE (D12-D15)
+    ...IDV_LINKPAGE_TASKS,
     
-    // FASE 6 - DELIVER (D13)
-    { phase: 'deliver', type: 'setup', title: 'Brand Book', day: 13, estTime: 90, isGate: false },
-    { phase: 'deliver', type: 'setup', title: 'Exportação de Arquivos Finais e Handover', day: 13, estTime: 60, isGate: false },
+    // FASE 7 - DELIVER (D16)
+    { phase: 'deliver', type: 'setup', title: 'Brand Book', day: 16, estTime: 90, isGate: false },
+    { phase: 'deliver', type: 'setup', title: 'Exportação de Arquivos Finais e Handover', day: 16, estTime: 60, isGate: false },
   ],
   'IDV-ESS': [
     { phase: 'discover', type: 'reuniao', title: 'Reunião de Briefing Express', day: 1, estTime: 45, isGate: false },
@@ -69,8 +79,9 @@ export const IDV_FLOW_PIPELINE: Record<string, any[]> = {
     { phase: 'define', type: 'planning', title: 'Direcionamento Criativo', day: 3, estTime: 120, isGate: false },
     { phase: 'develop', type: 'design', title: 'Desenvolvimento do Sistema Visual', day: 4, estTime: 240, isGate: false },
     { phase: 'develop', type: 'design', title: 'Mockups e Aplicações', day: 5, estTime: 120, isGate: false },
-    { phase: 'present', type: 'presentation', title: 'Apresentação Essencial', day: 7, estTime: 60, isGate: false },
-    { phase: 'deliver', type: 'setup', title: 'Entrega de Arquivos Finais e Handover', day: 8, estTime: 60, isGate: false },
+    { phase: 'present', type: 'presentation', title: 'Apresentação Essencial', day: 6, estTime: 60, isGate: false },
+    ...IDV_LINKPAGE_TASKS.map((t, idx) => ({ ...t, day: 7 + idx })),
+    { phase: 'deliver', type: 'setup', title: 'Entrega de Arquivos Finais e Handover', day: 11, estTime: 60, isGate: false },
   ],
   'IDV-SYSTEM': [],
   'REBRAND': []

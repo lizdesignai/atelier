@@ -18,6 +18,7 @@ interface IdvOverviewTrailTabProps {
   onContractUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onContractClear: () => void;
   onGenerateTrail: () => void;
+  onAddLinkpageStage: () => void;
   onOpenWorkItem: (id: string) => void;
 }
 
@@ -27,7 +28,8 @@ const IDV_PHASES = [
   { id: 'develop', label: '03 · Criação' },
   { id: 'present', label: '04 · Apresentação' },
   { id: 'refine', label: '05 · Refinamento' },
-  { id: 'deliver', label: '06 · Entrega' },
+  { id: 'linkpage', label: '06 · Linkpage' },
+  { id: 'deliver', label: '07 · Entrega' },
 ];
 
 const PHASE_LABELS: Record<string, string> = {
@@ -36,6 +38,7 @@ const PHASE_LABELS: Record<string, string> = {
   develop: 'Desenvolvimento Visual',
   present: 'Apresentação',
   refine: 'Refinamento',
+  linkpage: 'Desenvolvimento da Linkpage',
   deliver: 'Brand Book & Handover',
   outros: 'Demandas Complementares',
 };
@@ -60,9 +63,21 @@ export function IdvOverviewTrailTab({
   onContractUpload,
   onContractClear,
   onGenerateTrail,
+  onAddLinkpageStage,
   onOpenWorkItem,
 }: IdvOverviewTrailTabProps) {
   const currentPhase = String(project.idv_phase || project.fase || 'discover');
+
+  const hasLinkpageStage = useMemo(
+    () =>
+      workItems.some(
+        w =>
+          w.status_id !== 'canceled' &&
+          (String((w.metadata as any)?.idv_phase || w.stage_id || '').toLowerCase() === 'linkpage' ||
+            String(w.title || '').toLowerCase().includes('linkpage')),
+      ),
+    [workItems],
+  );
 
   const stats = useMemo(() => {
     const active = workItems.filter(w => w.status_id !== 'canceled');
@@ -73,7 +88,7 @@ export function IdvOverviewTrailTab({
   }, [workItems]);
 
   const groupedItems = useMemo(() => {
-    const order = ['discover', 'define', 'develop', 'present', 'refine', 'deliver', 'outros'];
+    const order = ['discover', 'define', 'develop', 'present', 'refine', 'linkpage', 'deliver', 'outros'];
     const map = new Map<string, TesseraWorkItem[]>();
     for (const key of order) map.set(key, []);
 
@@ -115,7 +130,7 @@ export function IdvOverviewTrailTab({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {IDV_PHASES.map(ph => {
               const active = currentPhase.toLowerCase() === ph.id;
               return (
@@ -214,7 +229,7 @@ export function IdvOverviewTrailTab({
             </h2>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             {workItems.length === 0 ? (
               <button
                 type="button"
@@ -226,14 +241,27 @@ export function IdvOverviewTrailTab({
                 <span>Gerar Trilha da Marca no Tessera</span>
               </button>
             ) : (
-              <Link
-                href={`/tessera/projects?project_id=${project.id}`}
-                className="px-4 py-2 rounded-full bg-[#FAF7F2] border border-[var(--color-veronna-navy)]/15 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)] inline-flex items-center gap-1.5 hover:bg-white"
-              >
-                <FolderKanban size={12} />
-                <span>Gerenciar no Quadro</span>
-                <ArrowRight size={11} />
-              </Link>
+              <>
+                {!hasLinkpageStage && (
+                  <button
+                    type="button"
+                    onClick={onAddLinkpageStage}
+                    disabled={isGeneratingTrail}
+                    className="px-4 py-2 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {isGeneratingTrail ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                    <span>Adicionar Etapa Linkpage</span>
+                  </button>
+                )}
+                <Link
+                  href={`/tessera/projects?project_id=${project.id}`}
+                  className="px-4 py-2 rounded-full bg-[#FAF7F2] border border-[var(--color-veronna-navy)]/15 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)] inline-flex items-center gap-1.5 hover:bg-white"
+                >
+                  <FolderKanban size={12} />
+                  <span>Gerenciar no Quadro</span>
+                  <ArrowRight size={11} />
+                </Link>
+              </>
             )}
           </div>
         </div>

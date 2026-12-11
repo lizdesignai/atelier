@@ -15,6 +15,7 @@ vi.mock('@/lib/unifiedBriefing', () => ({
 }));
 
 import {
+  appendLinkpageStageToProject,
   backfillLegacyIdvTasksToTessera,
   generateIdvTrailForProject,
   mapLegacyTaskStatusToTessera,
@@ -36,9 +37,13 @@ describe('idvTrailService', () => {
     expect(mapLegacyTaskStatusToTessera('pending', false)).toBe('inbox');
   });
 
-  it('resolve pipeline IDV com fallback seguro para IDV-CORE quando produto tem lista vazia', () => {
-    expect(resolveIdvPipelineForProduct('IDV-ESS').length).toBeGreaterThan(0);
-    expect(resolveIdvPipelineForProduct('IDV-SYSTEM').length).toBe(resolveIdvPipelineForProduct('IDV-CORE').length);
+  it('resolve pipeline IDV com fallback para IDV-CORE e inclui a etapa Desenvolvimento da Linkpage', () => {
+    const ess = resolveIdvPipelineForProduct('IDV-ESS');
+    const core = resolveIdvPipelineForProduct('IDV-CORE');
+    expect(ess.length).toBeGreaterThan(0);
+    expect(resolveIdvPipelineForProduct('IDV-SYSTEM').length).toBe(core.length);
+    expect(core.filter(s => s.phase === 'linkpage')).toHaveLength(4);
+    expect(ess.filter(s => s.phase === 'linkpage')).toHaveLength(4);
   });
 
   it('bloqueia duplicidade quando a trilha já existe em tessera_work_items', async () => {
@@ -56,7 +61,7 @@ describe('idvTrailService', () => {
     ).rejects.toMatchObject({ statusCode: 409 });
   });
 
-  it('gera trilha IDV usando routing_rules do CRM e espelhando tessera_work_items + tasks', async () => {
+  it('gera trilha IDV completa (incluindo Linkpage) usando routing_rules do CRM', async () => {
     mockSql
       .mockResolvedValueOnce([{ id: 'proj-1', idv_product: 'IDV-ESS' }]) // project
       .mockResolvedValueOnce([]) // existing work items
@@ -66,7 +71,6 @@ describe('idvTrailService', () => {
         { task_type: 'planning', assignee_id: 'planner-uuid' },
       ]); // routing_rules
 
-    // Remaining SQL calls (inserts per step + final update) resolve to []
     mockSql.mockResolvedValue([]);
 
     const result = await generateIdvTrailForProject({
@@ -77,13 +81,39 @@ describe('idvTrailService', () => {
 
     const expectedLen = resolveIdvPipelineForProduct('IDV-ESS').length;
     expect(result.count).toBe(expectedLen);
-    const designStep = result.items.find(i => i.title.includes('Curadoria'));
-    const planningStep = result.items.find(i => i.title.includes('Direcionamento'));
-    const meetingStep = result.items.find(i => i.title.includes('Reunião'));
+    expect(result.items.filter(i => i.phase === 'linkpage')).toHaveLength(4);
+    expect(result.items.find(i => i.title.includes('Curadoria'))?.ownerId).toBe('designer-uuid');
+    expect(result.items.find(i => i.title.includes('Direcionamento'))?.ownerId).toBe('planner-uuid');
+    expect(result.items.find(i => i.title.includes('Reunião'))?.ownerId).toBe('admin-1');
+  });
 
-    expect(designStep?.ownerId).toBe('designer-uuid');
-    expect(planningStep?.ownerId).toBe('planner-uuid');
-    expect(meetingStep?.ownerId).toBe('admin-1'); // fallback para actorId
+  it('adiciona etapa Desenvolvimento da Linkpage em projeto existente e bloqueia duplicidade', async () => {
+    mockSql
+      .mockResolvedValueOnce([{ id: 'proj-1', idv_product: 'IDV-CORE' }])
+      .mockResolvedValueOnce([{ id: 'item-1', title: 'Curadoria Visual', stage_id: 'define', metadata: {} }])
+      .mockResolvedValueOnce([{ task_type: 'copy', assignee_id: 'copy-uuid' }]);
+    mockSql.mockResolvedValue([]);
+
+    const added = await appendLinkpageStageToProject({
+      projectId: 'proj-1',
+      actorId: 'admin-1',
+      organizationId: 'org-1',
+    });
+    expect(added.count).toBe(4);
+    expect(added.items[0].ownerId).toBe('copy-uuid');
+
+    mockSql.mockReset();
+    mockSql
+      .mockResolvedValueOnce([{ id: 'proj-1', idv_product: 'IDV-CORE' }])
+      .mockResolvedValueOnce([{ id: 'item-lp', title: 'Design Visual da Linkpage', stage_id: 'linkpage', metadata: {} }]);
+
+    await expect(
+      appendLinkpageStageToProject({
+        projectId: 'proj-1',
+        actorId: 'admin-1',
+        organizationId: 'org-1',
+      }),
+    ).rejects.toMatchObject({ statusCode: 409 });
   });
 
   it('executa backfill idempotente de tasks legadas sem work item no Tessera', async () => {

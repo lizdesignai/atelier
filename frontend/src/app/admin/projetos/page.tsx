@@ -87,6 +87,7 @@ function IdvWorkspaceShell() {
                   onContractUpload={ws.handleContractUpload}
                   onContractClear={ws.handleContractClear}
                   onGenerateTrail={ws.handleGenerateTrail}
+                  onAddLinkpageStage={ws.handleAddLinkpageStage}
                   onOpenWorkItem={id => setSelectedWorkItemId(id)}
                 />
               )}

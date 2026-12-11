@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { authError, requireTessera } from '@/lib/tessera/authHelper';
 import { assertUuid } from '@/lib/tessera/errors';
-import { generateIdvTrailForProject } from '@/lib/idv/idvTrailService';
+import { appendLinkpageStageToProject, generateIdvTrailForProject } from '@/lib/idv/idvTrailService';
 
-export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireTessera('manager');
     if (!auth.ok) return authError(auth);
@@ -11,11 +11,19 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     const { id: projectId } = await context.params;
     assertUuid(projectId);
 
-    const result = await generateIdvTrailForProject({
-      projectId,
-      actorId: auth.user.id,
-      organizationId: auth.organization.id,
-    });
+    const body = await request.json().catch(() => ({}));
+    const result =
+      body?.stage === 'linkpage'
+        ? await appendLinkpageStageToProject({
+            projectId,
+            actorId: auth.user.id,
+            organizationId: auth.organization.id,
+          })
+        : await generateIdvTrailForProject({
+            projectId,
+            actorId: auth.user.id,
+            organizationId: auth.organization.id,
+          });
 
     return NextResponse.json({ success: true, count: result.count, items: result.items });
   } catch (error: any) {

@@ -185,6 +185,27 @@ export function useIdvWorkspace() {
     }
   };
 
+  const handleAddLinkpageStage = async () => {
+    if (!activeProjectId) return;
+    setIsGeneratingTrail(true);
+    try {
+      const res = await fetch(`/api/projects/${activeProjectId}/generate-idv-tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stage: 'linkpage' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao adicionar etapa Linkpage.');
+      showIdvToast(`${data.count || 4} demandas da Linkpage adicionadas ao Tessera.`);
+      await loadWorkspace(activeProjectId);
+      refreshGlobalData();
+    } catch (e: any) {
+      showIdvToast(e?.message || 'Erro ao adicionar etapa Linkpage.');
+    } finally {
+      setIsGeneratingTrail(false);
+    }
+  };
+
   const handleContractUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -413,6 +434,7 @@ export function useIdvWorkspace() {
     handleDeadlineChange,
     handleStageChange,
     handleGenerateTrail,
+    handleAddLinkpageStage,
     handleContractUpload,
     handleContractClear,
     handleStatusTransition,
