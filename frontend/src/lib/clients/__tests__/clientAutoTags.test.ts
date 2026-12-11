@@ -251,6 +251,24 @@ describe('CRM Auto Tags Engine & Manual Overrides', () => {
       1000,
     );
     expect(mapaUpsell).toEqual(['o-mapa', 'upsell', 'renovacao-proxima']);
+
+    const trafficCombo = evaluateAutoTagSlugsForClient(
+      {
+        projects: [
+          { status: 'active', service_type: 'Identidade Visual', type: 'IDV', financial_value: 900 },
+          { status: 'active', service_type: 'Gestão de Tráfego', type: 'Adicional · Gestão de Tráfego', financial_value: 1500 },
+        ],
+        hasExpiringCycle7d: false,
+        hasOverdueReceivable: false,
+        hasOverdueOrBlockedWorkItem: false,
+        nowMs,
+      },
+      1000,
+    );
+    expect(trafficCombo).toContain('gestao-trafego');
+    expect(trafficCombo).toContain('identidade-visual');
+    expect(trafficCombo).toContain('vip');
+    expect(trafficCombo).not.toContain('presenca');
   });
 
   it('sincroniza tags automaticas preservando adicoes manuais, custom tags e supressoes', async () => {

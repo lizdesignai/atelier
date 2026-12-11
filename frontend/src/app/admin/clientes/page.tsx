@@ -45,7 +45,7 @@ export default function BaseClientesPage() {
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
   const [initialClientForProject, setInitialClientForProject] = useState<string | undefined>();
   const [initialServiceForProject, setInitialServiceForProject] = useState<
-    "Identidade Visual" | "Gestão de Instagram" | "O Mapa" | undefined
+    "Identidade Visual" | "Gestão de Instagram" | "O Mapa" | "Gestão de Tráfego" | undefined
   >();
   const [isAgencyOpen, setIsAgencyOpen] = useState(false);
   const [isNovoClienteOpen, setIsNovoClienteOpen] = useState(false);
@@ -87,7 +87,10 @@ export default function BaseClientesPage() {
     }
   };
 
-  const openNewProject = (clientId?: string, service?: "Identidade Visual" | "Gestão de Instagram" | "O Mapa") => {
+  const openNewProject = (
+    clientId?: string,
+    service?: "Identidade Visual" | "Gestão de Instagram" | "O Mapa" | "Gestão de Tráfego",
+  ) => {
     setInitialClientForProject(clientId);
     setInitialServiceForProject(service);
     setIsNewProjectOpen(true);

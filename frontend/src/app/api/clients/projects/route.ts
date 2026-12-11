@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { toggleClientServiceProduct } from '@/lib/clients/clientAccountMutations';
+import { invalidateAutoTagsCooldown, syncAutoClientTags } from '@/lib/clients/clientAutoTags';
 import { CycleEngine } from '@/lib/presenca/CycleEngine';
+import { ensureMonthlyTrafficDemands, isTrafficServiceProject } from '@/lib/traffic/trafficDemandsService';
 const IDV_PIPELINE = [
   { stage: "onboarding", type: "setup", title: "Formulário de cadastro & Contrato", daysOffset: 0, estTime: 30 },
   { stage: "onboarding", type: "setup", title: "Onboarding do Cliente", daysOffset: 1, estTime: 15 },
@@ -68,7 +71,9 @@ export async function POST(req: NextRequest) {
       contract_start,
       contract_end,
       posts_quantity,
-      videos_quantity
+      videos_quantity,
+      include_traffic_addon,
+      traffic_addon_value,
     } = body;
 
     if (!client_id) {
@@ -88,12 +93,17 @@ export async function POST(req: NextRequest) {
     const finValue = financial_value ? parseFloat(String(financial_value)) : 0;
     const pQty = posts_quantity ? parseInt(String(posts_quantity), 10) : 0;
     const vQty = videos_quantity ? parseInt(String(videos_quantity), 10) : 0;
-    const projectType = service_type === 'Gestão de Instagram' ? (project_package || service_type) : (service_type || 'Identidade Visual');
+    const isTrafficOnly = isTrafficServiceProject({ service_type: resolvedServiceType, type: project_package });
+    const projectType = resolvedServiceType === 'Gestão de Instagram'
+      ? (project_package || resolvedServiceType)
+      : isTrafficOnly
+        ? (project_package || 'Adicional · Gestão de Tráfego')
+        : (resolvedServiceType || 'Identidade Visual');
     const cleanBillingDate = billing_date || null;
     const cleanContractStart = contract_start || null;
     const cleanContractEnd = contract_end || null;
     const cleanPaymentMethod = payment_method || null;
-    const cleanPaymentRecurrence = payment_recurrence || 'Único';
+    const cleanPaymentRecurrence = isTrafficOnly ? (payment_recurrence || 'Mensal') : (payment_recurrence || 'Único');
     const cleanPaymentSplit = payment_split || null;
     const initialIdvPhase = service_type === 'Identidade Visual' ? 'discover' : null;
     const initialProgress = 0;
@@ -203,7 +213,7 @@ export async function POST(req: NextRequest) {
     // Remover tarefas dummy residuais caso existam
     await sql`DELETE FROM tasks WHERE project_id = ${currentProject.id} AND title = 'Teste Tarefa'`.catch(() => {});
 
-    if (!hasPipelineTasks && service_type !== 'Identidade Visual') {
+    if (!hasPipelineTasks && service_type !== 'Identidade Visual' && !isTrafficOnly) {
       // O início de projetos de Identidade Visual e geração de sua Trilha da Marca é estritamente manual
       let pipeline: any[] = [...IG_SETUP];
 
@@ -334,6 +344,24 @@ export async function POST(req: NextRequest) {
         console.warn('[api/clients/projects] Aviso ao inicializar ciclo:', err.message);
       }
     }
+
+    // Demandas mensais automáticas quando o serviço for Gestão de Tráfego
+    if (isTrafficOnly) {
+      await ensureMonthlyTrafficDemands({ projectId: currentProject.id }).catch((err: any) => {
+        console.warn('[api/clients/projects] Aviso ao gerar demandas de tráfego:', err?.message);
+      });
+    } else if (include_traffic_addon === true) {
+      const addonVal = Math.max(0, Number(traffic_addon_value) || 0);
+      await toggleClientServiceProduct(client_id, 'Gestão de Tráfego', true, {
+        financialValue: addonVal,
+        packageLabel: 'Adicional · Gestão de Tráfego',
+      }).catch((err: any) => {
+        console.warn('[api/clients/projects] Aviso ao ativar adicional de tráfego:', err?.message);
+      });
+    }
+
+    invalidateAutoTagsCooldown();
+    await syncAutoClientTags({ force: true }).catch(() => {});
 
     return NextResponse.json({ 
       data: currentProject, 

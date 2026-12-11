@@ -18,7 +18,7 @@ export function NewProjectModal({
 }: {
   isOpen: boolean;
   initialClientId?: string;
-  initialServiceType?: "Identidade Visual" | "Gestão de Instagram" | "O Mapa";
+  initialServiceType?: "Identidade Visual" | "Gestão de Instagram" | "O Mapa" | "Gestão de Tráfego";
   availableClients: any[];
   onClose: () => void;
   onCreated: (credentials?: AccessPopupPayload) => void;
@@ -29,9 +29,11 @@ export function NewProjectModal({
   const [email, setEmail] = useState("");
   const [empresa, setEmpresa] = useState("");
   const [instagram, setInstagram] = useState("");
-  const [serviceType, setServiceType] = useState<"Identidade Visual" | "Gestão de Instagram" | "O Mapa">("Identidade Visual");
+  const [serviceType, setServiceType] = useState<"Identidade Visual" | "Gestão de Instagram" | "O Mapa" | "Gestão de Tráfego">("Identidade Visual");
   const [projectPackage, setProjectPackage] = useState("Identidade Visual");
   const [financialValue, setFinancialValue] = useState("");
+  const [includeTrafficAddon, setIncludeTrafficAddon] = useState(false);
+  const [trafficAddonValue, setTrafficAddonValue] = useState("1500");
   const [paymentMethod, setPaymentMethod] = useState("Transferência Bancária");
   const [paymentRecurrence, setPaymentRecurrence] = useState("Único");
   const [paymentSplit, setPaymentSplit] = useState("50% Entrada / 50% Entrega");
@@ -61,6 +63,11 @@ export function NewProjectModal({
       setProjectPackage("O Mapa - Sessão Única");
       setPaymentRecurrence("Único");
       setPaymentSplit("100% Antecipado");
+    } else if (serviceType === "Gestão de Tráfego") {
+      setProjectPackage("Adicional · Gestão de Tráfego");
+      setPaymentRecurrence("Mensal");
+      setPaymentSplit("100% Antecipado (Mensal)");
+      setIncludeTrafficAddon(false);
     } else {
       setProjectPackage("Pacote 1");
       setPaymentRecurrence("Mensal");
@@ -150,6 +157,8 @@ export function NewProjectModal({
           contract_end: contractEnd,
           posts_quantity: postsQty,
           videos_quantity: videosQty,
+          include_traffic_addon: serviceType !== "Gestão de Tráfego" && includeTrafficAddon,
+          traffic_addon_value: includeTrafficAddon ? trafficAddonValue : 0,
         }),
       });
       if (!res.ok) {
@@ -230,10 +239,10 @@ export function NewProjectModal({
             <span className="font-bold uppercase tracking-wider text-[10px] text-[var(--color-veronna-navy)] flex items-center gap-1.5">
               <Layers size={13} /> 2. Serviço &amp; Escopo
             </span>
-            <div className="grid grid-cols-3 gap-2">
-              {(["Identidade Visual", "Gestão de Instagram", "O Mapa"] as const).map((svc) => (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(["Identidade Visual", "Gestão de Instagram", "O Mapa", "Gestão de Tráfego"] as const).map((svc) => (
                 <button key={svc} type="button" onClick={() => setServiceType(svc)} className={`py-2 rounded-xl text-[11px] font-bold border ${serviceType === svc ? "bg-[var(--color-veronna-navy)] text-white border-[var(--color-veronna-navy)]" : "bg-white text-gray-600 border-gray-200"}`}>
-                  {svc === "Identidade Visual" ? "IDV" : svc === "Gestão de Instagram" ? "Instagram" : "O Mapa"}
+                  {svc === "Identidade Visual" ? "IDV" : svc === "Gestão de Instagram" ? "Instagram" : svc === "O Mapa" ? "O Mapa" : "Tráfego Pago"}
                 </button>
               ))}
             </div>
@@ -277,6 +286,43 @@ export function NewProjectModal({
                 <input type="date" required value={billingDate} onChange={(e) => setBillingDate(e.target.value)} className="w-full outline-none" />
               </label>
             </div>
+
+            {serviceType !== "Gestão de Tráfego" && (
+              <div className="pt-2 border-t border-black/[0.06] space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="font-semibold text-[11px] text-[#0369A1]">
+                    + Incluir Adicional de Gestão de Tráfego (gera demandas mensais auto)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={includeTrafficAddon}
+                    onChange={(e) => setIncludeTrafficAddon(e.target.checked)}
+                    className="w-4 h-4 accent-[#0369A1]"
+                  />
+                </label>
+                {includeTrafficAddon && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF7F2] p-2.5 rounded-xl border border-[#0369A1]/20">
+                    <input
+                      type="number"
+                      min="0"
+                      value={trafficAddonValue}
+                      onChange={(e) => setTrafficAddonValue(e.target.value)}
+                      placeholder="Adicional Tráfego (R$/mês)"
+                      className="w-44 bg-white border border-gray-200 rounded-lg px-2.5 py-1.5 font-bold"
+                    />
+                    <span className="text-[11px] text-gray-600 tabular-nums">
+                      Valor Total do Pacote:{" "}
+                      <strong className="text-[var(--color-veronna-navy)]">
+                        {((Number(financialValue) || 0) + (Number(trafficAddonValue) || 0)).toLocaleString("pt-BR", {
+                          style: "currency",
+                          currency: "BRL",
+                        })}
+                      </strong>
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </form>
 

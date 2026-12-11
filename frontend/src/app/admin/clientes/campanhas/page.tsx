@@ -363,6 +363,7 @@ export default function ClientesCampanhasPage() {
                       <option value="Instagram">Gerenciamento (Instagram)</option>
                       <option value="Identidade">Identidade Visual</option>
                       <option value="Mapa">O Mapa</option>
+                      <option value="Tráfego">Gestão de Tráfego</option>
                       <option value="__none__">Sem projeto ativo</option>
                     </select>
                   )}

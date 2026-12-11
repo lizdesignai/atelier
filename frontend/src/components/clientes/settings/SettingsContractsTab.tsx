@@ -9,13 +9,25 @@ const MANAGED_PRODUCTS: Array<{ key: ManagedServiceType; label: string; desc: st
   { key: "Identidade Visual", label: "Identidade Visual", desc: "Projeto de marca e sistema visual" },
   { key: "Gestão de Instagram", label: "Gerenciamento (Instagram)", desc: "Ciclos mensais, pauta e conteúdos" },
   { key: "O Mapa", label: "O Mapa", desc: "Consultoria e posicionamento" },
+  { key: "Gestão de Tráfego", label: "Gestão de Tráfego", desc: "Adicional mensal · gera demandas auto" },
 ];
+
+function isTrafficText(text: string): boolean {
+  return /tr[aá]fego/.test(text.toLowerCase());
+}
 
 function matchesService(p: ProjectEconomicsDetail, svc: ManagedServiceType): boolean {
   const s = `${p.serviceType} ${p.packageLabel}`.toLowerCase();
+  if (svc === "Gestão de Tráfego") return isTrafficText(s);
   if (svc === "Identidade Visual") return s.includes("identidade");
-  if (svc === "Gestão de Instagram") return s.includes("instagram") || s.includes("gestão") || s.includes("pacote");
+  if (svc === "Gestão de Instagram") {
+    return !isTrafficText(s) && (s.includes("instagram") || s.includes("gestão") || s.includes("pacote"));
+  }
   return s.includes("mapa");
+}
+
+function formatBrl(value: number): string {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 export function SettingsContractsTab({
@@ -31,6 +43,22 @@ export function SettingsContractsTab({
 }) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [edits, setEdits] = useState<Record<string, Record<string, string>>>({});
+  const [showTrafficPrompt, setShowTrafficPrompt] = useState(false);
+  const [trafficAddonValue, setTrafficAddonValue] = useState("1500");
+
+  const activeProjects = projects.filter((p) => p.status === "active");
+  const activePackageTotal = activeProjects.reduce((acc, p) => {
+    const editedRev = edits[p.projectId]?.revenue;
+    const val = editedRev !== undefined ? Number(editedRev) : Number(p.revenue || 0);
+    return acc + (Number.isFinite(val) ? Math.max(0, val) : 0);
+  }, 0);
+  const activeTrafficTotal = activeProjects
+    .filter((p) => matchesService(p, "Gestão de Tráfego"))
+    .reduce((acc, p) => {
+      const editedRev = edits[p.projectId]?.revenue;
+      const val = editedRev !== undefined ? Number(editedRev) : Number(p.revenue || 0);
+      return acc + (Number.isFinite(val) ? Math.max(0, val) : 0);
+    }, 0);
 
   const getField = (p: ProjectEconomicsDetail, field: string, fallback: string) =>
     edits[p.projectId]?.[field] ?? fallback;
@@ -41,16 +69,33 @@ export function SettingsContractsTab({
       [projectId]: { ...(prev[projectId] || {}), [field]: value },
     }));
 
-  const handleToggleProduct = async (svc: ManagedServiceType, currentlyActive: boolean) => {
+  const handleToggleProduct = async (svc: ManagedServiceType, currentlyActive: boolean, financialValue?: number) => {
+    if (svc === "Gestão de Tráfego" && !currentlyActive && financialValue === undefined) {
+      setShowTrafficPrompt(true);
+      return;
+    }
     setBusyKey(`svc:${svc}`);
     try {
       const res = await fetch(`/api/clients/${clientId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ toggleService: { serviceType: svc, enabled: !currentlyActive } }),
+        body: JSON.stringify({
+          toggleService: {
+            serviceType: svc,
+            enabled: !currentlyActive,
+            ...(financialValue !== undefined ? { financialValue } : {}),
+          },
+        }),
       });
       if (!res.ok) throw new Error("Erro ao alterar serviço.");
-      toast(!currentlyActive ? `${svc} ativado para este cliente!` : `${svc} pausado com histórico preservado.`);
+      setShowTrafficPrompt(false);
+      toast(
+        !currentlyActive
+          ? svc === "Gestão de Tráfego"
+            ? "Gestão de Tráfego ativada! Demandas mensais geradas no Tessera."
+            : `${svc} ativado para este cliente!`
+          : `${svc} pausado com histórico preservado.`,
+      );
       onReload();
     } catch (e: any) {
       toast(e.message || "Falha ao alterar serviço.");
@@ -94,12 +139,34 @@ export function SettingsContractsTab({
 
   return (
     <div className="space-y-4 text-xs">
-      {/* PRODUTOS ATIVOS (IDV + GERENCIAMENTO + MAPA) */}
+      {/* RESUMO DO PACOTE ATIVO */}
+      <div className="p-4 rounded-2xl bg-white/95 border border-[var(--color-veronna-navy)]/15 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)] block">
+            Valor Consolidado do Pacote ({activeProjects.length} serviço{activeProjects.length === 1 ? "" : "s"} ativo{activeProjects.length === 1 ? "" : "s"})
+          </span>
+          <div className="font-elegant text-2xl text-[var(--color-veronna-grafite)] leading-tight mt-0.5 tabular-nums">
+            {formatBrl(activePackageTotal)}
+          </div>
+        </div>
+        {activeTrafficTotal > 0 && (
+          <div className="text-right">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#0369A1] block">
+              Inclui Adicional de Tráfego
+            </span>
+            <span className="text-xs font-bold text-[#0369A1] tabular-nums">
+              +{formatBrl(activeTrafficTotal)}/mês
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* PRODUTOS ATIVOS (IDV + GERENCIAMENTO + MAPA + TRÁFEGO) */}
       <div className="p-4 rounded-2xl bg-white/85 border border-black/[0.06] space-y-2.5">
         <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)] block">
-          Serviços Contratados (ative um ou ambos)
+          Serviços Contratados (ative os produtos do pacote)
         </span>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {MANAGED_PRODUCTS.map((prod) => {
             const active = projects.some((p) => matchesService(p, prod.key) && p.status === "active");
             const loading = busyKey === `svc:${prod.key}`;
@@ -128,6 +195,53 @@ export function SettingsContractsTab({
             );
           })}
         </div>
+
+        {showTrafficPrompt && (
+          <div className="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#0369A1]/25 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="space-y-1 flex-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#0369A1] block">
+                Ativar Adicional · Gestão de Tráfego Pago
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  step="50"
+                  value={trafficAddonValue}
+                  onChange={(e) => setTrafficAddonValue(e.target.value)}
+                  placeholder="Valor mensal (R$)"
+                  className="w-40 bg-white border border-gray-200 rounded-xl px-3 py-1.5 font-bold text-xs"
+                />
+                <span className="text-[11px] text-gray-600 tabular-nums">
+                  Novo total do pacote:{" "}
+                  <strong className="text-[var(--color-veronna-navy)]">
+                    {formatBrl(activePackageTotal + Math.max(0, Number(trafficAddonValue) || 0))}
+                  </strong>
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowTrafficPrompt(false)}
+                className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-[11px] font-semibold text-gray-600"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={busyKey === "svc:Gestão de Tráfego"}
+                onClick={() =>
+                  handleToggleProduct("Gestão de Tráfego", false, Math.max(0, Number(trafficAddonValue) || 0))
+                }
+                className="px-3.5 py-1.5 rounded-xl bg-[#0369A1] text-white text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {busyKey === "svc:Gestão de Tráfego" && <Loader2 size={11} className="animate-spin" />}
+                <span>Ativar e Gerar Demandas Mensais</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* EDITOR INDIVIDUAL DE CADA CONTRATO/PROJETO */}

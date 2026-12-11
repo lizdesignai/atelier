@@ -87,11 +87,13 @@ export async function PATCH(
       if (
         serviceType === 'Identidade Visual' ||
         serviceType === 'Gestão de Instagram' ||
-        serviceType === 'O Mapa'
+        serviceType === 'O Mapa' ||
+        serviceType === 'Gestão de Tráfego'
       ) {
         await toggleClientServiceProduct(clientId, serviceType as ManagedServiceType, Boolean(enabled), {
           financialValue,
           packageLabel,
+          actorId: auth.user.sub,
         });
         hasStructuralProjectChange = true;
       }

@@ -2,10 +2,11 @@ import { getDb } from '@/lib/db';
 import { ensureCrmSchema } from './crmSchema';
 
 export const AUTO_TAG_RULES: Record<string, { label: string }> = {
-  lead: { label: 'Sem projeto ativo ou entregue (IDV, Presença ou O Mapa)' },
+  lead: { label: 'Sem projeto ativo ou entregue (IDV, Presença, O Mapa ou Tráfego)' },
   presenca: { label: 'Projeto ativo de Gestão de Instagram / Presença' },
   'identidade-visual': { label: 'Projeto de Identidade Visual ativo ou entregue' },
   'o-mapa': { label: 'Projeto da consultoria O Mapa ativo ou entregue' },
+  'gestao-trafego': { label: 'Adicional ativo de Gestão de Tráfego Pago' },
   upsell: { label: 'Cliente de IDV ou O Mapa sem Presença ativa' },
   'renovacao-proxima': { label: 'Contrato vencendo em até 30 dias ou ciclo encerrando em 7 dias' },
   'atencao-risco': { label: 'Recebível vencido no B&P ou demanda atrasada/bloqueada no Tessera' },
@@ -38,7 +39,14 @@ export interface ClientAutoTagSignals {
 const VALID_PROJECT_STATUSES = new Set(['active', 'delivered', 'completed', 'paused']);
 const PRODUCT_PROJECT_STATUSES = new Set(['active', 'delivered', 'completed']);
 
+function isTrafficProject(p: AutoTagProjectInput): boolean {
+  const svc = String(p.service_type || '').toLowerCase();
+  const typ = String(p.type || '').toLowerCase();
+  return /tr[aá]fego/.test(svc) || /tr[aá]fego/.test(typ);
+}
+
 function isPresencaProject(p: AutoTagProjectInput): boolean {
+  if (isTrafficProject(p)) return false;
   const svc = String(p.service_type || '').toLowerCase();
   const typ = String(p.type || '').toLowerCase();
   return svc.includes('instagram') || svc.includes('gestão') || svc.includes('presença') || typ.startsWith('pacote');
@@ -78,10 +86,12 @@ export function evaluateAutoTagSlugsForClient(
   const hasActivePresenca = activeProjects.some(isPresencaProject);
   const hasIdv = productProjects.some(isIdvProject);
   const hasMapa = productProjects.some(isMapaProject);
+  const hasActiveTraffic = activeProjects.some(isTrafficProject);
 
   if (hasActivePresenca) slugs.push('presenca');
   if (hasIdv) slugs.push('identidade-visual');
   if (hasMapa) slugs.push('o-mapa');
+  if (hasActiveTraffic) slugs.push('gestao-trafego');
   if ((hasIdv || hasMapa) && !hasActivePresenca) slugs.push('upsell');
 
   const hasExpiringContract = activeProjects.some((p) => {
@@ -100,7 +110,8 @@ export function evaluateAutoTagSlugsForClient(
   const activeProducts = new Set<string>();
   let activeContractTotal = 0;
   for (const p of activeProjects) {
-    if (isPresencaProject(p)) activeProducts.add('presenca');
+    if (isTrafficProject(p)) activeProducts.add('trafego');
+    else if (isPresencaProject(p)) activeProducts.add('presenca');
     else if (isIdvProject(p)) activeProducts.add('idv');
     else if (isMapaProject(p)) activeProducts.add('mapa');
     else if (p.service_type) activeProducts.add(String(p.service_type).toLowerCase().trim());
