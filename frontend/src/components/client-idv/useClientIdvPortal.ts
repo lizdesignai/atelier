@@ -189,19 +189,20 @@ export function useClientIdvPortal() {
     [workItems, selectedStage.id],
   );
 
-  const activeSpotlightItem = useMemo(
-    () =>
-      stageItems.find(i => i.status_id === 'client_approval' && Boolean(i.owner_name)) ||
-      stageItems.find(i => i.status_id === 'in_progress' && Boolean(i.owner_name)) ||
-      stageItems.find(i => Boolean(i.owner_name)) ||
-      stageItems.find(i => i.status_id === 'client_approval') ||
-      stageItems.find(i => i.status_id === 'in_progress') ||
-      workItems.find(i => i.status_id === 'in_progress' && Boolean(i.owner_name)) ||
-      workItems.find(i => Boolean(i.owner_name)) ||
-      stageItems[0] ||
-      null,
-    [stageItems, workItems],
-  );
+  const activeSpotlightItem = useMemo(() => {
+    const activeInStage = stageItems.filter(i =>
+      ['in_progress', 'client_approval', 'internal_review'].includes(i.status_id),
+    );
+    return (
+      activeInStage.find(i => i.status_id === 'in_progress' && Boolean(i.owner_name)) ||
+      activeInStage.find(i => i.status_id === 'client_approval' && Boolean(i.owner_name)) ||
+      activeInStage.find(i => i.status_id === 'internal_review' && Boolean(i.owner_name)) ||
+      activeInStage.find(i => i.status_id === 'in_progress') ||
+      activeInStage.find(i => i.status_id === 'client_approval') ||
+      activeInStage[0] ||
+      null
+    );
+  }, [stageItems]);
 
   const handleTriggerStageAction = useCallback(
     (stage: ClientIdvStageDef) => {

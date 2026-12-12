@@ -6,7 +6,6 @@ import { ArrowRight, Calendar } from 'lucide-react';
 import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import {
   formatUtcShortDate,
-  getClientStageStatus,
   type ClientIdvStageDef,
   type ClientIdvStageId,
   type PresentationMilestone,
@@ -89,28 +88,22 @@ function formatMastheadBrand(raw: string): string {
 export function ClientIdvMagazineStageCard({
   brandName,
   stage,
-  currentStageId,
   activeItem,
   pendingAction,
-  presentationMilestone,
   coverImageUrl,
   onTrigger,
 }: {
   brandName: string;
   stage: ClientIdvStageDef;
-  currentStageId: ClientIdvStageId;
+  currentStageId?: ClientIdvStageId;
   activeItem: ClientWorkItemView | null;
   pendingAction: ClientPendingAction | null;
-  presentationMilestone: PresentationMilestone | null;
+  presentationMilestone?: PresentationMilestone | null;
   coverImageUrl?: string | null;
   onTrigger?: () => void;
 }) {
-  const status = getClientStageStatus(stage.id, currentStageId);
   const theme = CHAPTER_THEMES[stage.id] || CHAPTER_THEMES.develop;
   const activeDue = formatUtcShortDate(activeItem?.due_at || activeItem?.internal_due_at);
-  const responsibleName = activeItem?.owner_name || presentationMilestone?.ownerName || null;
-  const responsibleAvatar = activeItem?.owner_avatar || presentationMilestone?.ownerAvatar || null;
-  const badgeText = status === 'completed' ? 'Concluída' : status === 'current' ? 'Em Criação' : 'Próxima';
   const mastheadBrand = formatMastheadBrand(brandName);
 
   return (
@@ -191,9 +184,6 @@ export function ClientIdvMagazineStageCard({
           >
             {theme.kicker}
           </span>
-          <span className="px-2.5 py-0.5 rounded-full text-[8.5px] font-bold uppercase tracking-[0.14em] shrink-0 bg-white/10 border border-white/20 text-white">
-            {badgeText}
-          </span>
         </div>
 
         <div className="space-y-1">
@@ -205,49 +195,31 @@ export function ClientIdvMagazineStageCard({
           </p>
         </div>
 
-        {(activeItem || responsibleName) && (
-          <div className="pt-2 border-t border-white/15 flex items-center justify-between gap-2">
-            {responsibleName ? (
-              <AssigneeBadge
-                name={responsibleName}
-                avatarUrl={responsibleAvatar}
-                size="sm"
-                className="text-[11px] font-medium max-w-[165px]"
-                nameClassName="text-white"
-              />
-            ) : (
-              <span className="text-[10.5px] text-white/60 truncate">{activeItem?.title}</span>
-            )}
-            <div className="text-right min-w-0">
-              {activeItem && responsibleName && (
-                <span className="block text-[10px] text-white/75 truncate max-w-[120px]">
-                  {activeItem.title}
-                </span>
-              )}
-              {activeDue && (
-                <span className="block text-[10px] font-semibold text-white/70 tabular-nums">
-                  {activeDue}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {presentationMilestone && (
-          <div className="rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 px-3 py-1.5 flex items-center justify-between gap-2 text-[10px]">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-white tabular-nums">
-              <Calendar size={10} />
-              <span>Apresentação · {presentationMilestone.dateFormatted || 'A agendar'}</span>
-            </span>
-            {presentationMilestone.ownerName && (
-              <AssigneeBadge
-                name={presentationMilestone.ownerName}
-                avatarUrl={presentationMilestone.ownerAvatar}
-                size="xs"
-                firstNameOnly
-                className="text-white/90 shrink-0"
-                nameClassName="text-white"
-              />
+        {activeItem && (
+          <div className="pt-2.5 border-t border-white/15 space-y-2">
+            <p className="text-[11.5px] font-medium text-white/95 leading-snug line-clamp-1">
+              {activeItem.title}
+            </p>
+            {(activeItem.owner_name || activeDue) && (
+              <div className="flex items-center justify-between gap-2">
+                {activeItem.owner_name ? (
+                  <AssigneeBadge
+                    name={activeItem.owner_name}
+                    avatarUrl={activeItem.owner_avatar}
+                    size="sm"
+                    className="text-[10.5px] font-medium max-w-[160px]"
+                    nameClassName="text-white/90"
+                  />
+                ) : (
+                  <span />
+                )}
+                {activeDue && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-white/75 tabular-nums shrink-0">
+                    <Calendar size={10} className="text-white/60" />
+                    <span>Previsão {activeDue}</span>
+                  </span>
+                )}
+              </div>
             )}
           </div>
         )}
