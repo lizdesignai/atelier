@@ -171,20 +171,14 @@ export function ClientIdvMagazineStageCard({
         <div className="h-[1px] bg-white/15 mt-2.5" />
       </div>
 
-      {/* Emblema central em arco arquitetônico quando não há fotografia enviada */}
       {!coverImageUrl && (
-        <div className="relative z-10 flex-1 flex items-center justify-center py-2">
-          <div className="w-32 h-40 sm:w-36 sm:h-44 rounded-t-full border border-white/15 bg-white/[0.025] backdrop-blur-[1px] flex flex-col items-center justify-center gap-2.5 px-4">
-            <img
-              aria-hidden="true"
-              src="/images/Ativo%205-1.svg"
-              alt=""
-              className="pointer-events-none select-none w-12 h-16 sm:w-14 sm:h-20 object-contain opacity-75 brightness-0 invert"
-            />
-            <span className="text-[7px] font-bold uppercase tracking-[0.34em] text-white/45">
-              Atelier Veronna
-            </span>
-          </div>
+        <div className="relative z-10 flex-1 flex items-center justify-center py-4">
+          <img
+            aria-hidden="true"
+            src="/images/Ativo%205-1.svg"
+            alt=""
+            className="pointer-events-none select-none w-28 h-40 sm:w-32 sm:h-44 object-contain opacity-65 brightness-0 invert drop-shadow-[0_12px_28px_rgba(0,0,0,0.28)]"
+          />
         </div>
       )}
 
