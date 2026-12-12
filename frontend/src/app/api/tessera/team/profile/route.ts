@@ -3,14 +3,20 @@ import { can } from '@/lib/rbac';
 import { authError, requireTessera } from '@/lib/tessera/authHelper';
 import { badRequest, isUuid, readJson, toResponse } from '@/lib/tessera/errors';
 import { sqlClient } from '@/lib/tessera/itemQueries';
+import {
+  resolveMemberCompensation,
+  sanitizeMemberCompensation,
+  type MemberCompensationConfig,
+} from '@/lib/tessera/memberCompensation';
 import { updateMemberCalibration } from '@/lib/tessera/tesseraIntelligence';
 import { resolveMemberWorkProfile, sanitizeWorkProfilePatch } from '@/lib/tessera/workProfile';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const auth = await requireTessera('manager');
     if (!auth.ok) return authError(auth);
 
+    const includeDismissed = request.nextUrl.searchParams.get('include_dismissed') === 'true';
     const sql = sqlClient();
     const canViewSalaries = can(auth.user.role, 'view_individual_salaries');
 
@@ -22,6 +28,7 @@ export async function GET() {
            p.role,
            p.cargo,
            p.avatar_url,
+           COALESCE(p.contract_status, 'active') AS contract_status,
            COALESCE(p.deadline_buffer_days, 0)::int AS deadline_buffer_days,
            COALESCE(m.weekly_capacity_hours, 30)::numeric AS weekly_capacity_hours,
            COALESCE(m.skills, ARRAY[]::text[]) AS skills,
@@ -38,9 +45,9 @@ export async function GET() {
            LIMIT 1
          ) cr ON TRUE
          WHERE COALESCE(p.role, '') IN ('admin', 'gestor', 'colaborador')
-           AND COALESCE(p.contract_status, 'active') <> 'dismissed'
+           AND ($2::boolean = TRUE OR COALESCE(p.contract_status, 'active') <> 'dismissed')
          ORDER BY name ASC;`,
-        [auth.organization.id],
+        [auth.organization.id, includeDismissed],
       ),
       sql.query(
         `SELECT
@@ -73,6 +80,8 @@ export async function GET() {
       role: String(row.role),
       cargo: row.cargo ? String(row.cargo) : null,
       avatar_url: row.avatar_url ? String(row.avatar_url) : null,
+      contract_status: String(row.contract_status || 'active'),
+      hr: row.settings?.hr || null,
       deadline_buffer_days: Number(row.deadline_buffer_days) || 0,
       weekly_capacity_hours: Number(row.weekly_capacity_hours) || 30,
       skills: Array.isArray(row.skills) ? row.skills : [],
@@ -81,6 +90,11 @@ export async function GET() {
         ? {
             hourly_cost_rate: row.hourly_cost_rate != null ? Number(row.hourly_cost_rate) : null,
             monthly_base_salary: row.monthly_base_salary != null ? Number(row.monthly_base_salary) : null,
+            compensation: resolveMemberCompensation(
+              row.settings,
+              row.monthly_base_salary != null ? Number(row.monthly_base_salary) : null,
+              row.hourly_cost_rate != null ? Number(row.hourly_cost_rate) : null,
+            ),
           }
         : {}),
     }));
@@ -160,31 +174,56 @@ export async function PATCH(request: NextRequest) {
       weeklyCapacity = parsed;
     }
 
+    let compensationPatch: MemberCompensationConfig | null = null;
+    if (body.compensation !== undefined && can(auth.user.role, 'view_individual_salaries')) {
+      compensationPatch = sanitizeMemberCompensation(body.compensation);
+    }
+
+    const settingsPatch: Record<string, unknown> = { work_profile: nextProfile };
+    if (compensationPatch) settingsPatch.compensation = compensationPatch;
+
     await sql.query(
       `INSERT INTO public.tessera_memberships (organization_id, user_id, role, weekly_capacity_hours, skills, settings)
-       VALUES ($1::uuid, $2::uuid, $3::text, COALESCE($4::numeric, 30), COALESCE($5::text[], ARRAY[]::text[]), jsonb_build_object('work_profile', $6::jsonb))
+       VALUES ($1::uuid, $2::uuid, $3::text, COALESCE($4::numeric, 30), COALESCE($5::text[], ARRAY[]::text[]), $6::jsonb)
        ON CONFLICT (organization_id, user_id) DO UPDATE
          SET weekly_capacity_hours = COALESCE($4::numeric, public.tessera_memberships.weekly_capacity_hours),
              skills = COALESCE($5::text[], public.tessera_memberships.skills),
-             settings = COALESCE(public.tessera_memberships.settings, '{}'::jsonb) || jsonb_build_object('work_profile', $6::jsonb),
+             settings = COALESCE(public.tessera_memberships.settings, '{}'::jsonb) || $6::jsonb,
              updated_at = NOW();`,
-      [auth.organization.id, userId, membershipRole, weeklyCapacity, skills, JSON.stringify(nextProfile)],
+      [auth.organization.id, userId, membershipRole, weeklyCapacity, skills, JSON.stringify(settingsPatch)],
     );
+
+    const effectiveSalary =
+      body.monthly_base_salary !== undefined
+        ? body.monthly_base_salary
+        : compensationPatch && compensationPatch.monthly_fixed_value > 0
+          ? compensationPatch.monthly_fixed_value
+          : undefined;
+    const effectiveRate =
+      body.hourly_cost_rate !== undefined
+        ? body.hourly_cost_rate
+        : compensationPatch?.hourly_rate_override != null
+          ? compensationPatch.hourly_rate_override
+          : undefined;
 
     if (
       body.deadline_buffer_days !== undefined
-      || body.hourly_cost_rate !== undefined
-      || body.monthly_base_salary !== undefined
+      || effectiveRate !== undefined
+      || effectiveSalary !== undefined
     ) {
       await updateMemberCalibration(auth.organization.id, auth.user.role, {
         user_id: userId,
         deadline_buffer_days: body.deadline_buffer_days,
-        hourly_cost_rate: body.hourly_cost_rate,
-        monthly_base_salary: body.monthly_base_salary,
+        hourly_cost_rate: effectiveRate,
+        monthly_base_salary: effectiveSalary,
       });
     }
 
-    return NextResponse.json({ ok: true, work_profile: nextProfile });
+    return NextResponse.json({
+      ok: true,
+      work_profile: nextProfile,
+      ...(compensationPatch ? { compensation: compensationPatch } : {}),
+    });
   } catch (error) {
     return toResponse(error);
   }

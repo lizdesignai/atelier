@@ -11,11 +11,16 @@ import {
   type TimesheetPeriod,
 } from './intelligenceTypes';
 import {
+  resolveMemberCompensation,
+  resolvePeriodMonthRatio,
+} from './memberCompensation';
+import {
   aggregateTimesheetRows,
   formatYearMonthLabel,
   isValidYearMonth,
   resolveTimesheetPeriodLabel,
 } from './timesheetAggregator';
+import { resolveMemberWorkProfile } from './workProfile';
 
 export {
   aggregateTimesheetRows,
@@ -133,7 +138,9 @@ export async function fetchTimesheetBreakdown(
     ),
     sql.query(
       `SELECT p.id, COALESCE(p.nome, p.email, 'Membro') AS name, p.role, p.avatar_url,
+         p.base_salary,
          COALESCE(tm.weekly_capacity_hours, 30)::numeric AS weekly_capacity_hours,
+         COALESCE(tm.settings, '{}'::jsonb) AS settings,
          ${rateExpr('p')},
          COALESCE((
            SELECT SUM(CASE WHEN s2.ended_at IS NULL THEN LEAST(GREATEST(ROUND(EXTRACT(EPOCH FROM (NOW() - s2.started_at))/60)::int, 0), 480) ELSE COALESCE(s2.minutes, 0) END)
@@ -170,15 +177,27 @@ export async function fetchTimesheetBreakdown(
     ),
   ]);
 
-  const filteredStaff = options.memberId
+  const filteredStaff = (options.memberId
     ? (staffRows as any[]).filter(st => st.id === options.memberId)
-    : (staffRows as any[]);
+    : (staffRows as any[])
+  ).map(st => {
+    const wp = resolveMemberWorkProfile(st.settings);
+    const activeClients = wp.assigned_client_ids.length || wp.assigned_project_ids.length;
+    return {
+      ...st,
+      compensation: resolveMemberCompensation(st.settings),
+      active_clients_count: activeClients,
+    };
+  });
 
   const agg = aggregateTimesheetRows(
     sessionRows as RawTimesheetRow[],
     filteredStaff,
     viewerRole,
-    { includeZeroHourMembers: !options.projectId },
+    {
+      includeZeroHourMembers: !options.projectId,
+      periodRatio: resolvePeriodMonthRatio(String(period)),
+    },
   );
 
   const availableMonths: AvailableMonthOption[] = (availableMonthRows as any[]).map(m => ({

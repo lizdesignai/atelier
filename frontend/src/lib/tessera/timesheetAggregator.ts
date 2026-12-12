@@ -12,6 +12,13 @@ import {
   type TimesheetSessionRow,
   type TimesheetWeekGroup,
 } from './intelligenceTypes';
+import {
+  computeMemberPeriodCost,
+  deriveEffectiveHourlyRate,
+  formatCompensationSummary,
+  hasConfiguredCompensation,
+  type MemberCompensationConfig,
+} from './memberCompensation';
 
 const MONTH_NAMES_PT = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -51,21 +58,23 @@ export function aggregateTimesheetRows(
     hourly_rate: number;
     min_today?: number;
     min_week?: number;
+    compensation?: MemberCompensationConfig;
+    active_clients_count?: number;
   }>,
   viewerRole: string,
-  options: { includeZeroHourMembers?: boolean } = {},
+  options: { includeZeroHourMembers?: boolean; periodRatio?: number } = {},
 ): Pick<TimesheetPayload, 'is_manager' | 'can_view_salaries' | 'totals' | 'by_member' | 'by_week' | 'by_day' | 'by_demand'> {
   const isManager = isManagementRole(viewerRole);
   const canViewSalaries = can(viewerRole, 'view_individual_salaries');
+  const periodRatio = options.periodRatio ?? 1;
 
   let totalMinutes = 0;
-  let totalCost = 0;
   const distinctUsers = new Set<string>();
   const distinctTasks = new Set<string>();
 
   const dayMap = new Map<string, { date: string; date_label: string; total_minutes: number; total_cost: number; by_member_mins: Record<string, number>; sessions: TimesheetSessionRow[] }>();
   const weekMap = new Map<string, { week_start: string; week_label: string; total_minutes: number; total_cost: number; sessions_count: number; demands: Set<string>; by_member_mins: Record<string, number> }>();
-  const memberMap = new Map<string, { user_id: string; user_name: string; user_role: string; user_avatar: string | null; weekly_capacity_hours: number; hourly_rate: number; min_today: number; min_week: number; total_minutes: number; total_cost: number; sessions_count: number; tasks: Set<string> }>();
+  const memberMap = new Map<string, { user_id: string; user_name: string; user_role: string; user_avatar: string | null; weekly_capacity_hours: number; hourly_rate: number; min_today: number; min_week: number; total_minutes: number; total_cost: number; sessions_count: number; tasks: Set<string>; clients: Set<string>; compensation?: MemberCompensationConfig; active_clients_count: number }>();
 
   if (options.includeZeroHourMembers) {
     for (const st of staffMembers) {
@@ -82,11 +91,14 @@ export function aggregateTimesheetRows(
         total_cost: 0,
         sessions_count: 0,
         tasks: new Set<string>(),
+        clients: new Set<string>(),
+        compensation: st.compensation,
+        active_clients_count: Number(st.active_clients_count || 0),
       });
     }
   }
 
-  const demandMap = new Map<string, { work_item_id: string; title: string; type: string; status_id: string; project_title: string; client_name: string; collaborators: Map<string, string>; period_minutes: number; period_cost: number; item_actual_minutes: number; estimate_minutes: number; completed_at: string | null }>();
+  const demandMap = new Map<string, { work_item_id: string; title: string; type: string; status_id: string; project_title: string; client_name: string; collaborators: Map<string, string>; member_minutes: Map<string, number>; member_fallback_rates: Map<string, number>; period_minutes: number; period_cost: number; item_actual_minutes: number; estimate_minutes: number; completed_at: string | null }>();
 
   for (const r of rawRows) {
     const mins = Math.max(0, Number(r.duration_minutes) || 0);
@@ -122,7 +134,6 @@ export function aggregateTimesheetRows(
     };
 
     totalMinutes += mins;
-    totalCost += cost;
     if (mins > 0) distinctUsers.add(r.user_id);
     distinctTasks.add(r.work_item_id);
 
@@ -164,6 +175,9 @@ export function aggregateTimesheetRows(
         total_cost: 0,
         sessions_count: 0,
         tasks: new Set<string>(),
+        clients: new Set<string>(),
+        compensation: staffMatch?.compensation,
+        active_clients_count: Number(staffMatch?.active_clients_count || 0),
       });
     }
     const memberEntry = memberMap.get(r.user_id)!;
@@ -171,6 +185,7 @@ export function aggregateTimesheetRows(
     memberEntry.total_cost += cost;
     memberEntry.sessions_count += 1;
     memberEntry.tasks.add(r.work_item_id);
+    if (r.client_name && r.client_name !== 'Studio Veronna') memberEntry.clients.add(r.client_name);
 
     if (!demandMap.has(r.work_item_id)) {
       demandMap.set(r.work_item_id, {
@@ -181,6 +196,8 @@ export function aggregateTimesheetRows(
         project_title: r.project_title,
         client_name: r.client_name,
         collaborators: new Map(),
+        member_minutes: new Map(),
+        member_fallback_rates: new Map(),
         period_minutes: 0,
         period_cost: 0,
         item_actual_minutes: Number(r.item_actual_minutes || 0),
@@ -192,6 +209,10 @@ export function aggregateTimesheetRows(
     demandEntry.period_minutes += mins;
     demandEntry.period_cost += cost;
     demandEntry.collaborators.set(r.user_id, r.user_name);
+    demandEntry.member_minutes.set(r.user_id, (demandEntry.member_minutes.get(r.user_id) || 0) + mins);
+    if (!demandEntry.member_fallback_rates.has(r.user_id)) {
+      demandEntry.member_fallback_rates.set(r.user_id, rate);
+    }
   }
 
   const toHoursMap = (minsMap: Record<string, number>) => {
@@ -227,20 +248,42 @@ export function aggregateTimesheetRows(
 
   const byMember: TimesheetMemberSummary[] = Array.from(memberMap.values())
     .map(m => {
-      const tCost = Math.round(m.total_cost * 100) / 100;
+      const hoursWorked = Math.round((m.total_minutes / 60) * 10) / 10;
       const tasksCount = m.tasks.size;
+      const effectiveClients = m.active_clients_count > 0 ? m.active_clients_count : m.clients.size;
+      const costCalc = computeMemberPeriodCost(m.compensation, {
+        hoursWorked,
+        demandsCount: tasksCount,
+        activeClientsCount: effectiveClients,
+        periodRatio,
+        fallbackHourlyRate: m.hourly_rate,
+      });
+      const tCost = costCalc.usedContractModel ? costCalc.totalCost : Math.round(m.total_cost * 100) / 100;
+
       return {
         user_id: m.user_id,
         user_name: m.user_name,
         user_role: m.user_role,
         user_avatar: m.user_avatar,
         weekly_capacity_hours: m.weekly_capacity_hours,
-        ...(canViewSalaries ? { hourly_rate: m.hourly_rate } : {}),
+        ...(canViewSalaries
+          ? {
+              hourly_rate: m.hourly_rate,
+              ...(m.compensation ? { compensation: m.compensation, compensation_summary: formatCompensationSummary(m.compensation) } : {}),
+            }
+          : {}),
         hours_today: Math.round((m.min_today / 60) * 10) / 10,
         hours_week: Math.round((m.min_week / 60) * 10) / 10,
         total_minutes: m.total_minutes,
-        total_hours: Math.round((m.total_minutes / 60) * 10) / 10,
-        ...(isManager ? { total_cost: tCost, avg_cost_per_demand: tasksCount > 0 ? Math.round((tCost / tasksCount) * 100) / 100 : 0 } : {}),
+        total_hours: hoursWorked,
+        active_clients_count: effectiveClients,
+        ...(isManager
+          ? {
+              total_cost: tCost,
+              avg_cost_per_demand: tasksCount > 0 ? Math.round((tCost / tasksCount) * 100) / 100 : 0,
+              cost_breakdown: costCalc.breakdownLabel,
+            }
+          : {}),
         sessions_count: m.sessions_count,
         tasks_count: tasksCount,
       };
@@ -253,12 +296,68 @@ export function aggregateTimesheetRows(
       const actHours = Math.round((actualMins / 60) * 10) / 10;
       const perHours = Math.round((d.period_minutes / 60) * 10) / 10;
       const estHours = Math.round((d.estimate_minutes / 60) * 10) / 10;
-      const perCost = Math.round(d.period_cost * 100) / 100;
-      const effectiveRate = d.period_minutes > 0 ? d.period_cost / (d.period_minutes / 60) : DEFAULT_FALLBACK_HOURLY_COST;
+
+      let perCostRaw = 0;
+      let hourlyOnlyCost = 0;
+      let hourlyOnlyMins = 0;
+      let hasPerDemand = false;
+      let hasFixedPlusDemand = false;
+      let allPerDemandOnly = d.member_minutes.size > 0;
+
+      for (const [uid, mMins] of d.member_minutes.entries()) {
+        const m = memberMap.get(uid);
+        const comp = m?.compensation;
+        const effectiveClients = m ? (m.active_clients_count > 0 ? m.active_clients_count : m.clients.size) : 0;
+        const fallbackRate = m?.hourly_rate || d.member_fallback_rates.get(uid) || DEFAULT_FALLBACK_HOURLY_COST;
+
+        if (comp?.contract_model === 'per_demand' && comp.per_demand_value > 0) {
+          perCostRaw += comp.per_demand_value;
+          hasPerDemand = true;
+        } else if (comp?.contract_model === 'fixed_plus_demand' && hasConfiguredCompensation(comp)) {
+          const hourlyPart =
+            comp.monthly_fixed_value > 0 || comp.hourly_rate_override
+              ? (mMins / 60) * deriveEffectiveHourlyRate(comp, m?.weekly_capacity_hours || 30, effectiveClients, fallbackRate)
+              : 0;
+          perCostRaw += comp.per_demand_value + hourlyPart;
+          hourlyOnlyCost += hourlyPart;
+          hourlyOnlyMins += mMins;
+          hasFixedPlusDemand = true;
+          allPerDemandOnly = false;
+        } else {
+          const effRate =
+            comp && (hasConfiguredCompensation(comp) || (comp.hourly_rate_override && comp.hourly_rate_override > 0))
+              ? deriveEffectiveHourlyRate(comp, m?.weekly_capacity_hours || 30, effectiveClients, fallbackRate)
+              : fallbackRate;
+          const contrib = (mMins / 60) * effRate;
+          perCostRaw += contrib;
+          hourlyOnlyCost += contrib;
+          hourlyOnlyMins += mMins;
+          allPerDemandOnly = false;
+        }
+      }
+
+      const perCost = Math.round(perCostRaw * 100) / 100;
+      const effectiveRate =
+        hourlyOnlyMins > 0
+          ? hourlyOnlyCost / (hourlyOnlyMins / 60)
+          : d.period_minutes > 0
+            ? perCostRaw / (d.period_minutes / 60)
+            : DEFAULT_FALLBACK_HOURLY_COST;
       const allTimeCost =
-        actualMins > d.period_minutes
-          ? Math.round((d.period_cost + ((actualMins - d.period_minutes) / 60) * effectiveRate) * 100) / 100
-          : perCost;
+        allPerDemandOnly && hasPerDemand
+          ? perCost
+          : actualMins > d.period_minutes
+            ? Math.round((perCostRaw + ((actualMins - d.period_minutes) / 60) * effectiveRate) * 100) / 100
+            : perCost;
+
+      const costBasisLabel =
+        allPerDemandOnly && hasPerDemand
+          ? 'Por demanda'
+          : hasFixedPlusDemand
+            ? 'Fixo + demanda'
+            : hasPerDemand
+              ? 'Misto (por demanda)'
+              : undefined;
 
       return {
         work_item_id: d.work_item_id,
@@ -276,13 +375,15 @@ export function aggregateTimesheetRows(
         estimate_minutes: d.estimate_minutes,
         estimate_hours: estHours,
         variance_hours: Math.round((actHours - estHours) * 10) / 10,
-        ...(isManager ? { total_cost: allTimeCost } : {}),
+        ...(isManager ? { total_cost: allTimeCost, ...(costBasisLabel ? { cost_basis_label: costBasisLabel } : {}) } : {}),
         completed_at: d.completed_at,
       };
     })
     .sort((a, b) => (b.period_minutes - a.period_minutes) || (b.actual_minutes - a.actual_minutes));
 
-  const roundedTotalCost = Math.round(totalCost * 100) / 100;
+  const roundedTotalCost = Math.round(
+    byMember.reduce((sum, m) => sum + Number(m.total_cost || 0), 0) * 100,
+  ) / 100;
   const demandsCount = distinctTasks.size;
 
   return {

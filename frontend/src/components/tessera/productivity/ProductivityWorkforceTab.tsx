@@ -18,7 +18,8 @@ export function ProductivityWorkforceTab({
   onOpenBoard,
 }: ProductivityWorkforceTabProps) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div className="h-full min-h-0 overflow-y-auto custom-scrollbar pr-1">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-2">
       {data.workforce.map(m => (
         <div key={m.id} className="p-5 tess-card space-y-4 flex flex-col justify-between">
           <div className="space-y-3">
@@ -99,17 +100,24 @@ export function ProductivityWorkforceTab({
             </div>
 
             {data.can_view_salaries && m.hourly_cost_rate !== undefined && (
-              <div className="px-3 py-1.5 rounded-xl bg-[var(--color-atelier-creme)]/70 border border-[var(--color-atelier-grafite)]/10 flex items-center justify-between text-[11px]">
-                <span className="text-[var(--color-atelier-grafite)]/65">
-                  Custo-Hora Apurado (
-                  {m.cost_source === 'fin_cost_rates'
-                    ? 'Tabela B&P'
-                    : m.cost_source === 'base_salary'
-                    ? 'Salário Base + 25%'
-                    : 'Padrão Studio'}
-                  ):
-                </span>
-                <strong className="font-roboto tabular-nums text-[var(--color-atelier-grafite)]">
+              <div className="px-3 py-2 rounded-xl tess-surface border border-[var(--color-atelier-grafite)]/10 flex items-center justify-between gap-2 text-[11px]">
+                <div className="min-w-0">
+                  <span className="font-semibold text-[var(--color-atelier-grafite)] block truncate">
+                    {m.compensation_summary || (
+                      m.cost_source === 'fin_cost_rates'
+                        ? 'Tabela B&P'
+                        : m.cost_source === 'base_salary'
+                          ? 'Salário Base + 25%'
+                          : 'Padrão Studio'
+                    )}
+                  </span>
+                  {typeof m.active_clients_count === 'number' && m.compensation?.contract_model === 'fixed_plus_client' && (
+                    <span className="text-[10px] text-[var(--color-atelier-grafite)]/55">
+                      {m.active_clients_count} cliente(s) vinculado(s)
+                    </span>
+                  )}
+                </div>
+                <strong className="font-roboto tabular-nums text-[var(--color-atelier-grafite)] shrink-0">
                   R$ {m.hourly_cost_rate.toFixed(2)}/h
                 </strong>
               </div>
@@ -134,6 +142,7 @@ export function ProductivityWorkforceTab({
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 }

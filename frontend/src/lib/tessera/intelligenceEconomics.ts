@@ -12,11 +12,12 @@ import {
   type FixedScopeProjectRow,
   type RetainerAccountRow,
 } from './intelligenceTypes';
+import { deriveEffectiveHourlyRate, hasConfiguredCompensation } from './memberCompensation';
 import type { ActiveProjectSnapshot, OrgTeamMemberSnapshot } from './operationalSnapshot';
 
 export interface MemberRateInfo {
   rate: number;
-  source: 'fin_cost_rates' | 'base_salary' | 'studio_default';
+  source: 'fin_cost_rates' | 'base_salary' | 'studio_default' | 'contract_model';
   baseSalary: number | null;
 }
 
@@ -53,7 +54,21 @@ export function buildMemberRateMap(
     const finOverhead = Number(fin?.overhead_multiplier || OVERHEAD_DEFAULT);
     const profSalary = Number(s.base_salary || 0);
 
-    if (finHourly > 0) {
+    if (s.compensation && hasConfiguredCompensation(s.compensation)) {
+      const activeClientsCount =
+        s.work_profile.assigned_client_ids.length || s.work_profile.assigned_project_ids.length;
+      const derived = deriveEffectiveHourlyRate(
+        s.compensation,
+        capWeek,
+        activeClientsCount,
+        finHourly > 0 ? finHourly : DEFAULT_FALLBACK_HOURLY_COST,
+      );
+      memberRateMap.set(s.id, {
+        rate: derived,
+        source: 'contract_model',
+        baseSalary: s.compensation.monthly_fixed_value > 0 ? s.compensation.monthly_fixed_value : finSalary > 0 ? finSalary : null,
+      });
+    } else if (finHourly > 0) {
       memberRateMap.set(s.id, {
         rate: Number(finHourly.toFixed(2)),
         source: 'fin_cost_rates',

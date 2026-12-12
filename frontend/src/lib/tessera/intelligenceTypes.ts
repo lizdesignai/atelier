@@ -1,6 +1,9 @@
 // src/lib/tessera/intelligenceTypes.ts
 // Contratos tipados para Inteligência Operacional, Calibração de Equipe e Timesheet.
 import type { EconomicsStatusTone, PercentileStats } from './flowMetrics';
+import type { ContractBillingModel, MemberCompensationConfig } from './memberCompensation';
+
+export type { ContractBillingModel, MemberCompensationConfig };
 
 export type PeriodKey = 'month' | '30d' | '90d';
 
@@ -107,10 +110,13 @@ export interface WorkforceMemberRow {
   open_assigned: number;
   overdue_assigned: number;
   in_progress_now: number;
-  cost_source: 'fin_cost_rates' | 'base_salary' | 'studio_default';
+  cost_source: 'fin_cost_rates' | 'base_salary' | 'studio_default' | 'contract_model';
   /** Preenchidos exclusivamente quando viewer tem capacidade `view_individual_salaries` (admin). */
   hourly_cost_rate?: number;
   monthly_base_salary?: number | null;
+  compensation?: MemberCompensationConfig;
+  compensation_summary?: string;
+  active_clients_count?: number;
 }
 
 export interface IntelligencePayload {
@@ -214,6 +220,10 @@ export interface TimesheetMemberSummary {
   total_hours: number;
   total_cost?: number;
   avg_cost_per_demand?: number;
+  cost_breakdown?: string;
+  compensation?: MemberCompensationConfig;
+  compensation_summary?: string;
+  active_clients_count?: number;
   sessions_count: number;
   tasks_count: number;
 }
@@ -235,6 +245,7 @@ export interface TimesheetDemandSummary {
   estimate_hours: number;
   variance_hours: number;
   total_cost?: number;
+  cost_basis_label?: string;
   completed_at: string | null;
 }
 

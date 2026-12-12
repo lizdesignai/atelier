@@ -2,6 +2,7 @@
 // Transformadores puros do painel de inteligência: fluxo semanal, classes de referência e equipe.
 import { computePercentiles, evaluateUtilizationZone } from './flowMetrics';
 import type { MemberRateInfo } from './intelligenceEconomics';
+import { formatCompensationSummary } from './memberCompensation';
 import type {
   ReferenceClassRow,
   WeeklyFlowPoint,
@@ -74,6 +75,8 @@ export function buildWorkforceRows(params: {
     const withDue = Number(dStats.with_due || 0);
     const onTime = Number(dStats.on_time || 0);
     const rateInfo = memberRateMap.get(m.id)!;
+    const activeClientsCount =
+      m.work_profile.assigned_client_ids.length || m.work_profile.assigned_project_ids.length;
 
     return {
       id: m.id,
@@ -97,8 +100,14 @@ export function buildWorkforceRows(params: {
       overdue_assigned: m.overdue_items_count,
       in_progress_now: m.in_progress_now,
       cost_source: rateInfo.source,
+      active_clients_count: activeClientsCount,
       ...(canViewSalaries
-        ? { hourly_cost_rate: rateInfo.rate, monthly_base_salary: rateInfo.baseSalary }
+        ? {
+            hourly_cost_rate: rateInfo.rate,
+            monthly_base_salary: rateInfo.baseSalary,
+            compensation: m.compensation,
+            compensation_summary: formatCompensationSummary(m.compensation),
+          }
         : {}),
     };
   });

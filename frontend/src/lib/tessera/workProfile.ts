@@ -3,11 +3,22 @@
  * Armazenado em `tessera_memberships.settings.work_profile` sem exigir alterações destrutivas no banco.
  */
 
+export type MemberAbsenceCategory = 'ferias' | 'licenca' | 'folga' | 'atestado' | 'administrativo';
+
+export const ABSENCE_CATEGORY_LABELS: Record<MemberAbsenceCategory, string> = {
+  ferias: 'Férias',
+  licenca: 'Licença',
+  folga: 'Folga',
+  atestado: 'Atestado',
+  administrativo: 'Demanda Administrativa',
+};
+
 export interface MemberAbsenceWindow {
   id: string;
   start_date: string; // YYYY-MM-DD
   end_date: string;   // YYYY-MM-DD
   reason: string;
+  category?: MemberAbsenceCategory;
 }
 
 export interface MemberWorkProfile {
@@ -95,6 +106,14 @@ function isValidIsoDate(value: string): boolean {
   return Number.isFinite(parsed);
 }
 
+const VALID_CATEGORIES = new Set<MemberAbsenceCategory>([
+  'ferias',
+  'licenca',
+  'folga',
+  'atestado',
+  'administrativo',
+]);
+
 function cleanAbsences(raw: unknown): MemberAbsenceWindow[] {
   if (!Array.isArray(raw)) return [];
   const out: MemberAbsenceWindow[] = [];
@@ -110,7 +129,11 @@ function cleanAbsences(raw: unknown): MemberAbsenceWindow[] {
     const id = typeof entry.id === 'string' && entry.id.trim()
       ? entry.id.trim().slice(0, 60)
       : `abs-${start}-${end}-${i}`;
-    out.push({ id, start_date: start, end_date: end, reason });
+    const rawCat = typeof entry.category === 'string' ? entry.category.trim().toLowerCase() : '';
+    const category = VALID_CATEGORIES.has(rawCat as MemberAbsenceCategory)
+      ? (rawCat as MemberAbsenceCategory)
+      : undefined;
+    out.push(category ? { id, start_date: start, end_date: end, reason, category } : { id, start_date: start, end_date: end, reason });
   }
   return out.sort((a, b) => a.start_date.localeCompare(b.start_date));
 }

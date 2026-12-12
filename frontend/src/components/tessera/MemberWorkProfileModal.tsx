@@ -3,6 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarOff, Loader2, Plus, Trash2, X } from 'lucide-react';
 import {
+  CONTRACT_MODEL_OPTIONS,
+  type ContractBillingModel,
+  type MemberCompensationConfig,
+} from '@/lib/tessera/memberCompensation';
+import {
   WORK_SPECIALTY_OPTIONS,
   type MemberAbsenceWindow,
   type MemberWorkProfile,
@@ -21,6 +26,7 @@ interface TeamProfileResponse {
     work_profile: MemberWorkProfile;
     hourly_cost_rate?: number | null;
     monthly_base_salary?: number | null;
+    compensation?: MemberCompensationConfig;
   }>;
   projects: Array<{ id: string; client_id: string | null; title: string; client_name: string }>;
   clients: Array<{ id: string; name: string }>;
@@ -69,6 +75,9 @@ export const MemberWorkProfileModal: React.FC<MemberWorkProfileModalProps> = ({
   const [absences, setAbsences] = useState<MemberAbsenceWindow[]>([]);
   const [rateInput, setRateInput] = useState('');
   const [salaryInput, setSalaryInput] = useState('');
+  const [contractModel, setContractModel] = useState<ContractBillingModel>('fixed');
+  const [perDemandInput, setPerDemandInput] = useState('');
+  const [perClientInput, setPerClientInput] = useState('');
 
   useEffect(() => {
     if (!isOpen || !memberId) return;
@@ -99,7 +108,17 @@ export const MemberWorkProfileModal: React.FC<MemberWorkProfileModalProps> = ({
         setRestrictedProjectIds(found.work_profile.restricted_project_ids);
         setAbsences(found.work_profile.absences);
         setRateInput(found.hourly_cost_rate != null ? String(found.hourly_cost_rate) : '');
-        setSalaryInput(found.monthly_base_salary != null ? String(found.monthly_base_salary) : '');
+        const comp = found.compensation;
+        setContractModel(comp?.contract_model || 'fixed');
+        setSalaryInput(
+          comp?.monthly_fixed_value && comp.monthly_fixed_value > 0
+            ? String(comp.monthly_fixed_value)
+            : found.monthly_base_salary != null
+              ? String(found.monthly_base_salary)
+              : '',
+        );
+        setPerDemandInput(comp?.per_demand_value ? String(comp.per_demand_value) : '');
+        setPerClientInput(comp?.per_client_value ? String(comp.per_client_value) : '');
       })
       .catch(err => {
         if (active) setError(err?.message || 'Erro ao abrir perfil.');
@@ -148,6 +167,13 @@ export const MemberWorkProfileModal: React.FC<MemberWorkProfileModalProps> = ({
       if (canViewSalaries) {
         if (rateInput !== '') payload.hourly_cost_rate = Number(rateInput);
         if (salaryInput !== '') payload.monthly_base_salary = Number(salaryInput);
+        payload.compensation = {
+          contract_model: contractModel,
+          monthly_fixed_value: salaryInput !== '' ? Number(salaryInput) : 0,
+          per_demand_value: perDemandInput !== '' ? Number(perDemandInput) : 0,
+          per_client_value: perClientInput !== '' ? Number(perClientInput) : 0,
+          hourly_rate_override: rateInput !== '' ? Number(rateInput) : null,
+        };
       }
       const res = await fetch('/api/tessera/team/profile', {
         method: 'PATCH',
@@ -282,14 +308,99 @@ export const MemberWorkProfileModal: React.FC<MemberWorkProfileModalProps> = ({
             </div>
 
             {canViewSalaries && (
-              <div className="pt-2 border-t border-[var(--color-atelier-grafite)]/12 grid grid-cols-2 gap-3">
+              <div className="pt-3 border-t border-[var(--color-atelier-grafite)]/12 space-y-3">
                 <div>
-                  <label className="block font-medium mb-1">Custo-hora direto (R$/h · Admin)</label>
-                  <input type="number" min={10} max={1000} step="0.5" value={rateInput} onChange={e => setRateInput(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15" />
+                  <label className="block font-semibold text-[var(--color-atelier-grafite)]">
+                    Modelo de Contrato &amp; Custos (Admin)
+                  </label>
+                  <p className="text-[11px] text-[var(--color-atelier-grafite)]/60">
+                    Define como horas e custos deste colaborador são apurados em Desempenho e Finanças.
+                  </p>
                 </div>
-                <div>
-                  <label className="block font-medium mb-1">Remuneração mensal (R$ · Admin)</label>
-                  <input type="number" min={0} max={100000} step="50" value={salaryInput} onChange={e => setSalaryInput(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15" />
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {CONTRACT_MODEL_OPTIONS.map(opt => {
+                    const active = contractModel === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setContractModel(opt.id)}
+                        title={opt.hint}
+                        className={`px-2.5 py-2 rounded-xl border text-left transition ${
+                          active
+                            ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)] border-[var(--tess-accent)] font-semibold'
+                            : 'tess-surface border-[var(--color-atelier-grafite)]/15 text-[var(--color-atelier-grafite)]/80 hover:border-[var(--tess-accent)]/40'
+                        }`}
+                      >
+                        <span className="block text-[11px] leading-tight">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(contractModel === 'fixed' || contractModel === 'fixed_plus_client' || contractModel === 'fixed_plus_demand') && (
+                    <div>
+                      <label className="block font-medium mb-1">Valor fixo mensal (R$)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={250000}
+                        step="50"
+                        value={salaryInput}
+                        onChange={e => setSalaryInput(e.target.value)}
+                        placeholder="0,00"
+                        className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15 font-roboto tabular-nums"
+                      />
+                    </div>
+                  )}
+
+                  {(contractModel === 'per_demand' || contractModel === 'fixed_plus_demand') && (
+                    <div>
+                      <label className="block font-medium mb-1">Valor por demanda (R$)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={50000}
+                        step="5"
+                        value={perDemandInput}
+                        onChange={e => setPerDemandInput(e.target.value)}
+                        placeholder="0,00"
+                        className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15 font-roboto tabular-nums"
+                      />
+                    </div>
+                  )}
+
+                  {contractModel === 'fixed_plus_client' && (
+                    <div>
+                      <label className="block font-medium mb-1">Valor por cliente ativo (R$)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={50000}
+                        step="10"
+                        value={perClientInput}
+                        onChange={e => setPerClientInput(e.target.value)}
+                        placeholder="0,00"
+                        className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15 font-roboto tabular-nums"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block font-medium mb-1">Custo-hora direto (R$/h · opc.)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={2000}
+                      step="0.5"
+                      value={rateInput}
+                      onChange={e => setRateInput(e.target.value)}
+                      placeholder="Auto"
+                      className="w-full px-3 py-2 rounded-xl bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/15 font-roboto tabular-nums"
+                    />
+                  </div>
                 </div>
               </div>
             )}

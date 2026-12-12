@@ -26,7 +26,7 @@ export function ProductivityTimesheetDetails({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[var(--color-atelier-grafite)]/[0.04] border-b border-[var(--color-atelier-grafite)]/10 text-[11px] text-[var(--color-atelier-grafite)]/65">
+              <thead className="sticky top-0 z-10 bg-[var(--color-atelier-creme)] border-b border-[var(--color-atelier-grafite)]/10 text-[11px] text-[var(--color-atelier-grafite)]/65">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Demanda</th>
                   <th className="px-4 py-3 font-semibold">Cliente / Projeto</th>
@@ -82,6 +82,11 @@ export function ProductivityTimesheetDetails({
                           <div className="font-bold text-emerald-900 dark:text-emerald-300">
                             R$ {(d.total_cost || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
+                          {d.cost_basis_label && (
+                            <div className="text-[10px] text-[var(--tess-accent-text)]/80 font-medium">
+                              {d.cost_basis_label}
+                            </div>
+                          )}
                           {d.period_cost !== d.total_cost && (
                             <div className="text-[10px] text-[var(--color-atelier-grafite)]/55">
                               Período: R$ {(d.period_cost || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

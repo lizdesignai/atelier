@@ -7,8 +7,8 @@ import { formatBRL, toneBadgeClass } from './productivityFormatters';
 
 export function ProductivityRetainersTab({ data }: { data: IntelligencePayload }) {
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+    <div className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
+      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-4 gap-3">
         <div className="p-4 tess-card">
           <p className="text-[11px] text-[var(--color-atelier-grafite)]/65">MRR Ativo (Retainers + WL)</p>
           <p className="text-xl font-bold font-roboto tabular-nums text-[var(--color-atelier-grafite)] mt-1">
@@ -35,10 +35,10 @@ export function ProductivityRetainersTab({ data }: { data: IntelligencePayload }
         </div>
       </div>
 
-      <div className="tess-card overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="tess-card flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-auto custom-scrollbar">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[var(--color-atelier-creme)]/60 text-[10px] uppercase tracking-wider text-[var(--color-atelier-grafite)]/65 border-b border-[var(--color-atelier-grafite)]/12">
+            <thead className="sticky top-0 z-10 bg-[var(--color-atelier-creme)] text-[10px] uppercase tracking-wider text-[var(--color-atelier-grafite)]/65 border-b border-[var(--color-atelier-grafite)]/12">
               <tr>
                 <th className="py-3 px-4">Conta / Agência</th>
                 <th className="py-3 px-3 text-right">Fee Mensal</th>
@@ -132,10 +132,10 @@ export function ProductivityFixedProjectsTab({
   onOpenProject: (projectId: string) => void;
 }) {
   return (
-    <div className="tess-card overflow-hidden">
-      <div className="overflow-x-auto">
+    <div className="tess-card h-full min-h-0 flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-auto custom-scrollbar">
         <table className="w-full text-left text-xs">
-          <thead className="bg-[var(--color-atelier-creme)]/60 text-[10px] uppercase tracking-wider text-[var(--color-atelier-grafite)]/65 border-b border-[var(--color-atelier-grafite)]/12">
+          <thead className="sticky top-0 z-10 bg-[var(--color-atelier-creme)] text-[10px] uppercase tracking-wider text-[var(--color-atelier-grafite)]/65 border-b border-[var(--color-atelier-grafite)]/12">
             <tr>
               <th className="py-3 px-4">Marca / Projeto</th>
               <th className="py-3 px-3">Fase Atual</th>
