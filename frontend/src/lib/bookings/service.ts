@@ -4,10 +4,16 @@ import crypto from 'node:crypto';
 import { getDb } from '@/lib/db';
 import type { AuthPayload } from '@/lib/auth';
 import type { BookingAudience, BookingEntitlement } from '@/lib/identity/types';
-import { externalBusy } from '@/lib/calendar/service';
+import { isActiveStudioProject } from '@/lib/productHelper';
+import {
+  computeDaySlots,
+  loadRangeSnapshot,
+  localDateFor,
+  STUDIO_UTC_OFFSET,
+  type DayAvailabilityResult,
+} from './availabilityEngine';
 
-const TIMEZONE = 'America/Sao_Paulo';
-const UTC_OFFSET = '-03:00';
+export type AvailableSlot = { startsAt: string; endsAt: string };
 
 type ServiceRow = {
   code: string;
@@ -18,47 +24,21 @@ type ServiceRow = {
   max_advance_days: number;
 };
 
-type AvailabilityRule = {
-  staff_profile_id: string;
-  starts_at: string;
-  ends_at: string;
-  slot_interval_minutes: number;
-};
-
-export type AvailableSlot = { startsAt: string; endsAt: string };
-
-function localDateFor(instant: Date): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(instant);
-}
-
-function weekdayFor(date: string): number {
-  // Domingo = 0, convenção usada em booking_availability_rules.
-  return new Date(`${date}T12:00:00${UTC_OFFSET}`).getDay();
-}
-
-function atSaoPaulo(date: string, time: string): Date {
-  return new Date(`${date}T${time.slice(0, 5)}:00${UTC_OFFSET}`);
-}
-
-function addMinutes(instant: Date, minutes: number): Date {
-  return new Date(instant.getTime() + minutes * 60_000);
-}
-
-function isActiveProduct(project: any): boolean {
-  const raw = `${project.service_type || ''} ${project.type || ''} ${project.service || ''}`.toLowerCase();
-  return !raw.includes('mapa');
+export interface MonthDaySummary {
+  date: string;
+  status: 'available' | 'capture_day' | 'closed' | 'full' | 'past';
+  availableCount: number;
+  label: string | null;
 }
 
 export async function getBookingEntitlement(user: AuthPayload): Promise<BookingEntitlement> {
   const sql = getDb();
   const projects = await sql`
-    SELECT service_type, type, service
+    SELECT service_type, type, status
     FROM projects
     WHERE client_id = ${user.sub} AND status IN ('active', 'delivered', 'completed')
   `;
-  const hasActiveProduct = projects.some(isActiveProduct);
+  const hasActiveProduct = projects.some(isActiveStudioProject);
   return {
     profileId: user.sub,
     hasActiveProduct,
@@ -72,12 +52,15 @@ export async function getBookingEntitlement(user: AuthPayload): Promise<BookingE
 export async function getEligibleServices(user: AuthPayload): Promise<ServiceRow[]> {
   const entitlement = await getBookingEntitlement(user);
   const sql = getDb();
-  const services = await sql`
+  const services = (await sql`
     SELECT code, label, audience, default_duration_minutes, min_notice_hours, max_advance_days
     FROM booking_service_types
     WHERE is_active = TRUE
     ORDER BY CASE code WHEN 'content_capture' THEN 1 WHEN 'strategy_meeting' THEN 2 ELSE 3 END
-  ` as ServiceRow[];
+  `) as ServiceRow[];
+
+  if (user.role !== 'client') return services;
+
   return services.filter((service) => {
     if (service.audience === 'prospect') return entitlement.canBookDiscovery;
     if (service.audience === 'client') return entitlement.canBookCapture;
@@ -87,10 +70,12 @@ export async function getEligibleServices(user: AuthPayload): Promise<ServiceRow
 
 async function getService(code: string): Promise<ServiceRow | null> {
   const sql = getDb();
-  const rows = await sql`
+  const rows = (await sql`
     SELECT code, label, audience, default_duration_minutes, min_notice_hours, max_advance_days
-    FROM booking_service_types WHERE code = ${code} AND is_active = TRUE LIMIT 1
-  ` as ServiceRow[];
+    FROM booking_service_types
+    WHERE code = ${code} AND is_active = TRUE
+    LIMIT 1
+  `) as ServiceRow[];
   return rows[0] || null;
 }
 
@@ -101,64 +86,120 @@ async function ensureServiceAccess(user: AuthPayload, service: ServiceRow): Prom
   }
 }
 
-export async function getAvailability(user: AuthPayload, serviceCode: string, date: string): Promise<AvailableSlot[]> {
+export async function getAvailability(
+  user: AuthPayload,
+  serviceCode: string,
+  date: string
+): Promise<DayAvailabilityResult> {
   const service = await getService(serviceCode);
   if (!service) throw new Error('Serviço de agenda indisponível.');
   await ensureServiceAccess(user, service);
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Data inválida.');
   const today = localDateFor(new Date());
-  const finalDate = new Date(`${today}T12:00:00${UTC_OFFSET}`);
+  const finalDate = new Date(`${today}T12:00:00${STUDIO_UTC_OFFSET}`);
   finalDate.setDate(finalDate.getDate() + service.max_advance_days);
   const maxDate = localDateFor(finalDate);
-  if (date < today || date > maxDate) return [];
 
-  const weekday = weekdayFor(date);
-  const sql = getDb();
-  const rules = await sql`
-    SELECT staff_profile_id, starts_at::text, ends_at::text, slot_interval_minutes
-    FROM booking_availability_rules
-    WHERE service_code = ${serviceCode} AND weekday = ${weekday} AND is_active = TRUE
-  ` as AvailabilityRule[];
+  if (date < today || date > maxDate) {
+    return {
+      date,
+      slots: [],
+      blockedReason: 'past_or_out_of_range',
+      blockedLabel: 'Data fora do período disponível para reserva.',
+      window: null,
+    };
+  }
 
-  const dayStart = atSaoPaulo(date, '00:00');
-  const dayEnd = addMinutes(dayStart, 24 * 60);
-  const blackouts = await sql`
-    SELECT staff_profile_id, starts_at, ends_at
-    FROM booking_blackouts
-    WHERE starts_at < ${dayEnd.toISOString()} AND ends_at > ${dayStart.toISOString()}
-  ` as any[];
-  const booked = await sql`
-    SELECT assigned_staff_id, starts_at, ends_at
-    FROM bookings
-    WHERE status IN ('pending', 'confirmed')
-      AND starts_at < ${dayEnd.toISOString()} AND ends_at > ${dayStart.toISOString()}
-  ` as any[];
-  const calendarBusy = await externalBusy([...new Set(rules.map((rule) => rule.staff_profile_id))], dayStart.toISOString(), dayEnd.toISOString());
+  const snapshot = await loadRangeSnapshot(date, date);
+  return computeDaySlots({
+    date,
+    durationMinutes: service.default_duration_minutes,
+    minNoticeHours: service.min_notice_hours,
+    override: snapshot.overridesByDate.get(date) || null,
+    captureDayLabel: snapshot.captureDates.get(date) || null,
+    busyIntervals: snapshot.busyIntervals,
+  });
+}
 
+export async function getMonthAvailabilitySummary(
+  user: AuthPayload,
+  serviceCode: string,
+  yearMonth: string
+): Promise<MonthDaySummary[]> {
+  const service = await getService(serviceCode);
+  if (!service) throw new Error('Serviço de agenda indisponível.');
+  await ensureServiceAccess(user, service);
+
+  if (!/^\d{4}-\d{2}$/.test(yearMonth)) throw new Error('Mês inválido.');
+  const [yStr, mStr] = yearMonth.split('-');
+  const year = Number(yStr);
+  const monthIndex = Number(mStr) - 1;
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+  const firstDate = `${yearMonth}-01`;
+  const lastDate = `${yearMonth}-${String(daysInMonth).padStart(2, '0')}`;
+  const today = localDateFor(new Date());
+  const finalDate = new Date(`${today}T12:00:00${STUDIO_UTC_OFFSET}`);
+  finalDate.setDate(finalDate.getDate() + service.max_advance_days);
+  const maxDate = localDateFor(finalDate);
+
+  const snapshot = await loadRangeSnapshot(firstDate, lastDate);
   const now = new Date();
-  const slots = new Map<string, AvailableSlot>();
-  for (const rule of rules) {
-    let cursor = atSaoPaulo(date, rule.starts_at);
-    const limit = atSaoPaulo(date, rule.ends_at);
-    while (addMinutes(cursor, service.default_duration_minutes) <= limit) {
-      const endsAt = addMinutes(cursor, service.default_duration_minutes);
-      const hasNotice = cursor.getTime() >= now.getTime() + service.min_notice_hours * 3_600_000;
-      const overlaps = (entry: any) =>
-        entry.starts_at && entry.ends_at &&
-        new Date(entry.starts_at) < endsAt && new Date(entry.ends_at) > cursor;
-      const unavailable =
-        blackouts.some((entry) => (!entry.staff_profile_id || entry.staff_profile_id === rule.staff_profile_id) && overlaps(entry)) ||
-        booked.some((entry) => entry.assigned_staff_id === rule.staff_profile_id && overlaps(entry)) ||
-        (calendarBusy.get(rule.staff_profile_id) || []).some((entry) => overlaps(entry));
-      if (hasNotice && !unavailable) {
-        const startsAt = cursor.toISOString();
-        slots.set(startsAt, { startsAt, endsAt: endsAt.toISOString() });
-      }
-      cursor = addMinutes(cursor, rule.slot_interval_minutes);
+  const out: MonthDaySummary[] = [];
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const date = `${yearMonth}-${String(day).padStart(2, '0')}`;
+    if (date < today || date > maxDate) {
+      out.push({ date, status: 'past', availableCount: 0, label: null });
+      continue;
+    }
+
+    const res = computeDaySlots({
+      date,
+      durationMinutes: service.default_duration_minutes,
+      minNoticeHours: service.min_notice_hours,
+      now,
+      override: snapshot.overridesByDate.get(date) || null,
+      captureDayLabel: snapshot.captureDates.get(date) || null,
+      busyIntervals: snapshot.busyIntervals,
+    });
+
+    if (res.blockedReason === 'capture_day') {
+      out.push({ date, status: 'capture_day', availableCount: 0, label: res.blockedLabel });
+    } else if (res.blockedReason === 'closed_sunday' || res.blockedReason === 'manual_closed') {
+      out.push({ date, status: 'closed', availableCount: 0, label: res.blockedLabel });
+    } else if (res.slots.length === 0) {
+      out.push({ date, status: 'full', availableCount: 0, label: 'Sem horários livres' });
+    } else {
+      out.push({ date, status: 'available', availableCount: res.slots.length, label: null });
     }
   }
-  return [...slots.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+
+  return out;
+}
+
+async function resolveDefaultStudioStaffId(): Promise<string | null> {
+  const sql = getDb();
+  const connected = (await sql`
+    SELECT p.id
+    FROM public.calendar_connections cc
+    JOIN public.profiles p ON p.id = cc.profile_id
+    WHERE cc.provider = 'google' AND cc.status = 'active'
+    ORDER BY cc.updated_at DESC
+    LIMIT 1
+  `) as Array<{ id: string }>;
+  if (connected[0]?.id) return connected[0].id;
+
+  const managers = (await sql`
+    SELECT id
+    FROM public.profiles
+    WHERE role IN ('admin', 'gestor')
+      AND COALESCE(contract_status, 'active') <> 'dismissed'
+    ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END, created_at ASC
+    LIMIT 1
+  `) as Array<{ id: string }>;
+  return managers[0]?.id || null;
 }
 
 export async function createBooking(input: {
@@ -173,14 +214,21 @@ export async function createBooking(input: {
 }): Promise<{ id: string; bookingCode: string; startsAt: string; endsAt: string; status: string }> {
   const service = await getService(input.serviceCode);
   if (!service) throw new Error('Serviço de agenda indisponível.');
-  await ensureServiceAccess(input.user, service);
+  await ensureServiceAccess(userSafe(input.user), service);
+
   const startsAt = new Date(input.startsAt);
   if (Number.isNaN(startsAt.getTime())) throw new Error('Horário inválido.');
 
   const date = localDateFor(startsAt);
-  const slots = await getAvailability(input.user, input.serviceCode, date);
-  const requestedSlot = slots.find((slot) => slot.startsAt === startsAt.toISOString());
-  if (!requestedSlot) throw new Error('Este horário não está mais disponível. Escolha outro.');
+  const dayAvailability = await getAvailability(input.user, input.serviceCode, date);
+  const requestedSlot = dayAvailability.slots.find((slot) => slot.startsAt === startsAt.toISOString());
+  if (!requestedSlot) {
+    throw new Error(
+      dayAvailability.blockedReason === 'capture_day'
+        ? 'Este dia foi reservado para captação e não aceita novos agendamentos.'
+        : 'Este horário não está mais disponível. Escolha outro.'
+    );
+  }
 
   const sql = getDb();
   if (input.projectId) {
@@ -192,57 +240,47 @@ export async function createBooking(input: {
     if (!project[0]) throw new Error('Projeto inválido para esta reserva.');
   }
 
-  // Seleciona uma pessoa disponível somente no servidor; o cliente não escolhe o responsável.
-  const weekday = weekdayFor(date);
-  const rules = await sql`
-    SELECT staff_profile_id, starts_at::text, ends_at::text, slot_interval_minutes
-    FROM booking_availability_rules
-    WHERE service_code = ${input.serviceCode} AND weekday = ${weekday} AND is_active = TRUE
-    ORDER BY created_at ASC
-  ` as AvailabilityRule[];
-  const activeBooked = await sql`
-    SELECT assigned_staff_id, starts_at, ends_at FROM bookings
-    WHERE status IN ('pending', 'confirmed')
-      AND starts_at < ${requestedSlot.endsAt} AND ends_at > ${requestedSlot.startsAt}
-  ` as any[];
-  const activeBlackouts = await sql`
-    SELECT staff_profile_id, starts_at, ends_at FROM booking_blackouts
-    WHERE starts_at < ${requestedSlot.endsAt} AND ends_at > ${requestedSlot.startsAt}
-  ` as any[];
-  const overlapsRequestedSlot = (entry: any) =>
-    new Date(entry.starts_at) < new Date(requestedSlot.endsAt) && new Date(entry.ends_at) > startsAt;
-  const chosen = rules.find((rule) => {
-    const ruleStart = atSaoPaulo(date, rule.starts_at);
-    const ruleEnd = atSaoPaulo(date, rule.ends_at);
-    const blocked = activeBlackouts.some((entry) =>
-      (!entry.staff_profile_id || entry.staff_profile_id === rule.staff_profile_id) && overlapsRequestedSlot(entry)
-    );
-    const occupied = activeBooked.some((entry) =>
-      entry.assigned_staff_id === rule.staff_profile_id && overlapsRequestedSlot(entry)
-    );
-    return startsAt >= ruleStart && new Date(requestedSlot.endsAt) <= ruleEnd && !blocked && !occupied;
-  });
-  if (!chosen) throw new Error('Não foi possível atribuir a equipe para este horário.');
-
+  const assignedStaffId = await resolveDefaultStudioStaffId();
+  const autoConfirm = input.serviceCode === 'discovery_call' || input.serviceCode === 'strategy_meeting';
+  const initialStatus = autoConfirm ? 'confirmed' : 'pending';
   const bookingCode = `AG-${crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()}`;
+
   try {
-    const rows = await sql`
+    const rows = (await sql`
       INSERT INTO bookings (
         booking_code, profile_id, project_id, service_code, assigned_staff_id, status,
-        starts_at, ends_at, location_kind, location_name, location_address, client_notes
+        starts_at, ends_at, location_kind, location_name, location_address, client_notes, confirmed_at
       ) VALUES (
-        ${bookingCode}, ${input.user.sub}, ${input.projectId || null}, ${input.serviceCode}, ${chosen.staff_profile_id}, 'pending',
+        ${bookingCode}, ${input.user.sub}, ${input.projectId || null}, ${input.serviceCode}, ${assignedStaffId}, ${initialStatus},
         ${requestedSlot.startsAt}, ${requestedSlot.endsAt}, ${input.locationKind || 'to_define'},
-        ${input.locationName || null}, ${input.locationAddress || null}, ${input.clientNotes || null}
+        ${input.locationName || null}, ${input.locationAddress || null}, ${input.clientNotes || null},
+        ${autoConfirm ? new Date().toISOString() : null}
       ) RETURNING id, booking_code, starts_at, ends_at, status
-    ` as any[];
+    `) as any[];
+
     await sql`
       INSERT INTO booking_events (booking_id, event_type, actor_profile_id, payload)
-      VALUES (${rows[0].id}, 'requested', ${input.user.sub}, ${JSON.stringify({ serviceCode: input.serviceCode })}::jsonb)
+      VALUES (
+        ${rows[0].id},
+        ${autoConfirm ? 'confirmed' : 'requested'},
+        ${input.user.sub},
+        ${JSON.stringify({ serviceCode: input.serviceCode, autoConfirmed: autoConfirm })}::jsonb
+      )
     `;
-    return { id: rows[0].id, bookingCode: rows[0].booking_code, startsAt: rows[0].starts_at, endsAt: rows[0].ends_at, status: rows[0].status };
+
+    return {
+      id: rows[0].id,
+      bookingCode: rows[0].booking_code,
+      startsAt: rows[0].starts_at,
+      endsAt: rows[0].ends_at,
+      status: rows[0].status,
+    };
   } catch (error: any) {
     if (error?.code === '23P01') throw new Error('Este horário acabou de ser reservado. Escolha outro.');
     throw error;
   }
+}
+
+function userSafe(user: AuthPayload): AuthPayload {
+  return user;
 }

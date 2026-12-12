@@ -3,6 +3,7 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { getDb } from '@/lib/db';
 import { decryptCalendarToken, encryptCalendarToken } from './crypto';
+import { createStudioGoogleEvent } from './googleStudioCalendar';
 
 export type CalendarProvider = 'google' | 'microsoft';
 type Connection = { id: string; profile_id: string; provider: CalendarProvider; account_email: string; calendar_id: string; access_token_encrypted: string; refresh_token_encrypted: string | null; token_expires_at: string | null };
@@ -110,17 +111,37 @@ export async function externalBusy(profileIds: string[], startsAt: string, endsA
 
 export async function syncConfirmedBookingToCalendars(bookingId: string) {
   const sql = getDb();
-  const rows = await sql`SELECT b.id, b.booking_code, b.profile_id, b.assigned_staff_id, b.service_code, b.starts_at, b.ends_at, b.location_name, b.location_address, b.client_notes, p.nome AS client_name FROM bookings b JOIN profiles p ON p.id = b.profile_id WHERE b.id = ${bookingId} AND b.status = 'confirmed'` as any[];
-  const booking = rows[0]; if (!booking?.assigned_staff_id) return;
-  const connections = await sql`SELECT * FROM calendar_connections WHERE profile_id = ${booking.assigned_staff_id} AND status = 'active'` as Connection[];
+  const rows = await sql`
+    SELECT b.id, b.booking_code, b.profile_id, b.assigned_staff_id, b.service_code, b.starts_at, b.ends_at,
+           b.location_name, b.location_address, b.client_notes, p.nome AS client_name, p.email AS client_email
+    FROM bookings b
+    JOIN profiles p ON p.id = b.profile_id
+    WHERE b.id = ${bookingId} AND b.status = 'confirmed'
+  ` as any[];
+  const booking = rows[0];
+  if (!booking) return;
+
+  // 1. Agenda Central do Studio (OAuth2 Google ou Service Account fallback)
+  try {
+    await createStudioGoogleEvent(booking);
+  } catch (err) {
+    console.error('[Calendar] Falha ao sincronizar Agenda Central Google:', err);
+  }
+
+  // 2. Conexões adicionais individuais (ex.: Microsoft 365 da equipe atribuída)
+  if (!booking.assigned_staff_id) return;
+  const connections = await sql`
+    SELECT * FROM calendar_connections
+    WHERE profile_id = ${booking.assigned_staff_id} AND status = 'active' AND provider = 'microsoft'
+  ` as Connection[];
   await Promise.all(connections.map(async (connection) => { try {
     const existing = await sql`SELECT id FROM booking_calendar_events WHERE booking_id = ${booking.id} AND connection_id = ${connection.id} AND sync_status = 'synced' AND external_event_id IS NOT NULL LIMIT 1`;
     if (existing[0]) return;
     const token = await validToken(connection); const title = `${booking.service_code === 'content_capture' ? 'Captação' : 'Agenda'} — ${booking.client_name}`;
-    const body = connection.provider === 'google' ? { summary: title, description: `Reserva Atelier ${booking.booking_code}\n${booking.client_notes || ''}`, location: [booking.location_name, booking.location_address].filter(Boolean).join(' — '), start: { dateTime: booking.starts_at, timeZone: 'America/Sao_Paulo' }, end: { dateTime: booking.ends_at, timeZone: 'America/Sao_Paulo' } } : { subject: title, body: { contentType: 'text', content: `Reserva Atelier ${booking.booking_code}\n${booking.client_notes || ''}` }, location: { displayName: [booking.location_name, booking.location_address].filter(Boolean).join(' — ') }, start: { dateTime: booking.starts_at, timeZone: 'UTC' }, end: { dateTime: booking.ends_at, timeZone: 'UTC' } };
-    const url = connection.provider === 'google' ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(connection.calendar_id)}/events` : 'https://graph.microsoft.com/v1.0/me/calendar/events';
+    const body = { subject: title, body: { contentType: 'text', content: `Reserva Atelier ${booking.booking_code}\n${booking.client_notes || ''}` }, location: { displayName: [booking.location_name, booking.location_address].filter(Boolean).join(' — ') }, start: { dateTime: booking.starts_at, timeZone: 'UTC' }, end: { dateTime: booking.ends_at, timeZone: 'UTC' } };
+    const url = 'https://graph.microsoft.com/v1.0/me/calendar/events';
     const response = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const event = await response.json(); if (!response.ok) throw new Error(event.error?.message || 'Falha ao criar evento externo.');
-    await sql`INSERT INTO booking_calendar_events (booking_id, connection_id, external_event_id, external_event_url, sync_status, synced_at, last_error, updated_at) VALUES (${booking.id}, ${connection.id}, ${event.id}, ${event.htmlLink || event.webLink || null}, 'synced', NOW(), NULL, NOW()) ON CONFLICT (booking_id, connection_id) DO UPDATE SET external_event_id = EXCLUDED.external_event_id, external_event_url = EXCLUDED.external_event_url, sync_status = 'synced', synced_at = NOW(), last_error = NULL, updated_at = NOW()`;
+    await sql`INSERT INTO booking_calendar_events (booking_id, connection_id, external_event_id, external_event_url, sync_status, synced_at, last_error, updated_at) VALUES (${booking.id}, ${connection.id}, ${event.id}, ${event.webLink || null}, 'synced', NOW(), NULL, NOW()) ON CONFLICT (booking_id, connection_id) DO UPDATE SET external_event_id = EXCLUDED.external_event_id, external_event_url = EXCLUDED.external_event_url, sync_status = 'synced', synced_at = NOW(), last_error = NULL, updated_at = NOW()`;
   } catch (error: any) { await sql`INSERT INTO booking_calendar_events (booking_id, connection_id, sync_status, last_error, updated_at) VALUES (${booking.id}, ${connection.id}, 'error', ${String(error.message || error).slice(0, 500)}, NOW()) ON CONFLICT (booking_id, connection_id) DO UPDATE SET sync_status = 'error', last_error = EXCLUDED.last_error, updated_at = NOW()`; } }));
 }
 
