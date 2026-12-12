@@ -256,10 +256,14 @@ export function ClientIdvMagazineStageCard({
           <button
             type="button"
             onClick={pendingAction ? pendingAction.onTrigger : onTrigger}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#FAF7F2] hover:bg-white text-[#0D1D30] text-[10px] font-bold uppercase tracking-[0.18em] inline-flex items-center justify-between transition-colors cursor-pointer"
+            className="group w-full pt-1 inline-flex items-center justify-between gap-3 text-left cursor-pointer focus:outline-none"
           >
-            <span>{pendingAction ? pendingAction.buttonLabel : stage.actionLabel || 'Explorar Capítulo'}</span>
-            <ArrowRight size={13} />
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-white/95 underline underline-offset-[6px] decoration-white/45 group-hover:text-white group-hover:decoration-white transition-colors">
+              {pendingAction ? pendingAction.buttonLabel : stage.actionLabel || 'Explorar Capítulo'}
+            </span>
+            <span className="w-9 h-9 rounded-full bg-[#FAF7F2] text-[#0D1D30] inline-flex items-center justify-center shrink-0 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.45)] group-hover:bg-white group-hover:scale-105 active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-white/60 transition-all">
+              <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+            </span>
           </button>
         )}
       </div>
