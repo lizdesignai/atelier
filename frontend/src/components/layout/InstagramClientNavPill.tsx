@@ -97,6 +97,13 @@ export default function InstagramClientNavPill() {
     if (isTeamMember) {
       return [
         {
+          id: 'home',
+          href: '/home',
+          label: 'Início',
+          icon: Home,
+          active: pathname === '/home' || pathname.startsWith('/home/'),
+        },
+        {
           id: 'focus',
           href: '/admin/jtbd',
           label: 'Focus',

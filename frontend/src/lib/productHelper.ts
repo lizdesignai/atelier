@@ -69,7 +69,7 @@ export function resolvePostLoginDestination(
 
   if (role && role !== 'client') {
     return {
-      redirectUrl: '/admin/jtbd',
+      redirectUrl: '/home',
       productType: 'open',
       hasActiveProduct: true,
       activeProject: null,

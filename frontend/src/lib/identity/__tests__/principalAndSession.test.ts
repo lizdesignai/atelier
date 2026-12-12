@@ -230,9 +230,9 @@ describe('identity/principal + /api/auth/clerk/session', () => {
     { role: 'client', projects: [], expectedUrl: '/agenda', expectedType: 'open', hasProduct: false },
     { role: 'client', projects: [{ id: 'p1', type: 'idv', status: 'active' }], expectedUrl: '/', expectedType: 'idv', hasProduct: true },
     { role: 'client', projects: [{ id: 'p2', type: 'instagram', status: 'active' }], expectedUrl: '/cockpit', expectedType: 'instagram', hasProduct: true },
-    { role: 'colaborador', projects: [], expectedUrl: '/admin/jtbd', expectedType: 'open', hasProduct: true },
-    { role: 'gestor', projects: [], expectedUrl: '/admin/jtbd', expectedType: 'open', hasProduct: true },
-    { role: 'admin', projects: [], expectedUrl: '/admin/jtbd', expectedType: 'open', hasProduct: true },
+    { role: 'colaborador', projects: [], expectedUrl: '/home', expectedType: 'open', hasProduct: true },
+    { role: 'gestor', projects: [], expectedUrl: '/home', expectedType: 'open', hasProduct: true },
+    { role: 'admin', projects: [], expectedUrl: '/home', expectedType: 'open', hasProduct: true },
     { role: 'contador', projects: [], expectedUrl: '/admin/financeiro', expectedType: 'open', hasProduct: true },
   ])('roteia role=$role (hasProduct=$hasProduct) para $expectedUrl com cookie', async ({ role, projects, expectedUrl, expectedType, hasProduct }) => {
     mockAuth.mockResolvedValue({ userId: `clerk_${role}` });

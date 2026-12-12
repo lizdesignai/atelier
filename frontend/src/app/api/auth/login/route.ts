@@ -96,7 +96,7 @@ export async function POST(request: Request) {
     } else if (user.role === 'contador') {
       redirectUrl = '/admin/financeiro';
     } else {
-      redirectUrl = '/admin/jtbd';
+      redirectUrl = '/home';
     }
 
     const response = NextResponse.json({

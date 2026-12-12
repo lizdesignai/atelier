@@ -111,6 +111,8 @@ export default function ClientShell({ children }: { children: React.ReactNode })
 
   const isViewportLockedRoute =
     pathname === "/" ||
+    pathname === "/home" ||
+    pathname.startsWith("/home/") ||
     pathname === "/admin/projetos" ||
     pathname.startsWith("/admin/projetos/") ||
     pathname === "/admin/jtbd" ||
@@ -166,11 +168,17 @@ export default function ClientShell({ children }: { children: React.ReactNode })
           return;
         }
 
+        // Home do Atelier (/home) é exclusiva para Equipe e Gestão; clientes retornam ao portal próprio
+        if (role === 'client' && (pathname === '/home' || pathname.startsWith('/home/'))) {
+          router.replace(activeProd ? '/' : '/agenda');
+          return;
+        }
+
         // Sincronizar autoritativamente o cache de sessão do React Query
         queryClient.setQueryData(["session"], data);
 
         if (isAuthenticationRoute) {
-          const destination = data.redirectUrl || data.user?.redirectUrl || (role === "client" ? (activeProd ? "/" : "/agenda") : role === "contador" ? "/admin/financeiro" : "/admin/jtbd");
+          const destination = data.redirectUrl || data.user?.redirectUrl || (role === "client" ? (activeProd ? "/" : "/agenda") : role === "contador" ? "/admin/financeiro" : "/home");
           window.location.href = destination;
           return;
         }

@@ -36,8 +36,9 @@ describe('productHelper & Atelier Aberto', () => {
   });
 
   it('redireciona equipe interna e contadora corretamente', () => {
-    expect(resolvePostLoginDestination('admin', []).redirectUrl).toBe('/admin/jtbd');
-    expect(resolvePostLoginDestination('colaborador', []).redirectUrl).toBe('/admin/jtbd');
+    expect(resolvePostLoginDestination('admin', []).redirectUrl).toBe('/home');
+    expect(resolvePostLoginDestination('gestor', []).redirectUrl).toBe('/home');
+    expect(resolvePostLoginDestination('colaborador', []).redirectUrl).toBe('/home');
     expect(resolvePostLoginDestination('contador', []).redirectUrl).toBe('/admin/financeiro');
   });
 });
