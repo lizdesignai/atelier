@@ -104,3 +104,46 @@ export function ClientAvatar({
     </div>
   );
 }
+
+export function ClientEdgePhoto({
+  name,
+  avatarUrl,
+  className = "w-14 self-stretch",
+}: {
+  name: string;
+  avatarUrl?: string | null;
+  className?: string;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const initials = extractInitials(name);
+  const palette = pickPalette(name || initials);
+  const safeSrc = resolveProxiedAvatarUrl(avatarUrl);
+
+  if (safeSrc && !imgFailed) {
+    return (
+      <div className={`${className} relative shrink-0 overflow-hidden bg-black/5`}>
+        <img
+          src={safeSrc}
+          alt={name}
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-cover"
+        />
+        <span className="absolute inset-y-0 right-0 w-px bg-black/10 dark:bg-white/10 pointer-events-none" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-label={name}
+      className={`${className} relative flex items-center justify-center shrink-0 font-elegant font-semibold text-sm tracking-wider select-none overflow-hidden`}
+      style={{
+        backgroundColor: palette.bg,
+        color: palette.text,
+      }}
+    >
+      <span className="relative z-10 leading-none">{initials}</span>
+    </div>
+  );
+}

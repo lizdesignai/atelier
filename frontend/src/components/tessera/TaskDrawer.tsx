@@ -98,18 +98,12 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
             <div className="flex items-center gap-2 flex-wrap">
               <StatusBadge status={data.item.status_id} />
               <PriorityBadge priority={data.item.priority} size="sm" />
-              <span className="text-[10px] font-roboto tabular-nums uppercase px-2 py-0.5 rounded tess-surface border border-[var(--color-atelier-grafite)]/12 text-[var(--color-atelier-grafite)]/70">
-                {data.item.type}
-              </span>
-              <span className="text-[10px] font-roboto tabular-nums text-[var(--color-atelier-grafite)]/55">
-                v{data.item.version}
-              </span>
               {data.item.owner_name && (
                 <AssigneeBadge
                   name={data.item.owner_name}
                   avatarUrl={data.item.owner_avatar}
                   size="xs"
-                  className="ml-1 px-2 py-0.5 rounded-full bg-white/80 border border-[var(--color-veronna-navy)]/12 text-[11px] font-medium text-[var(--color-veronna-grafite)] max-w-[180px]"
+                  className="ml-1 px-2.5 py-0.5 rounded-full bg-white/80 dark:bg-white/[0.06] border border-[var(--color-veronna-navy)]/12 text-[11px] font-medium text-[var(--color-veronna-grafite)] max-w-[180px]"
                 />
               )}
             </div>
