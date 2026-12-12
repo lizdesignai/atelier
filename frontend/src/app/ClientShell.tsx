@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useClerk } from "@clerk/nextjs";
+import { useSafeClerk } from "../components/auth/SafeClerkProvider";
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import dynamic from "next/dynamic";
 
@@ -99,7 +99,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
   const [hasActiveProduct, setHasActiveProduct] = useState<boolean>(true);
   const [isSidebarHidden, setIsSidebarHidden] = useState(false);
 
-  const clerk = useClerk();
+  const safeClerk = useSafeClerk();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -208,7 +208,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
         await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
       } catch {}
       try {
-        await clerk.signOut();
+        await safeClerk.signOut();
       } catch {}
       window.location.href = "/login";
     }, 600);

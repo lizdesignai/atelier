@@ -6,8 +6,11 @@ import { ShieldCheck } from 'lucide-react';
 import { LoginLogoMosaic } from '@/components/auth/LoginLogoMosaic';
 import { ClerkErrorBoundary } from '@/components/auth/ClerkErrorBoundary';
 import { ClerkLoginCard } from '@/components/auth/ClerkLoginCard';
+import { LegacyEmailLoginCard } from '@/components/auth/LegacyEmailLoginCard';
+import { useSafeClerk } from '@/components/auth/SafeClerkProvider';
 
 export default function LoginPage() {
+  const safeClerk = useSafeClerk();
   const [isSuccessState, setIsSuccessState] = useState(false);
 
   const handleSuccess = (destination: string) => {
@@ -30,9 +33,17 @@ export default function LoginPage() {
             transition={{ duration: 0.72, ease: [0.16, 1, 0.3, 1] }}
             className="relative z-10 w-full max-w-[440px] px-5"
           >
-            <ClerkErrorBoundary>
-              <ClerkLoginCard onSuccess={handleSuccess} />
-            </ClerkErrorBoundary>
+            {safeClerk.enabled ? (
+              <ClerkErrorBoundary>
+                <ClerkLoginCard onSuccess={handleSuccess} />
+              </ClerkErrorBoundary>
+            ) : (
+              <LegacyEmailLoginCard
+                onSuccess={handleSuccess}
+                expectedDomain={safeClerk.expectedDomain}
+                actualHost={safeClerk.actualHost}
+              />
+            )}
 
             <div className="mt-6 flex justify-center items-center gap-2 text-[10px] font-roboto uppercase tracking-[0.22em] font-bold text-[var(--color-atelier-grafite)]/40">
               <ShieldCheck size={13} />

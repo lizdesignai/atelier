@@ -3,9 +3,10 @@
 // ⚠️ Roda em Edge Runtime — usar apenas jose (não importar lib/auth.ts que usa bcryptjs).
 
 import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import type { NextFetchEvent, NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 import { clerkMiddleware } from '@clerk/nextjs/server';
+import { checkClerkHostCompatibility } from '@/lib/identity/clerkOriginGuard';
 
 const COOKIE_NAME = 'atelier_session';
 
@@ -75,7 +76,7 @@ async function legacyProxy(request: NextRequest) {
           if (payload.type === 'session') {
             const role = payload.role as string;
             const url = request.nextUrl.clone();
-            url.pathname = role === 'client' ? '/' : role === 'contador' ? '/admin/financeiro' : '/admin/jtbd';
+            url.pathname = role === 'client' ? '/' : role === 'contador' ? '/admin/financeiro' : '/home';
             return NextResponse.redirect(url);
           }
         } catch {
@@ -135,8 +136,14 @@ async function legacyProxy(request: NextRequest) {
     // 5. Proteção de rotas por role
     const role = payload.role as string;
 
-    // Clientes não podem acessar /admin nem /tessera
-    if (role === 'client' && (pathname.startsWith('/admin') || pathname.startsWith('/tessera'))) {
+    // Clientes não podem acessar /admin, /tessera nem /home
+    if (
+      role === 'client' &&
+      (pathname.startsWith('/admin') ||
+        pathname.startsWith('/tessera') ||
+        pathname === '/home' ||
+        pathname.startsWith('/home/'))
+    ) {
       const url = request.nextUrl.clone();
       url.pathname = '/';
       return NextResponse.redirect(url);
@@ -147,7 +154,7 @@ async function legacyProxy(request: NextRequest) {
       const isFin = role === 'admin' || role === 'gestor' || role === 'contador';
       if (!isFin) {
         const url = request.nextUrl.clone();
-        url.pathname = role === 'client' ? '/' : '/admin/jtbd';
+        url.pathname = role === 'client' ? '/' : '/home';
         return NextResponse.redirect(url);
       }
     }
@@ -174,10 +181,14 @@ async function legacyProxy(request: NextRequest) {
       }
     }
 
-    // Admin/Gestor/Colaborador acessando / são redirecionados para /admin/jtbd
-    if ((role === 'admin' || role === 'gestor' || role === 'colaborador') && pathname === '/') {
+    // Admin/Gestor/Colaborador acessando / são redirecionados para /home (exceto em modo preview de cliente)
+    if (
+      (role === 'admin' || role === 'gestor' || role === 'colaborador') &&
+      pathname === '/' &&
+      !request.nextUrl.searchParams.has('previewClientId')
+    ) {
       const url = request.nextUrl.clone();
-      url.pathname = '/admin/jtbd';
+      url.pathname = '/home';
       return NextResponse.redirect(url);
     }
 
@@ -203,5 +214,16 @@ export const config = {
 // O Clerk valida e disponibiliza sua sessão; a aplicação mantém o guard legado
 // até que cada API seja migrada para o principal unificado.
 const clerkProxy = clerkMiddleware(async (_auth, request) => legacyProxy(request as NextRequest));
-export default clerkProxy;
-export const proxy = clerkProxy;
+
+export function proxy(request: NextRequest, event: NextFetchEvent) {
+  const compat = checkClerkHostCompatibility(
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    request.headers.get('x-forwarded-host') || request.headers.get('host'),
+  );
+  if (!compat.enabled) {
+    return legacyProxy(request);
+  }
+  return clerkProxy(request, event);
+}
+
+export default proxy;

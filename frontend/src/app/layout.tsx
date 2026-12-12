@@ -1,6 +1,8 @@
 // src/app/layout.tsx
+import { headers } from "next/headers";
 import localFont from "next/font/local";
-import { ClerkProvider } from '@clerk/nextjs';
+import { checkClerkHostCompatibility } from "@/lib/identity/clerkOriginGuard";
+import { SafeClerkProvider } from "@/components/auth/SafeClerkProvider";
 import "./globals.css";
 import ClientShell from "./ClientShell";
 
@@ -29,7 +31,14 @@ export const metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const reqHeaders = await headers();
+  const hostHeader = reqHeaders.get("x-forwarded-host") || reqHeaders.get("host");
+  const clerkCompat = checkClerkHostCompatibility(
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    hostHeader,
+  );
+
   return (
     <html lang="pt-BR" className={`${roboto.variable} light`} data-theme="light" suppressHydrationWarning>
       <head>
@@ -66,15 +75,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="bg-[var(--color-atelier-creme)] text-[var(--color-atelier-grafite)] font-roboto h-[100dvh] w-screen overflow-hidden flex relative selection:bg-[var(--color-veronna-navy)] selection:text-[var(--color-veronna-pedra)] transition-colors duration-500">
-        <ClerkProvider
-          signInUrl="/login"
-          signUpUrl="/login"
+        <SafeClerkProvider
+          enabled={clerkCompat.enabled}
+          expectedDomain={clerkCompat.expectedDomain}
+          actualHost={clerkCompat.actualHost}
           clerkJSUrl={process.env.NEXT_PUBLIC_CLERK_JS_URL || undefined}
         >
           <ClientShell>
             {children}
           </ClientShell>
-        </ClerkProvider>
+        </SafeClerkProvider>
       </body>
     </html>
   );

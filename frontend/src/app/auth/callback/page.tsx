@@ -5,6 +5,7 @@ import { useAuth, useClerk } from '@clerk/nextjs';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { LoginLogoMosaic } from '@/components/auth/LoginLogoMosaic';
+import { useSafeClerk } from '@/components/auth/SafeClerkProvider';
 import { queryClient } from '@/lib/queryClient';
 
 interface InternalClerkProtectBridge {
@@ -31,7 +32,7 @@ function extractErrorText(err: unknown, fallback: string): string {
   return fallback;
 }
 
-export default function ClerkCallbackPage() {
+function ClerkCallbackInner() {
   const clerk = useClerk();
   const { isLoaded, isSignedIn } = useAuth();
   const [error, setError] = useState<string | null>(null);
@@ -226,4 +227,24 @@ export default function ClerkCallbackPage() {
       </motion.div>
     </main>
   );
+}
+
+export default function ClerkCallbackPage() {
+  const safeClerk = useSafeClerk();
+
+  useEffect(() => {
+    if (!safeClerk.enabled) {
+      window.location.replace('/login');
+    }
+  }, [safeClerk.enabled]);
+
+  if (!safeClerk.enabled) {
+    return (
+      <main className="relative min-h-screen w-full overflow-hidden bg-[var(--color-atelier-creme)] flex items-center justify-center p-6 text-center">
+        <Loader2 size={24} className="animate-spin text-[var(--color-atelier-terracota)]" />
+      </main>
+    );
+  }
+
+  return <ClerkCallbackInner />;
 }
