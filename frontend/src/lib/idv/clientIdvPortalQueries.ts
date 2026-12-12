@@ -191,7 +191,6 @@ export async function loadClientIdvPortalData(params: {
         w.due_at,
         w.internal_due_at,
         w.metadata,
-        w.deliverables,
         p.nome AS owner_name,
         p.avatar_url AS owner_avatar
       FROM public.tessera_work_items w
@@ -204,7 +203,10 @@ export async function loadClientIdvPortalData(params: {
         COALESCE(NULLIF(w.metadata->>'sort_order', '')::int, 999) ASC,
         w.due_at ASC NULLS LAST,
         w.created_at ASC
-    `.catch(() => []),
+    `.catch(err => {
+      console.error('[clientIdvPortalQueries] Erro ao carregar tessera_work_items:', err);
+      return [];
+    }),
     sql`
       SELECT id, status, territories, chosen_territory_id, feedback
       FROM public.territory_evaluations

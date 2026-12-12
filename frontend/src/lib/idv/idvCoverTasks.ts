@@ -1,5 +1,6 @@
 import { IDV_STAGE_COVER_TASKS } from '@/app/admin/analytics/constants';
 import { getDb } from '@/lib/db';
+import { deliverablesOf } from '@/lib/tessera/types';
 import type { ClientIdvStageId } from './clientIdvStages';
 import { insertIdvSteps, loadRoutingMap, type IdvPipelineStep } from './idvTrailService';
 
@@ -35,8 +36,12 @@ export function extractStageCoversFromWorkItems(
     const rawStage = String(row?.metadata?.cover_stage || row?.metadata?.idv_phase || row?.stage_id || '').toLowerCase();
     if (!VALID_STAGES.has(rawStage as ClientIdvStageId)) continue;
 
-    const deliv = Array.isArray(row?.deliverables) ? row.deliverables : [];
-    const lastValid = [...deliv]
+    const directDeliv = Array.isArray(row?.deliverables)
+      ? row.deliverables.filter(d => d && typeof d.url === 'string' && d.url.trim().length > 0)
+      : [];
+    const metaDeliv = deliverablesOf(row);
+    const mergedDeliv = [...metaDeliv, ...directDeliv];
+    const lastValid = [...mergedDeliv]
       .reverse()
       .find(d => d && typeof d.url === 'string' && d.url.trim().length > 0);
     const url = lastValid?.url?.trim() || (typeof row?.metadata?.cover_url === 'string' ? row.metadata.cover_url.trim() : '');

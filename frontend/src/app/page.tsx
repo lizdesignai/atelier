@@ -185,6 +185,8 @@ function ClientIdvPortalShell() {
         onChangeTab={p.setSheetTab}
         onClose={() => p.setSheetOpen(false)}
         workItems={p.workItems}
+        currentStageId={p.currentStageId}
+        progress={p.progress}
         project={p.payload.project}
         latestDirecionamento={p.payload.signals.latestDirecionamento}
         onSelectStage={p.setSelectedStageId}

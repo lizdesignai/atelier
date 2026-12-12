@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
-  Clock,
   Compass,
   Download,
   ExternalLink,
@@ -13,13 +13,9 @@ import {
   Palette,
   X,
 } from 'lucide-react';
-import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
-import {
-  CLIENT_IDV_STAGES,
-  formatUtcShortDate,
-  type ClientIdvStageId,
-} from '@/lib/idv/clientIdvStages';
-import { resolveItemStageId, type ClientWorkItemView } from './ClientIdvStageCanvas';
+import type { ClientIdvStageId } from '@/lib/idv/clientIdvStages';
+import { ClientIdvCronogramaList } from './ClientIdvCronogramaList';
+import type { ClientWorkItemView } from './ClientIdvStageCanvas';
 
 export type MobileSheetTab = 'cronograma' | 'documentos';
 
@@ -29,6 +25,8 @@ interface ClientIdvMobileSheetsProps {
   onChangeTab: (tab: MobileSheetTab) => void;
   onClose: () => void;
   workItems: ClientWorkItemView[];
+  currentStageId: ClientIdvStageId;
+  progress: { total: number; done: number; percent: number };
   project: any;
   latestDirecionamento: any;
   onSelectStage: (stageId: ClientIdvStageId) => void;
@@ -41,6 +39,8 @@ export function ClientIdvMobileSheets({
   onChangeTab,
   onClose,
   workItems,
+  currentStageId,
+  progress,
   project,
   latestDirecionamento,
   onSelectStage,
@@ -55,12 +55,9 @@ export function ClientIdvMobileSheets({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  const groups = CLIENT_IDV_STAGES.map(stage => ({
-    stage,
-    items: workItems.filter(w => resolveItemStageId(w) === stage.id),
-  })).filter(g => g.items.length > 0);
+  if (typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div
@@ -119,74 +116,13 @@ export function ClientIdvMobileSheets({
 
             <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-5 space-y-4">
               {activeTab === 'cronograma' ? (
-                groups.length === 0 ? (
-                  <p className="text-xs text-center text-[var(--color-veronna-grafite)]/60 py-10">
-                    Cronograma detalhado sendo preparado pelo estúdio.
-                  </p>
-                ) : (
-                  groups.map(({ stage, items }) => {
-                    const done = items.filter(i => i.status_id === 'done').length;
-                    return (
-                      <div
-                        key={stage.id}
-                        className="rounded-xl border border-[var(--color-veronna-navy)]/10 overflow-hidden"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelectStage(stage.id);
-                            onClose();
-                          }}
-                          className="w-full px-4 py-2.5 bg-[#FAF7F2] flex items-center justify-between text-left cursor-pointer"
-                        >
-                          <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[var(--color-veronna-navy)]">
-                            {stage.num} · {stage.label}
-                          </span>
-                          <span className="text-[10.5px] font-semibold text-[var(--color-veronna-grafite)]/65 tabular-nums">
-                            {done}/{items.length}
-                          </span>
-                        </button>
-                        <div className="divide-y divide-[var(--color-veronna-navy)]/8">
-                          {items.map(item => {
-                            const due = formatUtcShortDate(item.due_at || item.internal_due_at);
-                            return (
-                              <div
-                                key={item.id}
-                                className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs"
-                              >
-                                <span
-                                  className={`truncate ${
-                                    item.status_id === 'done'
-                                      ? 'line-through text-[var(--color-veronna-grafite)]/50'
-                                      : 'text-[var(--color-veronna-grafite)]'
-                                  }`}
-                                >
-                                  {item.title}
-                                </span>
-                                <div className="flex items-center gap-2.5 shrink-0 text-[10.5px]">
-                                  {item.owner_name && (
-                                    <AssigneeBadge
-                                      name={item.owner_name}
-                                      avatarUrl={item.owner_avatar}
-                                      size="xs"
-                                      firstNameOnly
-                                    />
-                                  )}
-                                  {due && (
-                                    <span className="inline-flex items-center gap-1 text-[var(--color-veronna-grafite)]/55 tabular-nums">
-                                      <Clock size={10} />
-                                      {due}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })
-                )
+                <ClientIdvCronogramaList
+                  workItems={workItems}
+                  currentStageId={currentStageId}
+                  progress={progress}
+                  onSelectStage={onSelectStage}
+                  onClose={onClose}
+                />
               ) : (
                 <div className="space-y-2.5">
                   {project?.contract_url ? (
@@ -294,6 +230,7 @@ export function ClientIdvMobileSheets({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

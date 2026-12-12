@@ -109,7 +109,7 @@ describe('clientIdvStages', () => {
     });
   });
 
-  it('extrai capas verdadeiras 9:16 por etapa e oculta demandas internas de capa da visão do cliente', () => {
+  it('extrai capas verdadeiras 9:16 por etapa (deliverables direto e metadata.deliverables) e oculta demandas internas de capa', () => {
     const items = [
       {
         title: 'Capa Editorial 01 · Descoberta (9:16)',
@@ -118,10 +118,23 @@ describe('clientIdvStages', () => {
         deliverables: [{ label: 'Capa', url: 'https://cdn.example.com/capa-01.jpg' }],
       },
       {
+        title: 'Capa Editorial 02 · Direcionamento (9:16)',
+        stage_id: 'define',
+        metadata: {
+          idv_cover: true,
+          cover_stage: 'define',
+          deliverables: [{ label: 'Capa 02', url: 'https://cdn.example.com/capa-02.jpg' }],
+        },
+      },
+      {
         title: 'Capa Editorial 03 · Criação (9:16)',
         stage_id: 'develop',
-        metadata: { idv_cover: true, cover_stage: 'develop' },
-        deliverables: [],
+        metadata: { idv_cover: true, cover_stage: 'develop', cover_url: 'https://cdn.example.com/capa-03.jpg' },
+      },
+      {
+        title: 'Capa Editorial 04 · Apresentação (9:16)',
+        stage_id: 'present',
+        metadata: { idv_cover: true, cover_stage: 'present' },
       },
       {
         title: 'Reunião de Briefing',
@@ -133,6 +146,8 @@ describe('clientIdvStages', () => {
 
     expect(extractStageCoversFromWorkItems(items)).toEqual({
       discover: 'https://cdn.example.com/capa-01.jpg',
+      define: 'https://cdn.example.com/capa-02.jpg',
+      develop: 'https://cdn.example.com/capa-03.jpg',
     });
     expect(items.filter(i => !isInternalIdvCoverItem(i))).toHaveLength(1);
   });
