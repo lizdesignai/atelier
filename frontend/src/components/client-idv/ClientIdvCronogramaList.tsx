@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
-import { CheckCircle2, Clock } from 'lucide-react';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, CheckCircle2, ChevronDown, Clock } from 'lucide-react';
 import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import {
   CLIENT_IDV_STAGES,
@@ -66,6 +67,16 @@ export function ClientIdvCronogramaList({
     items: workItems.filter(w => resolveItemStageId(w) === stage.id),
   })).filter(g => g.items.length > 0);
 
+  const [openStages, setOpenStages] = useState<Record<string, boolean>>(() => {
+    const hasCurrent = groups.some(g => g.stage.id === currentStageId);
+    const initialId = hasCurrent ? currentStageId : groups[0]?.stage.id;
+    return initialId ? { [initialId]: true } : {};
+  });
+
+  const toggleStage = (stageId: ClientIdvStageId) => {
+    setOpenStages(prev => ({ ...prev, [stageId]: !prev[stageId] }));
+  };
+
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-[var(--color-veronna-navy)]/12 bg-[#FAF7F2] p-4 space-y-2.5">
@@ -110,6 +121,8 @@ export function ClientIdvCronogramaList({
                 ? { label: 'Atual', cls: 'bg-[var(--color-veronna-navy)] text-white' }
                 : { label: 'Próxima', cls: 'bg-white text-[var(--color-veronna-grafite)]/60 border border-[var(--color-veronna-navy)]/10' };
 
+          const isOpen = Boolean(openStages[stage.id]);
+
           return (
             <div
               key={stage.id}
@@ -121,10 +134,8 @@ export function ClientIdvCronogramaList({
             >
               <button
                 type="button"
-                onClick={() => {
-                  onSelectStage(stage.id);
-                  onClose();
-                }}
+                aria-expanded={isOpen}
+                onClick={() => toggleStage(stage.id)}
                 className="w-full px-4 py-2.5 bg-[#FAF7F2] flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[#F3EEE6] transition-colors"
               >
                 <div className="flex items-center gap-2 min-w-0">
@@ -135,64 +146,96 @@ export function ClientIdvCronogramaList({
                     {stagePill.label}
                   </span>
                 </div>
-                <span className="text-[10.5px] font-semibold text-[var(--color-veronna-grafite)]/65 tabular-nums shrink-0">
-                  {done}/{items.length}
-                </span>
+                <div className="flex items-center gap-2 shrink-0 text-[var(--color-veronna-grafite)]/65">
+                  <span className="text-[10.5px] font-semibold tabular-nums">
+                    {done}/{items.length}
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                  />
+                </div>
               </button>
 
-              <div className="divide-y divide-[var(--color-veronna-navy)]/8">
-                {items.map(item => {
-                  const due = formatUtcShortDate(item.due_at || item.internal_due_at);
-                  const st = ITEM_STATUS_UI[item.status_id] || ITEM_STATUS_UI.ready;
-                  const isDone = item.status_id === 'done';
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden border-t border-[var(--color-veronna-navy)]/8"
+                  >
+                    <div className="divide-y divide-[var(--color-veronna-navy)]/8">
+                      {items.map(item => {
+                        const due = formatUtcShortDate(item.due_at || item.internal_due_at);
+                        const st = ITEM_STATUS_UI[item.status_id] || ITEM_STATUS_UI.ready;
+                        const isDone = item.status_id === 'done';
 
-                  return (
-                    <div
-                      key={item.id}
-                      className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {isDone ? (
-                          <CheckCircle2 size={14} className="text-[#1F513F] shrink-0" />
-                        ) : (
-                          <span className={`w-2 h-2 rounded-full shrink-0 ${st.dotCls}`} />
-                        )}
-                        <div className="min-w-0">
-                          <span
-                            className={`block truncate ${
-                              isDone
-                                ? 'line-through text-[var(--color-veronna-grafite)]/50'
-                                : 'text-[var(--color-veronna-grafite)] font-medium'
-                            }`}
+                        return (
+                          <div
+                            key={item.id}
+                            className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs"
                           >
-                            {item.title}
-                          </span>
-                          <span className={`block text-[9.5px] font-semibold uppercase tracking-wider ${st.textCls}`}>
-                            {st.label}
-                          </span>
-                        </div>
-                      </div>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {isDone ? (
+                                <CheckCircle2 size={14} className="text-[#1F513F] shrink-0" />
+                              ) : (
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${st.dotCls}`} />
+                              )}
+                              <div className="min-w-0">
+                                <span
+                                  className={`block truncate ${
+                                    isDone
+                                      ? 'line-through text-[var(--color-veronna-grafite)]/50'
+                                      : 'text-[var(--color-veronna-grafite)] font-medium'
+                                  }`}
+                                >
+                                  {item.title}
+                                </span>
+                                <span className={`block text-[9.5px] font-semibold uppercase tracking-wider ${st.textCls}`}>
+                                  {st.label}
+                                </span>
+                              </div>
+                            </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0 text-[10.5px]">
-                        {item.owner_name && (
-                          <AssigneeBadge
-                            name={item.owner_name}
-                            avatarUrl={item.owner_avatar}
-                            size="xs"
-                            firstNameOnly
-                          />
-                        )}
-                        {due && (
-                          <span className="inline-flex items-center gap-1 text-[var(--color-veronna-grafite)]/55 tabular-nums">
-                            <Clock size={10} />
-                            {due}
-                          </span>
-                        )}
-                      </div>
+                            <div className="flex items-center gap-2.5 shrink-0 text-[10.5px]">
+                              {item.owner_name && (
+                                <AssigneeBadge
+                                  name={item.owner_name}
+                                  avatarUrl={item.owner_avatar}
+                                  size="xs"
+                                  firstNameOnly
+                                />
+                              )}
+                              {due && (
+                                <span className="inline-flex items-center gap-1 text-[var(--color-veronna-grafite)]/55 tabular-nums">
+                                  <Clock size={10} />
+                                  {due}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
-              </div>
+
+                    <div className="px-4 py-2 bg-[#FAF7F2]/60 border-t border-[var(--color-veronna-navy)]/8 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectStage(stage.id);
+                          onClose();
+                        }}
+                        className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)] hover:underline underline-offset-4 cursor-pointer"
+                      >
+                        <span>Abrir capa do capítulo</span>
+                        <ArrowRight size={11} />
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           );
         })
