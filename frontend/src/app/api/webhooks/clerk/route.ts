@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyWebhook } from '@clerk/nextjs/webhooks';
 import { getDb } from '@/lib/db';
+import { syncClerkUserWebhookEvent } from '@/lib/identity/profileSync';
 
 /** Webhook assinado do Clerk. Eventos são guardados de forma idempotente. */
 export async function POST(request: NextRequest) {
@@ -23,6 +24,13 @@ export async function POST(request: NextRequest) {
       VALUES (${svixId}, ${event.type}, ${clerkUserId}, to_timestamp(${eventSeconds}), NOW(), ${JSON.stringify(data || {})}::jsonb)
       ON CONFLICT (svix_id) DO NOTHING
     `;
+
+    try {
+      await syncClerkUserWebhookEvent(event.type, data);
+    } catch (syncError) {
+      console.error('[Clerk Webhook] Falha ao sincronizar perfil:', syncError);
+    }
+
     return NextResponse.json({ received: true });
   } catch {
     return NextResponse.json({ error: 'Assinatura do webhook inválida.' }, { status: 400 });

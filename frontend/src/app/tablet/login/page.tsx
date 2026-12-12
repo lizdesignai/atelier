@@ -1,3 +1,1 @@
-export default function LoginTabletPage() {
-  return <div>TABLET View: /login</div>;
-}
+export { default } from '@/app/login/page';

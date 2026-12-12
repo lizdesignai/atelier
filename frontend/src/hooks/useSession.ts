@@ -20,10 +20,16 @@ export interface SessionUser {
   nif?: string;
   endereco?: string;
   created_at?: string;
+  productType?: 'instagram' | 'mapa' | 'idv' | 'open';
+  hasActiveProduct?: boolean;
+  redirectUrl?: string;
 }
 
 interface SessionData {
   user: SessionUser;
+  hasActiveProduct?: boolean;
+  productType?: 'instagram' | 'mapa' | 'idv' | 'open';
+  redirectUrl?: string;
 }
 
 export function useSession() {

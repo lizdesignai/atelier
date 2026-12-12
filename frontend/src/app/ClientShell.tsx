@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import dynamic from "next/dynamic";
 
@@ -95,8 +96,10 @@ function AtelierPreloader() {
 export default function ClientShell({ children }: { children: React.ReactNode }) {
   const [isInitializing, setIsInitializing] = useState(true);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [hasActiveProduct, setHasActiveProduct] = useState<boolean>(true);
   const [isSidebarHidden, setIsSidebarHidden] = useState(false);
-  
+
+  const clerk = useClerk();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -142,7 +145,9 @@ export default function ClientShell({ children }: { children: React.ReactNode })
 
         const { user } = data;
         const role = user?.role || 'client';
+        const activeProd = Boolean(data.hasActiveProduct ?? user?.hasActiveProduct ?? true);
         setUserRole(role);
+        setHasActiveProduct(activeProd);
 
         // Bloqueio rigoroso de rota para contadora: apenas Bills & Payments e Comunidade
         if (role === 'contador' && !isAuthenticationRoute && !isContadorRouteAllowed(pathname)) {
@@ -150,11 +155,21 @@ export default function ClientShell({ children }: { children: React.ReactNode })
           return;
         }
 
+        // Atelier Aberto: cliente sem produto ativo não entra em / ou /cockpit — vai para /agenda
+        if (
+          role === 'client' &&
+          !activeProd &&
+          (pathname === '/' || pathname === '/cockpit' || pathname.startsWith('/cockpit/'))
+        ) {
+          router.replace('/agenda');
+          return;
+        }
+
         // Sincronizar autoritativamente o cache de sessão do React Query
         queryClient.setQueryData(["session"], data);
 
         if (isAuthenticationRoute) {
-          const destination = data.redirectUrl || data.user?.redirectUrl || (role === "client" ? "/" : role === "contador" ? "/admin/financeiro" : "/admin/jtbd");
+          const destination = data.redirectUrl || data.user?.redirectUrl || (role === "client" ? (activeProd ? "/" : "/agenda") : role === "contador" ? "/admin/financeiro" : "/admin/jtbd");
           window.location.href = destination;
           return;
         }
@@ -183,8 +198,11 @@ export default function ClientShell({ children }: { children: React.ReactNode })
       try {
         await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
       } catch {}
+      try {
+        await clerk.signOut();
+      } catch {}
       window.location.href = "/login";
-    }, 800);
+    }, 600);
   };
 
   return (
@@ -193,7 +211,9 @@ export default function ClientShell({ children }: { children: React.ReactNode })
         <GlobalToast />
         
         {!isAuthenticationRoute && !isInitializing && userRole && <InstagramClientNavPill />}
-        {!isAuthenticationRoute && !isInitializing && userRole && <ClientProjectChatWidget />}
+        {!isAuthenticationRoute && !isInitializing && userRole && !(userRole === 'client' && !hasActiveProduct) && (
+          <ClientProjectChatWidget />
+        )}
 
         <div className="flex flex-1 w-full h-full relative">
           <VeronnaAmbientBackground />

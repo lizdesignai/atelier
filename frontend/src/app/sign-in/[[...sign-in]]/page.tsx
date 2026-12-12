@@ -1,7 +1,5 @@
-'use client';
-
-import { SignIn } from '@clerk/nextjs';
+import { redirect } from 'next/navigation';
 
 export default function ClerkSignInPage() {
-  return <SignIn forceRedirectUrl="/auth/callback" signUpUrl="/sign-up" />;
+  redirect('/login');
 }

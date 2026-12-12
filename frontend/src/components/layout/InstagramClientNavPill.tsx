@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Briefcase,
   CalendarDays,
+  Compass,
   Crosshair,
   FileText,
   Globe2,
@@ -21,7 +22,8 @@ import { useProfile } from '../../hooks/useProfile';
 import { useProjects } from '../../hooks/useProjects';
 import { useSession } from '../../hooks/useSession';
 import { supabase } from '../../lib/supabase';
-import { getProductTypeFromProject } from '@/lib/productHelper';
+import { isBookingActive } from '@/lib/featureFlags';
+import { getProductTypeFromProject, hasActiveStudioProduct } from '@/lib/productHelper';
 
 interface DockNavItem {
   id: string;
@@ -132,6 +134,11 @@ export default function InstagramClientNavPill() {
 
     if (!isClient) return [];
 
+    const hasActiveProduct =
+      session?.hasActiveProduct ??
+      session?.user?.hasActiveProduct ??
+      hasActiveStudioProduct(projects);
+
     const project =
       projects?.find((p: any) => p.client_id === session?.user?.id && p.status === 'active') ||
       projects?.find((p: any) => p.client_id === session?.user?.id) ||
@@ -141,12 +148,10 @@ export default function InstagramClientNavPill() {
     const clientFirstName = rawName.trim().split(' ')[0] || 'Projeto';
     const isIdv = productType === 'idv';
     const homePath = isIdv ? '/' : '/cockpit';
-    const isBookingEnabled = ['true', '1', 'yes', 'on'].includes(
-      (process.env.NEXT_PUBLIC_BOOKING_V1 || '').toLowerCase(),
-    );
+    const bookingEnabled = isBookingActive();
 
     return [
-      ...(isBookingEnabled
+      ...(hasActiveProduct
         ? [
             {
               id: 'home',
@@ -157,13 +162,17 @@ export default function InstagramClientNavPill() {
             },
           ]
         : []),
-      {
-        id: 'agenda',
-        href: '/agenda',
-        label: 'Agenda',
-        icon: CalendarDays,
-        active: pathname === '/agenda' || pathname.startsWith('/agenda/'),
-      },
+      ...(bookingEnabled
+        ? [
+            {
+              id: 'agenda',
+              href: '/agenda',
+              label: 'Agenda',
+              icon: CalendarDays,
+              active: pathname === '/agenda' || pathname.startsWith('/agenda/'),
+            },
+          ]
+        : []),
       {
         id: 'veneto',
         href: '/comunidade',
@@ -171,10 +180,23 @@ export default function InstagramClientNavPill() {
         icon: Globe2,
         active: pathname.startsWith('/comunidade'),
       },
+      {
+        id: 'mapa',
+        href: '/mapa',
+        label: 'O Mapa',
+        icon: Compass,
+        active: pathname === '/mapa' || pathname.startsWith('/mapa/'),
+      },
     ];
-  }, [isContador, isTeamMember, isManagerOrAdmin, isClient, pathname, globalUnreadCount, projects, session?.user?.id, profile]);
+  }, [isContador, isTeamMember, isManagerOrAdmin, isClient, pathname, globalUnreadCount, projects, session, profile]);
 
-  if (pathname === '/login' || !mounted || typeof document === 'undefined' || !userRole || navItems.length === 0) {
+  const isAuthPage =
+    pathname === '/login' ||
+    pathname.startsWith('/sign-in') ||
+    pathname.startsWith('/sign-up') ||
+    pathname.startsWith('/auth/callback');
+
+  if (isAuthPage || !mounted || typeof document === 'undefined' || !userRole || navItems.length === 0) {
     return null;
   }
 

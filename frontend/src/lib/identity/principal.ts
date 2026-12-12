@@ -5,12 +5,14 @@ import { cookies } from 'next/headers';
 import { getDb } from '@/lib/db';
 import { COOKIE_NAME, verifyToken } from '@/lib/auth';
 import { isClerkClientAuthEnabled } from '@/lib/featureFlags';
+import { extractClerkIdentity, mergeProfileWithClerk } from './profileSync';
 import type { AppPrincipal } from './types';
 
 type ProfileRow = {
   id: string;
   email: string;
   nome: string | null;
+  avatar_url?: string | null;
   role: AppPrincipal['role'];
 };
 
@@ -29,9 +31,9 @@ function toPrincipal(profile: ProfileRow, clerkUserId: string): AppPrincipal {
 }
 
 /**
- * Resolve uma sessão Clerk para o perfil interno. A ligação por e-mail só é
- * automática quando o e-mail do Clerk está verificado, existe exatamente um
- * cliente legado elegível e ele ainda não pertence a outro usuário Clerk.
+ * Resolve uma sessão Clerk para o perfil interno.
+ * Sincroniza todas as roles existentes (clientes, colaboradores, gestores, admins e contadora)
+ * por e-mail verificado, mantendo prioridade para foto e dados já salvos no Atelier.
  */
 export async function resolveClerkPrincipal(): Promise<ClerkProfileResolution | null> {
   if (!isClerkClientAuthEnabled()) return null;
@@ -40,27 +42,40 @@ export async function resolveClerkPrincipal(): Promise<ClerkProfileResolution | 
   if (!userId) return null;
 
   const user = await currentUser();
-  const primaryEmail = user?.primaryEmailAddress;
-  const email = primaryEmail?.emailAddress?.trim().toLowerCase();
-  const verified = (primaryEmail as any)?.verification?.status === 'verified';
-  if (!email || !verified) return { kind: 'link_required', reason: 'unverified_email' };
+  if (!user) return null;
 
+  const clerkIdentity = extractClerkIdentity(user);
+  if (!clerkIdentity.primaryEmail || clerkIdentity.verifiedEmails.length === 0) {
+    return { kind: 'link_required', reason: 'unverified_email' };
+  }
+
+  const email = clerkIdentity.primaryEmail;
   const sql = getDb();
   const linked = await sql`
-    SELECT id, email, nome, role
+    SELECT id, email, nome, avatar_url, role
     FROM profiles
     WHERE clerk_user_id = ${userId}
     LIMIT 1
   ` as ProfileRow[];
+
   if (linked[0]) {
-    return { kind: 'resolved', principal: toPrincipal(linked[0], userId), created: false, linked: false };
+    const existing = linked[0];
+    const merged = mergeProfileWithClerk(existing, clerkIdentity);
+    if (merged.changed) {
+      await sql`
+        UPDATE profiles
+        SET nome = COALESCE(NULLIF(TRIM(nome), ''), ${merged.nextNome}),
+            avatar_url = COALESCE(NULLIF(TRIM(avatar_url), ''), ${merged.nextAvatarUrl})
+        WHERE id = ${existing.id}
+      `;
+    }
+    return { kind: 'resolved', principal: toPrincipal(existing, userId), created: false, linked: false };
   }
 
   const candidates = await sql`
-    SELECT id, email, nome, role
+    SELECT id, email, nome, avatar_url, role
     FROM profiles
-    WHERE LOWER(TRIM(email)) = ${email}
-      AND role = 'client'
+    WHERE LOWER(TRIM(email)) = ANY(${clerkIdentity.verifiedEmails})
       AND clerk_user_id IS NULL
     LIMIT 2
   ` as ProfileRow[];
@@ -69,14 +84,17 @@ export async function resolveClerkPrincipal(): Promise<ClerkProfileResolution | 
 
   if (candidates.length === 1) {
     const legacy = candidates[0];
+    const merged = mergeProfileWithClerk(legacy, clerkIdentity);
     const claimed = await sql`
       UPDATE profiles
       SET clerk_user_id = ${userId},
           auth_provider = 'dual',
-          identity_linked_at = NOW()
+          identity_linked_at = NOW(),
+          nome = COALESCE(NULLIF(TRIM(nome), ''), ${merged.nextNome}),
+          avatar_url = COALESCE(NULLIF(TRIM(avatar_url), ''), ${merged.nextAvatarUrl})
       WHERE id = ${legacy.id}
         AND clerk_user_id IS NULL
-      RETURNING id, email, nome, role
+      RETURNING id, email, nome, avatar_url, role
     ` as ProfileRow[];
 
     if (!claimed[0]) return { kind: 'link_required', reason: 'already_linked' };
@@ -89,16 +107,17 @@ export async function resolveClerkPrincipal(): Promise<ClerkProfileResolution | 
     return { kind: 'resolved', principal: toPrincipal(claimed[0], userId), created: false, linked: true };
   }
 
-  // Um usuário Clerk novo ganha um perfil prospect, sem projetos ou permissões extras.
+  // Novo usuário entra no Atelier Aberto (role client, sem produto ativo ainda) herdando foto e nome do Clerk.
+  const fallbackName = clerkIdentity.fullName || email.split('@')[0];
   const created = await sql`
-    INSERT INTO profiles (id, email, nome, role, status, clerk_user_id, auth_provider, identity_linked_at)
-    VALUES (gen_random_uuid(), ${email}, ${user?.fullName || email.split('@')[0]}, 'client', 'active', ${userId}, 'clerk', NOW())
-    RETURNING id, email, nome, role
+    INSERT INTO profiles (id, email, nome, role, status, avatar_url, clerk_user_id, auth_provider, identity_linked_at)
+    VALUES (gen_random_uuid(), ${email}, ${fallbackName}, 'client', 'active', ${clerkIdentity.imageUrl}, ${userId}, 'clerk', NOW())
+    RETURNING id, email, nome, avatar_url, role
   ` as ProfileRow[];
 
   await sql`
     INSERT INTO identity_links (profile_id, clerk_user_id, verified_email, link_source, status)
-    VALUES (${created[0].id}, ${userId}, ${email}, 'webhook', 'active')
+    VALUES (${created[0].id}, ${userId}, ${email}, 'verified_claim', 'active')
     ON CONFLICT DO NOTHING
   `;
   return { kind: 'resolved', principal: toPrincipal(created[0], userId), created: true, linked: true };

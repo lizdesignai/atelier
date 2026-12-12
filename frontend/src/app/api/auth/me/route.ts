@@ -1,51 +1,59 @@
 // GET /api/auth/me
-// Retorna dados do usuário autenticado a partir do cookie JWT.
+// Retorna dados do usuário autenticado via cookie JWT ou auto-bridge Clerk.
 
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { getDb } from '@/lib/db';
-import { verifyToken, COOKIE_NAME } from '@/lib/auth';
-import { getProductTypeFromProject, getProductRedirectUrl, ProductType } from '@/lib/productHelper';
+import { verifyToken, generateToken, COOKIE_NAME, getSessionCookieOptions } from '@/lib/auth';
+import { resolveClerkPrincipal } from '@/lib/identity/principal';
+import { resolvePostLoginDestination } from '@/lib/productHelper';
 
 export async function GET() {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get(COOKIE_NAME)?.value;
 
-    if (!token) {
+    let profileId: string | null = null;
+    let mintedToken: string | null = null;
+
+    if (token) {
+      try {
+        const payload = await verifyToken(token);
+        if (payload.type === 'session' && payload.sub) {
+          profileId = payload.sub;
+        }
+      } catch {
+        profileId = null;
+      }
+    }
+
+    // Auto-bridge: se sessão Clerk estiver ativa no servidor sem cookie válido, sincroniza e emite o cookie.
+    if (!profileId) {
+      const resolution = await resolveClerkPrincipal();
+      if (resolution?.kind === 'resolved') {
+        profileId = resolution.principal.profileId;
+        mintedToken = await generateToken({
+          sub: resolution.principal.profileId,
+          email: resolution.principal.email,
+          role: resolution.principal.role,
+        });
+      }
+    }
+
+    if (!profileId) {
       return NextResponse.json(
         { authenticated: false, error: 'Não autenticado.' },
         { status: 200 }
       );
     }
 
-    // Verificar e decodificar JWT
-    let payload;
-    try {
-      payload = await verifyToken(token);
-    } catch {
-      return NextResponse.json(
-        { authenticated: false, error: 'Sessão expirada ou inválida.' },
-        { status: 200 }
-      );
-    }
-
-    // Rejeitar tokens MFA pendentes (não são sessões completas)
-    if (payload.type !== 'session') {
-      return NextResponse.json(
-        { authenticated: false, error: 'Sessão incompleta.' },
-        { status: 200 }
-      );
-    }
-
-    // Buscar perfil atualizado do banco
     const sql = getDb();
     const users = await sql`
-      SELECT id, email, nome, role, avatar_url, empresa, cargo, 
+      SELECT id, email, nome, role, avatar_url, empresa, cargo,
              mfa_enabled, current_status, instagram, skills,
              cover_url, nif, endereco, created_at
       FROM profiles
-      WHERE id = ${payload.sub}
+      WHERE id = ${profileId}
       LIMIT 1
     `;
 
@@ -57,33 +65,24 @@ export async function GET() {
     }
 
     const user = users[0];
-
-    let redirectUrl = '/';
-    let productType: ProductType = 'idv';
-    let activeProject = null;
-
+    let activeProjects: any[] = [];
     if (user.role === 'client') {
-      const activeProjects = await sql`
+      activeProjects = await sql`
         SELECT * FROM projects
         WHERE client_id = ${user.id}
-        AND status IN ('active', 'delivered', 'completed')
+          AND status IN ('active', 'delivered', 'completed')
         ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, created_at DESC
-        LIMIT 1
       `;
-      activeProject = activeProjects[0] || null;
-      productType = getProductTypeFromProject(activeProject);
-      redirectUrl = getProductRedirectUrl(productType);
-    } else if (user.role === 'contador') {
-      redirectUrl = '/admin/financeiro';
-    } else {
-      redirectUrl = '/admin/jtbd';
     }
 
-    return NextResponse.json({
+    const destination = resolvePostLoginDestination(user.role, activeProjects);
+
+    const response = NextResponse.json({
       authenticated: true,
-      redirectUrl,
-      productType,
-      activeProject,
+      redirectUrl: destination.redirectUrl,
+      productType: destination.productType,
+      hasActiveProduct: destination.hasActiveProduct,
+      activeProject: destination.activeProject,
       user: {
         id: user.id,
         email: user.email,
@@ -100,10 +99,17 @@ export async function GET() {
         nif: user.nif,
         endereco: user.endereco,
         created_at: user.created_at,
-        productType,
-        redirectUrl,
+        productType: destination.productType,
+        hasActiveProduct: destination.hasActiveProduct,
+        redirectUrl: destination.redirectUrl,
       },
     });
+
+    if (mintedToken) {
+      response.cookies.set(COOKIE_NAME, mintedToken, getSessionCookieOptions());
+    }
+
+    return response;
   } catch (error: any) {
     console.error('[Auth Me] Erro:', error);
     return NextResponse.json(
@@ -112,4 +118,3 @@ export async function GET() {
     );
   }
 }
-
