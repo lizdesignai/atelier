@@ -47,13 +47,11 @@ function parseOptionalIsoDate(raw: unknown): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-export function sanitizeSlidePayload(raw: unknown): {
-  ok: true;
-  data: SanitizedSlideInput;
-} | {
-  ok: false;
-  error: string;
-} {
+export type SanitizeSlideResult =
+  | { ok: true; data: SanitizedSlideInput; error?: undefined }
+  | { ok: false; data?: undefined; error: string };
+
+export function sanitizeSlidePayload(raw: unknown): SanitizeSlideResult {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const title = cleanText(obj.title, 120);
   if (!title) {

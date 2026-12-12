@@ -40,8 +40,8 @@ export async function PATCH(
 
     const merged = { ...existing, ...(body as Record<string, unknown>) };
     const parsed = sanitizeSlidePayload(merged);
-    if (!parsed.ok) {
-      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    if (!parsed.ok || !parsed.data) {
+      return NextResponse.json({ error: parsed.error || 'Dados inválidos.' }, { status: 400 });
     }
     const d = parsed.data;
 

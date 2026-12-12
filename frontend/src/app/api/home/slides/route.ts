@@ -44,8 +44,8 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => null);
     const parsed = sanitizeSlidePayload(body);
-    if (!parsed.ok) {
-      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    if (!parsed.ok || !parsed.data) {
+      return NextResponse.json({ error: parsed.error || 'Dados inválidos.' }, { status: 400 });
     }
 
     const sql = getDb();
