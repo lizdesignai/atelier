@@ -142,7 +142,7 @@ export default function MobileSidebar({ userRole, handleLogout }: { userRole: st
     { href: '/comunidade', icon: <Globe2 size={20} strokeWidth={1.5} />, label: 'Vêneto' }
   ] : isTeamMember ? [
     { href: '/admin/jtbd', icon: <Crosshair size={20} strokeWidth={1.5} />, label: 'Focus' },
-    { href: '/admin/gerenciamento', icon: <Compass size={20} strokeWidth={1.5} />, label: 'Presença' },
+    { href: '/admin/gerenciamento', icon: <Compass size={20} strokeWidth={1.5} />, label: 'Gestão de Marca' },
     { href: '/admin/projetos', icon: <FolderKanban size={20} strokeWidth={1.5} />, label: 'Studio Veronna' },
     { href: '/admin/fio', icon: <MessageCircle size={20} strokeWidth={1.5} />, label: 'Sintonia', badge: globalUnreadCount },
     { href: '/comunidade', icon: <Globe2 size={20} strokeWidth={1.5} />, label: 'Vêneto' },

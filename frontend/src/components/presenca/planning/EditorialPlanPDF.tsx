@@ -97,7 +97,7 @@ export function EditorialPlanPDF({
         })}
 
         <Text style={styles.footer} fixed>
-          Studio Veronna · Presença · Planejamento Editorial
+          Studio Veronna · Gestão de Marca · Planejamento Editorial
         </Text>
       </Page>
     </Document>

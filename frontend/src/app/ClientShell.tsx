@@ -109,7 +109,10 @@ export default function ClientShell({ children }: { children: React.ReactNode })
   const isViewportLockedRoute =
     pathname === "/" ||
     pathname === "/admin/projetos" ||
-    pathname.startsWith("/admin/projetos/");
+    pathname.startsWith("/admin/projetos/") ||
+    pathname === "/admin/jtbd" ||
+    pathname.startsWith("/admin/jtbd/") ||
+    pathname === "/tessera/focus";
 
   useEffect(() => {
     let timer: NodeJS.Timeout;

@@ -54,7 +54,7 @@ export function PresencaWorkspaceHeader({
   const [confirmPause, setConfirmPause] = useState(false);
 
   const clientDisplayName =
-    currentProject.profiles?.nome || currentProject.profiles?.empresa || 'Cliente Presença';
+    currentProject.profiles?.nome || currentProject.profiles?.empresa || 'Cliente Gestão de Marca';
   const clientCompany = currentProject.profiles?.empresa;
   const clientInstagram = currentProject.profiles?.instagram;
   const avatarUrl = getSafeAvatarUrl(currentProject.profiles?.avatar_url || currentProject.igProfile?.avatar_url);
@@ -93,7 +93,7 @@ export function PresencaWorkspaceHeader({
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-roboto font-bold uppercase tracking-[0.22em]">
               <span className="w-5 h-[1px] bg-[var(--color-veronna-bordo)]" />
-              <span className="text-[var(--color-veronna-navy)]">Direção de Presença</span>
+              <span className="text-[var(--color-veronna-navy)]">Direção de Gestão de Marca</span>
               <span className="text-[var(--color-veronna-navy)]/25">·</span>
               <span className={isPaused ? 'text-[var(--color-veronna-bordo)]' : 'text-[#1F513F]'}>
                 {isPaused ? 'Contrato Pausado' : 'Contrato Ativo'}
@@ -281,7 +281,7 @@ export function PresencaWorkspaceHeader({
       </div>
 
       {/* Navegação Segmentada (Síntese & Aprendizado exibida apenas com dados coletados) */}
-      <nav aria-label="Áreas do Presença" className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-full bg-white border border-[var(--color-veronna-navy)]/10 w-fit shadow-[0_6px_20px_rgba(20,44,72,0.03)]">
+      <nav aria-label="Áreas de Gestão de Marca" className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-full bg-white border border-[var(--color-veronna-navy)]/10 w-fit shadow-[0_6px_20px_rgba(20,44,72,0.03)]">
         {WORKSPACE_TABS.filter(tab => (tab.id === 'desempenho' ? hasSynthesisData : true)).map(tab => {
           const active = activeTab === tab.id;
           return (

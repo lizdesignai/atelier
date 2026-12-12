@@ -1,139 +1,29 @@
-"use client";
+// src/app/admin/task/[taskId]/page.tsx
+'use client';
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { supabase } from "../../../../lib/supabase";
-import TaskCard from "../../jtbd/components/TaskCard";
-import { Loader2, ArrowLeft } from "lucide-react";
-import { NotificationEngine } from "../../../../lib/NotificationEngine";
+import { useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
 
-const showToast = (message: string) => {
-  window.dispatchEvent(new CustomEvent("showToast", { detail: message }));
-};
-
-export default function ViewTaskPage() {
+export default function ViewTaskRedirectPage() {
   const params = useParams();
   const router = useRouter();
-  const taskId = params.taskId as string;
-  
-  const [task, setTask] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const taskId = String(params?.taskId || '');
 
   useEffect(() => {
-    fetchTask();
-  }, [taskId]);
-
-  const fetchTask = async () => {
-    setIsLoading(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      let profile = null;
-      if (session) {
-        const { data } = await supabase.from("profiles").select("*").eq("id", session.user.id).single();
-        profile = data;
-      } else {
-        // Fallback for guest viewing if necessary
-        profile = { id: 'guest', nome: 'Colaborador (Convidado)', role: 'colaborador' };
-      }
-      
-      setCurrentUser(profile);
-
-      // Fetch task with full relations exactly like JTBDPage
-      const { data, error } = await supabase
-        .from('tasks')
-        .select('*, projects(type, client_id, profiles(id, nome, avatar_url)), agency_subclients(id, name, trello_url), social_posts(image_url, status, created_at)')
-        .eq('id', taskId)
-        .single();
-
-      if (error) throw error;
-      setTask(data);
-    } catch (err) {
-      console.error(err);
-      showToast("Erro ao carregar a tarefa.");
-    } finally {
-      setIsLoading(false);
+    if (taskId) {
+      router.replace(`/admin/jtbd?task=${encodeURIComponent(taskId)}`);
+    } else {
+      router.replace('/admin/jtbd');
     }
-  };
-
-  const handleTaskStatusUpdate = async (taskId: string, finalStatus: string, updatedTask?: any) => {
-    try {
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "https://atelier-zwlt.onrender.com";
-      
-      const payload: any = { 
-        requestedStatus: finalStatus, 
-        task: updatedTask || task,
-        userId: currentUser?.id,
-        collaboratorName: currentUser?.nome?.split(' ')[0] || 'Desconhecido'
-      };
-
-      const response = await fetch(`/api/tasks/${taskId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      if (!response.ok) {
-        throw new Error("Erro ao atualizar status");
-      }
-
-      const { data } = await response.json();
-      setTask(data);
-      
-      if (finalStatus === 'in_progress') {
-         showToast("Tarefa iniciada!");
-      } else if (finalStatus === 'review') {
-         showToast("Tarefa enviada para revisão!");
-         router.push("/admin/jtbd");
-      } else if (finalStatus === 'completed' || finalStatus === 'pending_client_approval') {
-         showToast("Tarefa Aprovada com sucesso!");
-         router.push("/admin/jtbd");
-      }
-
-    } catch (error) {
-      console.error(error);
-      showToast("Erro de comunicação com o servidor.");
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-[var(--color-atelier-bg)]">
-        <Loader2 className="animate-spin text-[var(--color-atelier-terracota)]" size={40} />
-      </div>
-    );
-  }
-
-  if (!task) {
-    return (
-      <div className="flex flex-col h-screen w-full items-center justify-center bg-[var(--color-atelier-bg)] p-6 text-center">
-        <p className="text-gray-500 mb-4">Tarefa não encontrada.</p>
-        <button onClick={() => router.push("/admin/jtbd")} className="px-4 py-2 bg-black text-white rounded-lg">Voltar ao Cockpit</button>
-      </div>
-    );
-  }
+  }, [taskId, router]);
 
   return (
-    <div className="min-h-screen bg-[var(--color-atelier-bg)] flex justify-center pb-20 px-4 sm:px-8">
-      <div className="w-full max-w-5xl py-4 flex flex-col mt-4">
-        <button onClick={() => router.push("/admin/jtbd")} className="flex items-center gap-2 text-[var(--color-atelier-grafite)]/60 font-bold mb-6 w-max uppercase text-[10px] tracking-widest hover:text-black transition-colors">
-          <ArrowLeft size={14} /> Voltar ao Cockpit
-        </button>
-        <div className="w-full">
-          <TaskCard
-            task={task}
-            isAdmin={currentUser?.role === 'admin' || currentUser?.role === 'gestor'}
-            isReview={false}
-            onAction={(newStatus) => handleTaskStatusUpdate(task.id, newStatus, task)}
-            onReschedule={() => {}}
-            isRescheduling={false}
-            forceStaticMode={true} 
-            forceOpenModal={false}
-            inlineExpanded={true}
-          />
-        </div>
-      </div>
+    <div className="flex h-[calc(100vh-80px)] items-center justify-center gap-3">
+      <Loader2 className="w-6 h-6 animate-spin text-[var(--color-veronna-navy)]" />
+      <span className="text-xs font-medium text-[var(--color-veronna-grafite)]/70">
+        Abrindo demanda no Focus unificado...
+      </span>
     </div>
   );
 }
