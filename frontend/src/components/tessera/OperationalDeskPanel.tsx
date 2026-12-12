@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  Activity,
   AlertTriangle,
   Bell,
   CheckCircle2,
@@ -10,7 +11,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Sliders,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import type { OperationalDeskPayload, OperationalFlowAlert } from '@/lib/tessera/operationalDesk';
@@ -176,7 +176,7 @@ export function OperationalDeskPanel() {
           <div className="p-4 tess-card space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[var(--tess-accent-text)]" />
+                <Activity className="w-4 h-4 text-[var(--tess-accent-text)]" />
                 <div>
                   <p className="text-xs font-bold text-[var(--color-atelier-grafite)]">Sugestões de apoio e realocação</p>
                   <p className="text-[11px] text-[var(--color-atelier-grafite)]/60">Veja o efeito na carga da semana antes de aprovar.</p>

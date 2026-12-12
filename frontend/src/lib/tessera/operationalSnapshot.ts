@@ -1,7 +1,9 @@
 // src/lib/tessera/operationalSnapshot.ts
 // Fonte SQL única no servidor para leitura de equipe, capacidade planejada,
 // WIP ativo e catálogo de projetos ativos do Tessera (ADR-04).
-import { sqlClient } from './itemQueries';
+import { attachClientTagsToItems, sqlClient } from './itemQueries';
+import { resolveMemberCompensation, type MemberCompensationConfig } from './memberCompensation';
+import type { ClientTagSummary } from './types';
 import {
   getActiveAbsence,
   resolveMemberWorkProfile,
@@ -19,6 +21,7 @@ export interface OrgTeamMemberSnapshot {
   skills: string[];
   weekly_capacity_hours: number;
   work_profile: MemberWorkProfile;
+  compensation: MemberCompensationConfig;
   is_absent_today: boolean;
   absence_label: string | null;
   planned_minutes: number;
@@ -34,6 +37,8 @@ export interface ActiveProjectSnapshot {
   client_id: string | null;
   title: string;
   client_name: string;
+  client_avatar?: string | null;
+  client_tags?: ClientTagSummary[];
   service_type: string;
   package_label: string;
   stage_label: string;
@@ -117,6 +122,7 @@ export async function loadOrgTeamSnapshot(orgId: string, now = new Date()): Prom
       skills: Array.isArray(row.skills) ? row.skills : [],
       weekly_capacity_hours,
       work_profile,
+      compensation: resolveMemberCompensation(row.settings),
       is_absent_today: activeAbsence !== null,
       absence_label: activeAbsence ? `${activeAbsence.reason} (até ${activeAbsence.end_date})` : null,
       planned_minutes,
@@ -140,6 +146,7 @@ export async function loadActiveProjectsSnapshot(): Promise<ActiveProjectSnapsho
        pr.client_id,
        COALESCE(NULLIF(TRIM(pc.empresa), ''), pc.nome, pr.service_type, pr.type, 'Projeto Ativo') AS title,
        COALESCE(NULLIF(TRIM(pc.empresa), ''), pc.nome, 'Cliente') AS client_name,
+       pc.avatar_url AS client_avatar,
        COALESCE(pr.service_type, pr.type, 'idv') AS service_type,
        COALESCE(pr.type, pr.service_type, 'Plano') AS package_label,
        COALESCE(pr.idv_phase, pr.fase, pr.phase, 'Em Produção') AS stage_label,
@@ -152,15 +159,18 @@ export async function loadActiveProjectsSnapshot(): Promise<ActiveProjectSnapsho
      LIMIT 150;`,
   );
 
-  return (rows as any[]).map(p => ({
+  const mapped: ActiveProjectSnapshot[] = (rows as any[]).map(p => ({
     id: String(p.id),
     client_id: p.client_id ? String(p.client_id) : null,
     title: String(p.title),
     client_name: String(p.client_name),
+    client_avatar: p.client_avatar ? String(p.client_avatar) : null,
     service_type: String(p.service_type),
     package_label: String(p.package_label),
     stage_label: String(p.stage_label),
     financial_value: Number(p.financial_value || 0),
     target_due_date: p.target_due_date ? String(p.target_due_date) : null,
   }));
+
+  return attachClientTagsToItems(mapped);
 }

@@ -180,6 +180,8 @@ export async function getOperationalDesk(orgId: string): Promise<OperationalDesk
     title: p.title,
     client_id: p.client_id,
     client_name: p.client_name,
+    client_avatar: p.client_avatar,
+    client_tags: p.client_tags ?? [],
     service_type: p.service_type,
     stage_label: p.stage_label,
     target_due_date: p.target_due_date,

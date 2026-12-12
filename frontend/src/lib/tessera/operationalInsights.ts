@@ -1,5 +1,6 @@
 import { computeEmpiricalProjectHealth } from './flowMetrics';
 import type { OperationalPolicy } from './operationalPolicy';
+import type { ClientTagSummary } from './types';
 import type { MemberWorkProfile } from './workProfile';
 
 export type FlowAlertKind =
@@ -31,6 +32,8 @@ export interface OperationalProjectHealth {
   title: string;
   client_id: string | null;
   client_name: string;
+  client_avatar?: string | null;
+  client_tags?: ClientTagSummary[];
   service_type: string;
   stage_label: string;
   open_items: number;
@@ -76,6 +79,8 @@ export interface InsightProjectRow {
   title: string;
   client_id: string | null;
   client_name: string;
+  client_avatar?: string | null;
+  client_tags?: ClientTagSummary[];
   service_type: string;
   stage_label: string;
   target_due_date: string | null;
@@ -308,6 +313,8 @@ export function buildProjectsHealth(
         title: proj.title,
         client_id: proj.client_id,
         client_name: proj.client_name,
+        client_avatar: proj.client_avatar ?? null,
+        client_tags: proj.client_tags ?? [],
         service_type: proj.service_type,
         stage_label: proj.stage_label,
         open_items: projItems.length,

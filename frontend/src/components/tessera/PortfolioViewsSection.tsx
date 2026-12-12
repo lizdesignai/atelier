@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Activity, Building2, FolderKanban, Send, Sliders, Sparkles, Users } from 'lucide-react';
+import { Activity, Building2, FolderKanban, Send, Sliders, Users } from 'lucide-react';
 import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import type { OrgMember, OrgProject } from '@/lib/tessera/itemQueries';
 import type { OperationalMemberLoad, OperationalProjectHealth } from '@/lib/tessera/operationalDesk';
@@ -18,7 +18,6 @@ interface PortfolioViewsSectionProps {
   onFilterOwner: (ownerId: string) => void;
   onOpenHealth: (project: OperationalProjectHealth) => void;
   onOpenBrief: (project: { id: string; name: string }) => void;
-  onOpenDecompose: (projectId: string) => void;
   onEditMemberProfile: (memberId: string) => void;
 }
 
@@ -40,7 +39,6 @@ export const PortfolioViewsSection: React.FC<PortfolioViewsSectionProps> = ({
   onFilterOwner,
   onOpenHealth,
   onOpenBrief,
-  onOpenDecompose,
   onEditMemberProfile,
 }) => {
   const [tab, setTab] = useState<PortfolioTab>('project');
@@ -169,9 +167,6 @@ export const PortfolioViewsSection: React.FC<PortfolioViewsSectionProps> = ({
                     )}
                     <button type="button" onClick={() => onOpenBrief({ id: p.id, name: p.title || p.client_name })} className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 font-semibold text-[11px]">
                       <Send className="w-3.5 h-3.5" /> Boletim
-                    </button>
-                    <button type="button" onClick={() => onOpenDecompose(p.id)} className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[var(--tess-accent)]/10 text-[var(--tess-accent-text)] hover:bg-[var(--tess-accent)]/20 font-semibold text-[11px]">
-                      <Sparkles className="w-3.5 h-3.5" /> Quebrar notas
                     </button>
                   </div>
                 </div>
