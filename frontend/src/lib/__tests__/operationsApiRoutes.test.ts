@@ -61,6 +61,7 @@ vi.mock('@/lib/serverNotifications', () => ({
 vi.mock('@/lib/tessera/operationalForecast', () => ({
   getOperationalForecast: mockGetOperationalForecast,
   previewDraftForecast: mockPreviewDraftForecast,
+  clearOperationalForecastCache: vi.fn(),
 }));
 
 vi.mock('@/lib/tessera/operationalGovernance', () => ({

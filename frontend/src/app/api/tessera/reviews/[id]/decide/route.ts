@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireTessera, authError } from '@/lib/tessera/authHelper';
 import { assertUuid, readJson, toResponse } from '@/lib/tessera/errors';
 import { decideReview } from '@/lib/tessera/tesseraReviews';
+import { clearOperationalForecastCache } from '@/lib/tessera/operationalForecast';
 
 export async function POST(
   request: NextRequest,
@@ -28,6 +29,7 @@ export async function POST(
       { id: auth.user.id, isManager: auth.isManager },
     );
 
+    clearOperationalForecastCache(auth.organization.id);
     return NextResponse.json(result);
   } catch (err) {
     return toResponse(err);

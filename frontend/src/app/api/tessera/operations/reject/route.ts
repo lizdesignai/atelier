@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authError, requireTessera } from '@/lib/tessera/authHelper';
 import { badRequest, isUuid, readJson, toResponse } from '@/lib/tessera/errors';
 import { sqlClient } from '@/lib/tessera/itemQueries';
+import { clearOperationalForecastCache } from '@/lib/tessera/operationalForecast';
 
 /** Registra recusa de sugestão para evitar repetição no período de cooldown e alimentar a memória operacional. */
 export async function POST(request: NextRequest) {
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
       ],
     );
 
+    clearOperationalForecastCache(auth.organization.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return toResponse(error);
