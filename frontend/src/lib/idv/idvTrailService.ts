@@ -11,6 +11,7 @@ export interface IdvPipelineStep {
   day: number;
   estTime: number;
   isGate?: boolean;
+  isCoverTask?: boolean;
 }
 
 export function mapLegacyTaskStatusToTessera(
@@ -37,7 +38,7 @@ export function resolveIdvPipelineForProduct(product?: string | null): IdvPipeli
   return (IDV_FLOW_PIPELINE['IDV-CORE'] || []) as IdvPipelineStep[];
 }
 
-async function loadRoutingMap(sql: ReturnType<typeof getDb>, projectId: string): Promise<Map<string, string>> {
+export async function loadRoutingMap(sql: ReturnType<typeof getDb>, projectId: string): Promise<Map<string, string>> {
   const routingRows = await sql`
     SELECT task_type, assignee_id
     FROM public.routing_rules
@@ -53,7 +54,7 @@ async function loadRoutingMap(sql: ReturnType<typeof getDb>, projectId: string):
   return routingMap;
 }
 
-async function insertIdvSteps(params: {
+export async function insertIdvSteps(params: {
   sql: ReturnType<typeof getDb>;
   projectId: string;
   actorId: string;
@@ -79,17 +80,25 @@ async function insertIdvSteps(params: {
       routingMap.get(normalizedType) ||
       actorId;
     const statusId: WorkItemStatus = ownerId ? 'ready' : 'inbox';
-    const clientVisible =
-      ['present', 'client_review', 'deliver'].includes(step.phase) ||
-      rawType === 'planning' ||
-      (step.phase === 'linkpage' && rawType === 'aprovacao');
+    const clientVisible = step.isCoverTask
+      ? false
+      : ['present', 'client_review', 'deliver'].includes(step.phase) ||
+        rawType === 'planning' ||
+        (step.phase === 'linkpage' && rawType === 'aprovacao');
 
     const metadata = {
       idv_trail: true,
       idv_phase: step.phase,
       idv_product: product,
       sort_order: sortOffset + idx,
+      ...(step.isCoverTask
+        ? { idv_cover: true, cover_stage: step.phase, internal_only: true }
+        : {}),
     };
+
+    const taskDescription = step.isCoverTask
+      ? 'Suba apenas a imagem vertical (9:16) em Entregáveis para exibir a capa verdadeira desta etapa no portal do cliente. O texto editorial permanece padrão.'
+      : step.title;
 
     await sql`
       INSERT INTO public.tessera_work_items (
@@ -105,7 +114,7 @@ async function insertIdvSteps(params: {
         ${actorId}::uuid,
         ${normalizedType},
         ${step.title},
-        ${step.title},
+        ${taskDescription},
         ${statusId},
         'high',
         ${deadlineIso}::timestamptz,
@@ -132,7 +141,7 @@ async function insertIdvSteps(params: {
         id, project_id, assigned_to, title, description, status, stage,
         task_type, priority_score, estimated_time, is_adhoc, deadline, internal_deadline, created_at, updated_at
       ) VALUES (
-        ${workItemId}::uuid, ${projectId}::uuid, ${ownerId}::uuid, ${step.title}, ${step.title},
+        ${workItemId}::uuid, ${projectId}::uuid, ${ownerId}::uuid, ${step.title}, ${taskDescription},
         'pending', ${step.phase}, ${rawType}, 90, ${step.estTime || 60}, false,
         ${deadlineIso}::timestamptz, ${deadlineIso}::timestamptz, NOW(), NOW()
       )

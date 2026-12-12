@@ -5,6 +5,7 @@ import { attachClientTagsToItems } from '@/lib/tessera/itemQueries';
 import type { ClientTagSummary, TesseraWorkItem } from '@/lib/tessera/types';
 import { getUnifiedProjectBriefing } from '@/lib/unifiedBriefing';
 import { appendLinkpageStageToProject, backfillLegacyIdvTasksToTessera } from './idvTrailService';
+import { ensureIdvStageCoverTasksForProject, isInternalIdvCoverItem } from './idvCoverTasks';
 
 export async function listIdvProjectsWithMeta() {
   const sql = getDb();
@@ -117,7 +118,11 @@ export async function getIdvWorkspacePayload(params: {
         (String(w?.metadata?.idv_phase || w?.stage_id || '').toLowerCase() === 'linkpage' ||
           String(w?.title || '').toLowerCase().includes('linkpage')),
     );
-    if (!hasLinkpage) {
+    const coverCount = workRows.filter(
+      (w: any) => w.status_id !== 'canceled' && isInternalIdvCoverItem(w),
+    ).length;
+
+    if (!hasLinkpage || coverCount < 7) {
       let resolvedActor = actorId || null;
       if (!resolvedActor) {
         const adm = await sql`
@@ -126,8 +131,22 @@ export async function getIdvWorkspacePayload(params: {
         resolvedActor = adm?.[0]?.id ? String(adm[0].id) : null;
       }
       if (resolvedActor) {
-        await appendLinkpageStageToProject({ projectId, actorId: resolvedActor, organizationId }).catch(() => {});
-        workRows = (await workQuery()) || workRows;
+        let changed = false;
+        if (!hasLinkpage) {
+          await appendLinkpageStageToProject({ projectId, actorId: resolvedActor, organizationId }).catch(() => {});
+          changed = true;
+        }
+        if (coverCount < 7) {
+          const addedCovers = await ensureIdvStageCoverTasksForProject({
+            projectId,
+            actorId: resolvedActor,
+            organizationId,
+          }).catch(() => 0);
+          if (addedCovers > 0) changed = true;
+        }
+        if (changed) {
+          workRows = (await workQuery()) || workRows;
+        }
       }
     }
   }

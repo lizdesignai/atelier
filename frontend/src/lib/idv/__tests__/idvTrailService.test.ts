@@ -42,8 +42,10 @@ describe('idvTrailService', () => {
     const core = resolveIdvPipelineForProduct('IDV-CORE');
     expect(ess.length).toBeGreaterThan(0);
     expect(resolveIdvPipelineForProduct('IDV-SYSTEM').length).toBe(core.length);
-    expect(core.filter(s => s.phase === 'linkpage')).toHaveLength(4);
-    expect(ess.filter(s => s.phase === 'linkpage')).toHaveLength(4);
+    expect(core.filter(s => s.phase === 'linkpage' && !s.isCoverTask)).toHaveLength(4);
+    expect(ess.filter(s => s.phase === 'linkpage' && !s.isCoverTask)).toHaveLength(4);
+    expect(core.filter(s => s.phase === 'linkpage')).toHaveLength(5);
+    expect(ess.filter(s => s.phase === 'linkpage')).toHaveLength(5);
 
     const coreFirstLinkpage = core.findIndex(s => s.phase === 'linkpage');
     const coreLastDeliver = core.reduce((acc, s, i) => (s.phase === 'deliver' ? i : acc), -1);
@@ -54,6 +56,9 @@ describe('idvTrailService', () => {
     const essLastDeliver = ess.reduce((acc, s, i) => (s.phase === 'deliver' ? i : acc), -1);
     expect(essLastDeliver).toBeGreaterThan(-1);
     expect(essLastDeliver).toBeLessThan(essFirstLinkpage);
+
+    expect(core.filter(s => s.isCoverTask)).toHaveLength(7);
+    expect(ess.filter(s => s.isCoverTask)).toHaveLength(7);
   });
 
   it('bloqueia duplicidade quando a trilha já existe em tessera_work_items', async () => {
@@ -91,7 +96,10 @@ describe('idvTrailService', () => {
 
     const expectedLen = resolveIdvPipelineForProduct('IDV-ESS').length;
     expect(result.count).toBe(expectedLen);
-    expect(result.items.filter(i => i.phase === 'linkpage')).toHaveLength(4);
+    expect(result.items.filter(i => i.phase === 'linkpage')).toHaveLength(5);
+    expect(
+      result.items.filter(i => i.phase === 'linkpage' && !i.title.startsWith('Capa Editorial ')),
+    ).toHaveLength(4);
     expect(result.items.find(i => i.title.includes('Curadoria'))?.ownerId).toBe('designer-uuid');
     expect(result.items.find(i => i.title.includes('Direcionamento'))?.ownerId).toBe('planner-uuid');
     expect(result.items.find(i => i.title.includes('Reunião'))?.ownerId).toBe('admin-1');

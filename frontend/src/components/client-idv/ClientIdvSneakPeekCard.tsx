@@ -41,7 +41,7 @@ export function ClientIdvSneakPeekCard({
   };
 
   return (
-    <article className="w-full h-full aspect-[9/16] rounded-[1.85rem] overflow-hidden relative flex flex-col justify-end p-5 bg-[#0D1D30] text-white shadow-[0_14px_28px_-6px_rgba(13,29,48,0.26)] border border-white/15">
+    <article className="w-full h-full aspect-[9/16] rounded-[1.85rem] overflow-hidden relative flex flex-col justify-end p-5 bg-[#0D1D30] text-white shadow-[0_10px_18px_-6px_rgba(13,29,48,0.28)] border border-white/15">
       {update.image_url ? (
         <img
           src={update.image_url}

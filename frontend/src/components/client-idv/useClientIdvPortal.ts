@@ -91,6 +91,7 @@ export function useClientIdvPortal() {
 
   const workItems = payload?.workItems || [];
   const studioUpdates = payload?.studioUpdates || [];
+  const stageCovers = payload?.stageCovers || {};
   const progress = useMemo(() => computeHonestProgress(workItems), [workItems]);
 
   const countdown = useMemo(
@@ -255,6 +256,7 @@ export function useClientIdvPortal() {
     stageItems,
     workItems,
     studioUpdates,
+    stageCovers,
     progress,
     countdown,
     presentationMilestone,

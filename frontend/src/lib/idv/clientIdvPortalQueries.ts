@@ -1,5 +1,7 @@
 import { getDb } from '@/lib/db';
 import { getProductTypeFromProject } from '@/lib/productHelper';
+import type { ClientIdvStageId } from './clientIdvStages';
+import { extractStageCoversFromWorkItems, isInternalIdvCoverItem } from './idvCoverTasks';
 import { backfillLegacyIdvTasksToTessera } from './idvTrailService';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -64,6 +66,7 @@ export interface ClientIdvPortalPayload {
       images?: string[];
     }>;
   } | null;
+  stageCovers: Partial<Record<ClientIdvStageId, string>>;
 }
 
 export async function loadClientIdvPortalData(params: {
@@ -131,6 +134,7 @@ export async function loadClientIdvPortalData(params: {
         studioUpdates: [],
         curadoriaItems: [],
         territoryEvaluation: null,
+        stageCovers: {},
       };
     }
   }
@@ -154,6 +158,7 @@ export async function loadClientIdvPortalData(params: {
       studioUpdates: [],
       curadoriaItems: [],
       territoryEvaluation: null,
+      stageCovers: {},
     };
   }
 
@@ -186,6 +191,7 @@ export async function loadClientIdvPortalData(params: {
         w.due_at,
         w.internal_due_at,
         w.metadata,
+        w.deliverables,
         p.nome AS owner_name,
         p.avatar_url AS owner_avatar
       FROM public.tessera_work_items w
@@ -258,6 +264,8 @@ export async function loadClientIdvPortalData(params: {
   );
 
   const clientProfile = (profileRows[0] as any) || null;
+  const allWorkRows = (workRows || []) as any[];
+  const stageCovers = extractStageCoversFromWorkItems(allWorkRows);
 
   return {
     isPreview,
@@ -267,7 +275,7 @@ export async function loadClientIdvPortalData(params: {
       ...project,
       profiles: clientProfile,
     },
-    workItems: (workRows || []) as any[],
+    workItems: allWorkRows.filter(w => !isInternalIdvCoverItem(w)),
     signals: {
       isDirecionamentoPending,
       isTerritoryPending,
@@ -285,5 +293,6 @@ export async function loadClientIdvPortalData(params: {
           territories: Array.isArray(evalRow.territories) ? evalRow.territories : [],
         }
       : null,
+    stageCovers,
   };
 }

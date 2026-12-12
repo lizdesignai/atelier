@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, Globe2, Crosshair, FolderKanban, MessageCircle, Briefcase, Compass, Landmark, CalendarDays, Layers, FileText } from "lucide-react";
+import { Home, Globe2, Crosshair, FolderKanban, MessageCircle, Briefcase, Compass, Landmark, CalendarDays, ListChecks, FileText } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useSession } from "../../hooks/useSession";
 import { useProfile } from "../../hooks/useProfile";
@@ -25,6 +25,7 @@ export default function InstagramClientNavPill() {
   const [globalUnreadCount, setGlobalUnreadCount] = useState<number>(0);
 
   const [isEngaged, setIsEngaged] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const engageTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
 
   const wakeBar = () => {
@@ -43,7 +44,15 @@ export default function InstagramClientNavPill() {
 
   useEffect(() => {
     setMounted(true);
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, []);
+
+  const isPillActive = isMobile || isEngaged;
 
   const userRole = profile?.role || session?.user?.role || null;
   const isTeamMember = userRole ? ["admin", "gestor", "colaborador"].includes(userRole) : false;
@@ -123,9 +132,9 @@ export default function InstagramClientNavPill() {
         <motion.nav
           initial={{ y: 25, opacity: 0, scale: 0.95 }}
           animate={{
-            y: isEngaged ? 0 : 5,
-            opacity: isEngaged ? 1 : 0.40,
-            scale: isEngaged ? 1 : 0.88,
+            y: isPillActive ? 0 : 5,
+            opacity: isPillActive ? 1 : 0.40,
+            scale: isPillActive ? 1 : 0.88,
           }}
           whileHover={{ opacity: 1, scale: 1, y: 0 }}
           whileTap={{ opacity: 1, scale: 0.98, y: 0 }}
@@ -189,7 +198,7 @@ export default function InstagramClientNavPill() {
                   className="p-2.5 rounded-full text-gray-500 hover:text-[var(--color-veronna-navy)] hover:bg-black/5 transition-colors cursor-pointer"
                   title="Abrir Cronograma"
                 >
-                  <Layers size={16} strokeWidth={1.9} />
+                  <ListChecks size={16} strokeWidth={1.9} />
                 </button>
                 <button
                   type="button"
@@ -280,9 +289,9 @@ export default function InstagramClientNavPill() {
         <motion.nav
           initial={{ y: 25, opacity: 0, scale: 0.95 }}
           animate={{
-            y: isEngaged ? 0 : 5,
-            opacity: isEngaged ? 1 : 0.40,
-            scale: isEngaged ? 1 : 0.88,
+            y: isPillActive ? 0 : 5,
+            opacity: isPillActive ? 1 : 0.40,
+            scale: isPillActive ? 1 : 0.88,
           }}
           whileHover={{ opacity: 1, scale: 1, y: 0 }}
           whileTap={{ opacity: 1, scale: 0.98, y: 0 }}
@@ -358,7 +367,7 @@ export default function InstagramClientNavPill() {
                   className="p-2.5 rounded-full text-gray-500 hover:text-[var(--color-veronna-navy)] hover:bg-black/5 transition-colors cursor-pointer"
                   title="Abrir Cronograma"
                 >
-                  <Layers size={16} strokeWidth={1.9} />
+                  <ListChecks size={16} strokeWidth={1.9} />
                 </button>
                 <button
                   type="button"
@@ -420,9 +429,9 @@ export default function InstagramClientNavPill() {
       <motion.nav 
         initial={{ y: 25, opacity: 0, scale: 0.95 }}
         animate={{
-          y: isEngaged ? 0 : 5,
-          opacity: isEngaged ? 1 : 0.40,
-          scale: isEngaged ? 1 : 0.88,
+          y: isPillActive ? 0 : 5,
+          opacity: isPillActive ? 1 : 0.40,
+          scale: isPillActive ? 1 : 0.88,
         }}
         whileHover={{ opacity: 1, scale: 1, y: 0 }}
         whileTap={{ opacity: 1, scale: 0.98, y: 0 }}
@@ -529,7 +538,7 @@ export default function InstagramClientNavPill() {
                 className="p-2.5 rounded-full text-gray-500 hover:text-[var(--color-veronna-navy)] hover:bg-black/5 transition-colors cursor-pointer"
                 title="Abrir Cronograma"
               >
-                <Layers size={16} strokeWidth={1.9} />
+                <ListChecks size={16} strokeWidth={1.9} />
               </button>
               <button
                 type="button"

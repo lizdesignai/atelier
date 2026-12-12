@@ -9,6 +9,7 @@ import {
   normalizeClientIdvPhase,
   resolvePresentationMilestone,
 } from '../clientIdvStages';
+import { extractStageCoversFromWorkItems, isInternalIdvCoverItem } from '../idvCoverTasks';
 
 describe('clientIdvStages', () => {
   it('define exatamente 7 etapas com Linkpage após Entrega e sem o rótulo Obrigatória', () => {
@@ -106,5 +107,33 @@ describe('clientIdvStages', () => {
       ownerName: 'Henrik Gois',
       ownerAvatar: 'https://example.com/h.jpg',
     });
+  });
+
+  it('extrai capas verdadeiras 9:16 por etapa e oculta demandas internas de capa da visão do cliente', () => {
+    const items = [
+      {
+        title: 'Capa Editorial 01 · Descoberta (9:16)',
+        stage_id: 'discover',
+        metadata: { idv_cover: true, cover_stage: 'discover' },
+        deliverables: [{ label: 'Capa', url: 'https://cdn.example.com/capa-01.jpg' }],
+      },
+      {
+        title: 'Capa Editorial 03 · Criação (9:16)',
+        stage_id: 'develop',
+        metadata: { idv_cover: true, cover_stage: 'develop' },
+        deliverables: [],
+      },
+      {
+        title: 'Reunião de Briefing',
+        stage_id: 'discover',
+        metadata: { idv_phase: 'discover' },
+        deliverables: [{ label: 'Ata', url: 'https://cdn.example.com/ata.pdf' }],
+      },
+    ];
+
+    expect(extractStageCoversFromWorkItems(items)).toEqual({
+      discover: 'https://cdn.example.com/capa-01.jpg',
+    });
+    expect(items.filter(i => !isInternalIdvCoverItem(i))).toHaveLength(1);
   });
 });

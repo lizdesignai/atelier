@@ -27,6 +27,7 @@ interface ClientIdvMobileExperienceProps {
   activeItem: ClientWorkItemView | null;
   presentationMilestone: PresentationMilestone | null;
   studioUpdates: StudioUpdateItem[];
+  stageCovers: Partial<Record<ClientIdvStageId, string>>;
   onSelectStage: (stageId: ClientIdvStageId) => void;
   onTriggerStageAction: (stage: ClientIdvStageDef) => void;
   onReactToUpdate: (updateId: string, reaction: 'loved' | 'surprised' | 'discuss', note?: string) => Promise<void>;
@@ -45,13 +46,14 @@ export function ClientIdvMobileExperience({
   activeItem,
   presentationMilestone,
   studioUpdates,
+  stageCovers,
   onSelectStage,
   onTriggerStageAction,
   onReactToUpdate,
 }: ClientIdvMobileExperienceProps) {
   const stagePending =
     pendingActions.find(a => a.stageId === selectedStage.id) || pendingActions[0] || null;
-  const coverPhoto = studioUpdates.find(u => u.image_url)?.image_url || null;
+  const stageCoverUrl = stageCovers[selectedStage.id] || null;
 
   const completedStages = CLIENT_IDV_STAGES.filter(
     s => getClientStageStatus(s.id, currentStageId) === 'completed',
@@ -136,9 +138,9 @@ export function ClientIdvMobileExperience({
         </div>
       </div>
 
-      {/* Carrossel 9:16 preenchendo toda a altura restante com margem para não cortar sombra */}
+      {/* Carrossel 9:16 preenchendo toda a altura restante com margem ampla para não quebrar sombra */}
       <div className="flex-1 min-h-0 flex items-center">
-        <div className="flex items-center overflow-x-auto snap-x snap-mandatory gap-4 px-4 py-4 h-full w-full scrollbar-none">
+        <div className="flex items-center overflow-x-auto snap-x snap-mandatory gap-4 px-6 pt-2 pb-8 h-full w-full scrollbar-none">
           <div className="h-full max-h-full aspect-[9/16] max-w-[82vw] shrink-0 snap-center flex items-center">
             <ClientIdvMagazineStageCard
               brandName={brandName}
@@ -147,7 +149,7 @@ export function ClientIdvMobileExperience({
               activeItem={activeItem}
               pendingAction={stagePending}
               presentationMilestone={presentationMilestone}
-              coverImageUrl={coverPhoto}
+              coverImageUrl={stageCoverUrl}
               onTrigger={
                 selectedStage.actionKind
                   ? () => onTriggerStageAction(selectedStage)

@@ -47,7 +47,7 @@ function ClientIdvPortalShell() {
   const clientFirstName = p.payload.client?.nome?.trim().split(/\s+/)[0] || 'Cliente';
   const brandName = p.payload.client?.empresa || p.payload.client?.nome || 'Sua Marca';
   const safeDesktopIdx = Math.min(p.desktopCoverIndex, p.studioUpdates.length);
-  const coverPhoto = p.studioUpdates.find(u => u.image_url)?.image_url || null;
+  const stageCoverUrl = p.stageCovers[p.selectedStage.id] || null;
   const stagePending =
     p.pendingActions.find(a => a.stageId === p.selectedStage.id) || p.pendingActions[0] || null;
 
@@ -66,6 +66,7 @@ function ClientIdvPortalShell() {
         activeItem={p.activeSpotlightItem}
         presentationMilestone={p.presentationMilestone}
         studioUpdates={p.studioUpdates}
+        stageCovers={p.stageCovers}
         onSelectStage={p.setSelectedStageId}
         onTriggerStageAction={p.handleTriggerStageAction}
         onReactToUpdate={p.handleReactToUpdate}
@@ -89,7 +90,7 @@ function ClientIdvPortalShell() {
         />
 
         <div className="flex-1 min-h-0 grid grid-cols-12 gap-5 items-stretch">
-          <div className="col-span-4 flex flex-col items-center justify-center gap-2 min-h-0 px-5 py-5">
+          <div className="col-span-4 flex flex-col items-center justify-center gap-2 min-h-0 px-6 pt-3 pb-8">
             <div className="h-full max-h-full aspect-[9/16] max-w-full flex items-center justify-center">
               {safeDesktopIdx === 0 ? (
                 <ClientIdvMagazineStageCard
@@ -99,7 +100,7 @@ function ClientIdvPortalShell() {
                   activeItem={p.activeSpotlightItem}
                   pendingAction={stagePending}
                   presentationMilestone={p.presentationMilestone}
-                  coverImageUrl={coverPhoto}
+                  coverImageUrl={stageCoverUrl}
                   onTrigger={
                     p.selectedStage.actionKind
                       ? () => p.handleTriggerStageAction(p.selectedStage)

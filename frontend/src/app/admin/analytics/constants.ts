@@ -35,6 +35,16 @@ export const ALL_SKILLS = [
   { id: 'gate', label: 'Stage-Gate / Aprovação' }
 ];
 
+export const IDV_STAGE_COVER_TASKS = [
+  { phase: 'discover', type: 'design', title: 'Capa Editorial 01 · Descoberta (9:16)', day: 1, estTime: 30, isGate: false, isCoverTask: true },
+  { phase: 'define', type: 'design', title: 'Capa Editorial 02 · Direcionamento (9:16)', day: 3, estTime: 30, isGate: false, isCoverTask: true },
+  { phase: 'develop', type: 'design', title: 'Capa Editorial 03 · Criação (9:16)', day: 5, estTime: 30, isGate: false, isCoverTask: true },
+  { phase: 'present', type: 'design', title: 'Capa Editorial 04 · Apresentação (9:16)', day: 9, estTime: 30, isGate: false, isCoverTask: true },
+  { phase: 'refine', type: 'design', title: 'Capa Editorial 05 · Refinamento (9:16)', day: 11, estTime: 30, isGate: false, isCoverTask: true },
+  { phase: 'deliver', type: 'design', title: 'Capa Editorial 06 · Entrega (9:16)', day: 12, estTime: 30, isGate: false, isCoverTask: true },
+  { phase: 'linkpage', type: 'design', title: 'Capa Editorial 07 · Linkpage (9:16)', day: 13, estTime: 30, isGate: false, isCoverTask: true },
+] as const;
+
 export const IDV_LINKPAGE_TASKS = [
   { phase: 'linkpage', type: 'copy', title: 'Arquitetura & Copy da Linkpage', day: 13, estTime: 90, isGate: false },
   { phase: 'linkpage', type: 'design', title: 'Design Visual da Linkpage (Mobile & Desktop)', day: 14, estTime: 180, isGate: false },
@@ -48,40 +58,54 @@ export const IDV_FLOW_PIPELINE: Record<string, any[]> = {
     { phase: 'discover', type: 'reuniao', title: 'Reunião de Briefing', day: 1, estTime: 60, isGate: false },
     { phase: 'discover', type: 'copy', title: 'Análise de Briefing e Mercado', day: 1, estTime: 120, isGate: false },
     { phase: 'discover', type: 'copy', title: 'Estratégia de Marca', day: 2, estTime: 90, isGate: false },
-    
+    IDV_STAGE_COVER_TASKS[0],
+
     // FASE 2 - DEFINE (D3-D5)
     { phase: 'define', type: 'design', title: 'Curadoria Visual', day: 3, estTime: 120, isGate: false },
     { phase: 'define', type: 'design', title: 'Territórios Conceituais', day: 4, estTime: 120, isGate: false },
     { phase: 'define', type: 'planning', title: 'Direcionamento Criativo', day: 5, estTime: 180, isGate: false },
-    
+    IDV_STAGE_COVER_TASKS[1],
+
     // FASE 3 - DEVELOP (D5-D8)
     { phase: 'develop', type: 'design', title: 'Exploração Visual', day: 5, estTime: 240, isGate: false },
     { phase: 'develop', type: 'design', title: 'Tipografia e Paleta', day: 6, estTime: 240, isGate: false },
     { phase: 'develop', type: 'design', title: 'Mockups e Aplicações', day: 8, estTime: 240, isGate: false },
-    
+    IDV_STAGE_COVER_TASKS[2],
+
     // FASE 4 - PRESENT (D9-D10)
     { phase: 'present', type: 'presentation', title: 'Montagem da Apresentação', day: 9, estTime: 180, isGate: false },
     { phase: 'present', type: 'presentation', title: 'Apresentação ao Cliente', day: 10, estTime: 60, isGate: false },
-    
-    // FASE 5 - REFINE (D11-D12)
+    IDV_STAGE_COVER_TASKS[3],
+
+    // FASE 5 - REFINE (D11)
     { phase: 'refine', type: 'design', title: 'Ajustes de Projeto', day: 11, estTime: 180, isGate: false },
+    IDV_STAGE_COVER_TASKS[4],
 
     // FASE 6 - DELIVER (D12)
     { phase: 'deliver', type: 'setup', title: 'Brand Book', day: 12, estTime: 90, isGate: false },
     { phase: 'deliver', type: 'setup', title: 'Exportação de Arquivos Finais e Handover', day: 12, estTime: 60, isGate: false },
+    IDV_STAGE_COVER_TASKS[5],
 
     // FASE 7 - DESENVOLVIMENTO DA LINKPAGE (D13-D16)
     ...IDV_LINKPAGE_TASKS,
+    IDV_STAGE_COVER_TASKS[6],
   ],
   'IDV-ESS': [
     { phase: 'discover', type: 'reuniao', title: 'Reunião de Briefing Express', day: 1, estTime: 45, isGate: false },
+    IDV_STAGE_COVER_TASKS[0],
     { phase: 'define', type: 'design', title: 'Curadoria Visual e Territórios', day: 2, estTime: 120, isGate: false },
     { phase: 'define', type: 'planning', title: 'Direcionamento Criativo', day: 3, estTime: 120, isGate: false },
+    { ...IDV_STAGE_COVER_TASKS[1], day: 2 },
     { phase: 'develop', type: 'design', title: 'Desenvolvimento do Sistema Visual', day: 4, estTime: 240, isGate: false },
     { phase: 'develop', type: 'design', title: 'Mockups e Aplicações', day: 5, estTime: 120, isGate: false },
+    { ...IDV_STAGE_COVER_TASKS[2], day: 4 },
     { phase: 'present', type: 'presentation', title: 'Apresentação Essencial', day: 6, estTime: 60, isGate: false },
+    { ...IDV_STAGE_COVER_TASKS[3], day: 6 },
+    { ...IDV_STAGE_COVER_TASKS[4], day: 6 },
     { phase: 'deliver', type: 'setup', title: 'Entrega de Arquivos Finais e Handover', day: 7, estTime: 60, isGate: false },
+    { ...IDV_STAGE_COVER_TASKS[5], day: 7 },
     ...IDV_LINKPAGE_TASKS.map((t, idx) => ({ ...t, day: 8 + idx })),
+    { ...IDV_STAGE_COVER_TASKS[6], day: 8 },
   ],
   'IDV-SYSTEM': [],
   'REBRAND': []
