@@ -1,4 +1,4 @@
 # Estado Atual do Projeto
 - Memoria ativa consolidada em `.agents/memory/SHORT.md` (consulte tambem `MEDIUM.md`, `LONG.md`, `INTELLIGENCE.md` e `NEXT_PROMPT.md`).
-- Ultimo ciclo concluido: Analytics (`/admin/analytics`), Focus 4 colunas vivas (`/admin/jtbd`), Header Pill (`175L`), Bottom Pill (`271L`), `/api/auth/activity`, higiene Neon (127 itens) e renomeacao para **Gestão de Marca**.
-- Proximo passo: fatiar commits atomicos do working tree atual, executar `@release-audit` em `main` (`ahead 41`) e validar E2E.
+- Ultimo ciclo concluido: Consolidacao completa do Tessera (Portal `<TesseraSubHeader>`, Central no DNA editorial, Projetos 5 colunas, Equipe RH, Revisoes, Desempenho no-scroll e custos contratuais `fixed|per_demand|fixed_plus_client|fixed_plus_demand`) pendente de commit sobre `fff8137`.
+- Proximo passo: validar visualmente em `localhost:3001`, fatiar o working tree do Tessera em commits atomicos, rodar `@release-audit` e sincronizar `origin/main`.

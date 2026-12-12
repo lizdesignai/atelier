@@ -2,24 +2,24 @@
 <!-- Teto rigoroso: 40 linhas | Sobrescreva a cada handoff -->
 
 ## Foco Atual
-- Concluida a reconstrucao unificada de Analytics (`/admin/analytics`), Focus (`/admin/jtbd` & `/tessera/focus`), Header Pill, Bottom Pill e renomeacao do produto para **Gestão de Marca** (alteracoes pendentes de commit no working tree).
+- Concluida a consolidacao completa do Tessera (Portal `<TesseraSubHeader>`, DNA visual editorial, Projetos 5 colunas no-scroll, Equipe RH, Revisoes, Desempenho no-scroll e motor contratual de custos por colaborador); pendente validacao visual em `localhost:3001` e fatiamento em commits atomicos.
 
 ## Feito Nesta Sessao
-- **Camada Unificada & Telemetria:** criados `/api/analytics/{live,bulk,meta}`, `/api/auth/activity` (horas do dia + dias ativos reais), `opsBroadcast.ts`, `coverMedia.ts` e `clientVisualMeta.ts`; `decideReview()` aceita `target_status` (`client_approval` | `done`) e propaga `client_visible = TRUE`.
-- **Higiene & Banco Neon:** arquivados **127** registros sinteticos/orfaos/vazios (>30d) em `tessera_work_items` com trilha `hygiene_archive` (`311 -> 257` abertas), 54 linhas em `tasks` encerradas (`cancelled`), e tag `presenca` atualizada em `crm_tags` para **`Gestão de Marca`**.
-- **Meu Focus no-scroll (4 colunas vivas):** aposentada "Em Foco" (`A Fazer` com gradiente vivo `.focus-active-card` no card em execucao -> `Revisão Interna` -> `Aprovação do Cliente` -> `Concluídas`); retrato limpo sem sombra/carga e sem `"Meu Espaço"`; foto full-edge nas contas; aro de situacao + pilula de produto + `PriorityBadge` so simbolo; filtro unico com busca por icone.
-- **Analytics (`/admin/analytics`):** header enxuto sem contadores/eyebrow, Carteira com foto full-edge (`ClientEdgePhoto`), Fila Global redesenhada com pulso **Ao vivo**, triagem rapida e miniatura de capa.
-- **Chrome Global & Renomeacao:** `AppHeader` (`843L -> 175L`) compacto + popover com horas/dias em 1 linha, botao **Notificações**, **Trilha & Humor**, **Configurações** e **Desconectar** (sem seletor de tema e sem `lizdesign`); `InstagramClientNavPill` (`558L -> 271L`) sem `B&P`/`Gestão de Marca`/`Studio Veronna` na barra da equipe; produto renomeado para **Gestão de Marca**.
+- **Auth Clerk & Agenda (`b7c75a5`, `fff8137`):** login editorial com Clerk + Atelier Aberto + agenda funcional Seg-Sab 08h-18h, bloqueio de captacao e Google Calendar hibrido, ja sincronizados com `origin/main`.
+- **Estabilidade & Chrome Tessera:** eliminado `Maximum update depth exceeded` e `ERR_INSUFFICIENT_RESOURCES` trocando `useTesseraSubHeader` por `<TesseraSubHeader>` via `createPortal` + `inFlightRef`; removidos 100% dos icones `Sparkles`, `Decompor com IA` e `Meu Dia` da gestao.
+- **Central de Operacoes no DNA Tessera:** `Intervir Hoje` e `Apoio & Realocacao` fora de caixas (titulo e `< 1/N >` no canvas + 3 cards `.tess-card`), `Pulso & Decisoes` refeito como **`Radar Operacional`** (4 sinais + lista interna), e **`Qualidade & Projetos`** com foto/iniciais + aro na cor da tag (`resolveClientCardVisual`).
+- **Projetos, Equipe RH & Revisoes:** Kanban reduzido a 5 colunas no-scroll, `/tessera/workload` com ferias/licenca/desligamento (`/api/tessera/team/admin-action`) e insights ML embarcados sem widgets isolados.
+- **Desempenho No-Scroll & Motor Contratual:** `/tessera/productivity` 100% no-scroll (sub-aba `Graficos` em Horas e Custos) + `memberCompensation.ts` com 4 modelos (`fixed`, `per_demand`, `fixed_plus_client`, `fixed_plus_demand`) configuraveis no `MemberWorkProfileModal` e exibidos em `Carga e Equipe` e `Horas e Custos`.
 
 ## Arquivos em Jogo
-- `frontend/src/components/focus/*`, `frontend/src/components/analytics/*`, `frontend/src/components/layout/{AppHeader.tsx,HeaderAppsPopover.tsx,HeaderProfilePopover.tsx,useHeaderTelemetry.ts,InstagramClientNavPill.tsx}`
-- `frontend/src/app/api/analytics/{operational,live,bulk,meta}/route.ts`, `frontend/src/app/api/auth/activity/route.ts`, `frontend/src/app/ClientShell.tsx`, `frontend/src/app/globals.css`
-- `frontend/src/lib/tessera/{clientVisualMeta.ts,coverMedia.ts,itemQueries.ts,tesseraItems.ts,tesseraReviews.ts,tesseraSessions.ts,types.ts}`, `frontend/src/components/tessera/PriorityBadge.tsx`, `frontend/src/components/clientes/ClientAvatar.tsx`
+- `frontend/src/components/tessera/{TesseraChromeContext.tsx,TesseraShell.tsx,CommandCenterView.tsx,MemberWorkProfileModal.tsx}`, `command/*`, `projects/*`, `team/*`, `reviews/*`, `productivity/*`
+- `frontend/src/app/tessera/{projects,workload,reviews,productivity}/page.tsx`, `frontend/src/app/api/tessera/team/{profile,admin-action}/route.ts`, `frontend/src/hooks/useTesseraMlSignals.ts`
+- `frontend/src/lib/tessera/{memberCompensation.ts,mlInsightBridge.ts,operationalSnapshot.ts,operationalInsights.ts,operationalDesk.ts,intelligenceEconomics.ts,intelligenceMetrics.ts,intelligenceTypes.ts,timesheetAggregator.ts,timesheetBreakdown.ts}`
 
 ## Status de Verificacao
-- Vitest (`npx vitest run`): **43/43 arquivos / 261/261 testes PASS** (`9,94s`).
-- `verify-fast`: **VERDE (`exit 0`, `110,2s` — Secret Scan PASS, `tsc` `14,1s`, `next build` `95,1s`)**.
-- Git: `main` em `89f0665` (`ahead 41` de `origin/main`) + working tree uncommitted (`18` deletados legados, `29` modificados, `13` novos arquivos/pastas).
+- Vitest (`npm --prefix frontend run test`): **52/52 arquivos / 300/300 testes PASS (`8,62s`)**.
+- `verify-fast`: **VERDE (`100,9s` — Secret Scan PASS, `tsc` `16,2s`, `next build` `84,1s`)**.
+- Git: `main` em `fff8137` (`ahead 0` de `origin/main`) + `46` entradas uncommitted (34 modificados, 12 novos arquivos/pastas).
 
 ## Proximo Passo Atomico
-- Fatiar commits atomicos do working tree atual (Analytics/Focus/Chrome/Gestão de Marca), rodar `@release-audit` e sincronizar `main` com `origin/main`.
+- Conferir visualmente `/tessera`, `/tessera/workload` e `/tessera/productivity` em `localhost:3001`, fatiar o working tree do Tessera em commits atomicos limpos e rodar `@release-audit` antes do `git push`.
