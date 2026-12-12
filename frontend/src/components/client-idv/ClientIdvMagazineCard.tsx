@@ -20,58 +20,71 @@ const GRAIN_SVG =
 
 const CHAPTER_THEMES: Record<
   ClientIdvStageId,
-  { bg: string; accent: string; patternUrl: string; patternSize: string; patternPos: string }
+  { roman: string; kicker: string; coverTitle: string; bg: string; accent: string; patternUrl: string }
 > = {
   discover: {
-    bg: 'from-[#142C48] via-[#1C3A5C] to-[#0B192B]',
+    roman: 'I',
+    kicker: 'Briefing & Fundação',
+    coverTitle: 'A Descoberta',
+    bg: 'from-[#142C48] via-[#1B385A] to-[#091524]',
     accent: '#E8DEC8',
     patternUrl: "url('/images/Ativo%203-1.svg')",
-    patternSize: '150% auto',
-    patternPos: 'center 18%',
   },
   define: {
-    bg: 'from-[#1E2E42] via-[#142C48] to-[#0D1A2B]',
+    roman: 'II',
+    kicker: 'Curadoria & Territórios',
+    coverTitle: 'O Direcionamento',
+    bg: 'from-[#1B2B40] via-[#142C48] to-[#0A1626]',
     accent: '#F2E7D5',
     patternUrl: "url('/images/Ativo%204-1.svg')",
-    patternSize: '140% auto',
-    patternPos: '65% 20%',
   },
   develop: {
-    bg: 'from-[#13263E] via-[#213F63] to-[#091422]',
-    accent: '#D9E7F4',
+    roman: 'III',
+    kicker: 'Símbolo & Sistema Visual',
+    coverTitle: 'A Criação',
+    bg: 'from-[#102238] via-[#1D3B5E] to-[#08121E]',
+    accent: '#DCE6F2',
     patternUrl: "url('/images/Ativo%203-1.svg')",
-    patternSize: '185% auto',
-    patternPos: '25% 15%',
   },
   present: {
-    bg: 'from-[#5A0E16] via-[#640606] to-[#270508]',
-    accent: '#F5E6D3',
+    roman: 'IV',
+    kicker: 'Cerimônia Executiva',
+    coverTitle: 'A Revelação',
+    bg: 'from-[#5A0E16] via-[#43070D] to-[#1A0407]',
+    accent: '#F3DFC8',
     patternUrl: "url('/images/Ativo%204-1.svg')",
-    patternSize: '155% auto',
-    patternPos: 'center 25%',
   },
   refine: {
-    bg: 'from-[#222731] via-[#161B23] to-[#0C0F14]',
+    roman: 'V',
+    kicker: 'Lapidação & Precisão',
+    coverTitle: 'O Refinamento',
+    bg: 'from-[#222731] via-[#161A22] to-[#0B0D12]',
     accent: '#E8DEC8',
     patternUrl: "url('/images/Ativo%203-1.svg')",
-    patternSize: '130% auto',
-    patternPos: '75% 30%',
   },
   deliver: {
-    bg: 'from-[#174031] via-[#1F513F] to-[#0C251C]',
-    accent: '#E5F2EB',
+    roman: 'VI',
+    kicker: 'Brand Book & Cofre',
+    coverTitle: 'A Entrega',
+    bg: 'from-[#163D2F] via-[#1A4736] to-[#0A2018]',
+    accent: '#DFEFE6',
     patternUrl: "url('/images/Ativo%204-1.svg')",
-    patternSize: '165% auto',
-    patternPos: 'center 14%',
   },
   linkpage: {
-    bg: 'from-[#0E1E33] via-[#183150] to-[#07111E]',
+    roman: 'VII',
+    kicker: 'Presença & Cartão Vivo',
+    coverTitle: 'A Linkpage',
+    bg: 'from-[#0E1E33] via-[#162E4B] to-[#060F1B]',
     accent: '#D8E5F2',
     patternUrl: "url('/images/Ativo%203-1.svg')",
-    patternSize: '145% auto',
-    patternPos: 'center 28%',
   },
 };
+
+function formatMastheadBrand(raw: string): string {
+  const clean = raw.trim();
+  if (clean.length <= 16) return clean;
+  return clean.split(/\s+/)[0] || clean.slice(0, 16);
+}
 
 export function ClientIdvMagazineStageCard({
   brandName,
@@ -97,86 +110,103 @@ export function ClientIdvMagazineStageCard({
   const activeDue = formatUtcShortDate(activeItem?.due_at || activeItem?.internal_due_at);
   const responsibleName = activeItem?.owner_name || presentationMilestone?.ownerName || null;
   const responsibleAvatar = activeItem?.owner_avatar || presentationMilestone?.ownerAvatar || null;
-
-  const badgeText =
-    status === 'completed' ? 'Concluída' : status === 'current' ? 'Em Criação' : 'Próxima';
+  const badgeText = status === 'completed' ? 'Concluída' : status === 'current' ? 'Em Criação' : 'Próxima';
+  const mastheadBrand = formatMastheadBrand(brandName);
 
   return (
     <motion.article
       key={stage.id}
-      initial={{ opacity: 0.55, scale: 0.985 }}
+      initial={{ opacity: 0.6, scale: 0.985 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.25, ease: 'easeOut' }}
-      className={`w-full h-full aspect-[9/16] rounded-[1.85rem] overflow-hidden relative flex flex-col justify-end p-5 bg-gradient-to-br ${theme.bg} text-white shadow-[0_10px_18px_-6px_rgba(13,29,48,0.28)] border border-white/15 select-none`}
+      className={`w-full h-full aspect-[9/16] rounded-[1.85rem] overflow-hidden relative flex flex-col justify-between bg-gradient-to-br ${theme.bg} text-white shadow-[0_12px_24px_-8px_rgba(13,29,48,0.28)] border border-white/15 select-none`}
     >
-      {/* Capa verdadeira enviada na demanda interna OU fundo dinâmico da etapa */}
+      {/* Capa verdadeira enviada na demanda interna OU padrão repetido em baixa opacidade */}
       {coverImageUrl ? (
         <img
           src={coverImageUrl}
           alt={brandName}
-          className="absolute inset-0 w-full h-full object-cover opacity-90"
+          className="absolute inset-0 w-full h-full object-cover opacity-92"
         />
       ) : (
         <div
           aria-hidden="true"
-          className="absolute inset-0 pointer-events-none opacity-[0.11] brightness-0 invert transition-all duration-500"
+          className="absolute inset-0 pointer-events-none opacity-[0.075] brightness-0 invert"
           style={{
             backgroundImage: theme.patternUrl,
-            backgroundSize: theme.patternSize,
-            backgroundPosition: theme.patternPos,
-            backgroundRepeat: 'no-repeat',
+            backgroundSize: '260px auto',
+            backgroundRepeat: 'repeat',
+            backgroundPosition: 'center',
           }}
         />
       )}
 
-      {/* Textura editorial granulada */}
+      {/* Brilho atmosférico e granulado de papel editorial */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 pointer-events-none opacity-[0.16] mix-blend-overlay"
+        className="absolute inset-0 pointer-events-none"
+        style={{ background: 'radial-gradient(ellipse at 50% 34%, rgba(255,248,236,0.13), transparent 64%)' }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none opacity-[0.14] mix-blend-overlay"
         style={{ backgroundImage: GRAIN_SVG }}
       />
 
-      {/* Marca d'água Ativo 5-1 no canto superior esquerdo (sem competir com o número à direita) */}
-      <img
-        aria-hidden="true"
-        src="/images/Ativo%205-1.svg"
-        alt=""
-        className="pointer-events-none select-none absolute top-5 left-5 w-10 h-10 object-contain opacity-[0.38] brightness-0 invert"
-      />
+      {/* Moldura editorial interna impressa */}
+      <div aria-hidden="true" className="absolute inset-3 rounded-[1.35rem] border border-white/15 pointer-events-none z-10" />
 
-      {/* Numeral editorial discreto no canto superior direito */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute right-5 top-3.5 font-elegant text-[5.2rem] leading-none text-white/[0.11] tracking-tight"
-      >
-        {stage.num}
-      </span>
+      {/* Gradiente concentrado para contraste da manchete na base */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#060E18]/95 via-[#060E18]/45 to-transparent pointer-events-none" />
 
-      {/* Gradiente editorial concentrado na base */}
-      <div className="absolute inset-0 bg-gradient-to-t from-[#07111D]/95 via-[#07111D]/55 to-transparent pointer-events-none" />
-
-      {/* Todo o texto alinhado na parte inferior da capa 9:16 */}
-      <div className="relative z-10 mt-auto space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[9.5px] font-bold uppercase tracking-[0.22em] text-white/75 truncate">
-            {brandName} · {stage.num}/07
+      {/* Masthead editorial de capa de revista */}
+      <div className="relative z-10 px-6 pt-5">
+        <div className="flex items-center justify-between gap-2 text-[8.5px] font-bold uppercase tracking-[0.22em] text-white/65">
+          <span>Ed. {stage.num}</span>
+          <span className="font-elegant text-sm tracking-[0.26em] text-white/95 truncate max-w-[55%]">
+            {mastheadBrand}
           </span>
-          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-[0.14em] shrink-0 bg-white/15 text-white">
+          <span>{theme.roman} · VII</span>
+        </div>
+        <div className="h-[1px] bg-white/15 mt-2.5" />
+      </div>
+
+      {/* Emblema central em arco arquitetônico quando não há fotografia enviada */}
+      {!coverImageUrl && (
+        <div className="relative z-10 flex-1 flex items-center justify-center py-2">
+          <div className="w-32 h-40 sm:w-36 sm:h-44 rounded-t-full border border-white/15 bg-white/[0.025] backdrop-blur-[1px] flex flex-col items-center justify-center gap-2.5 px-4">
+            <img
+              aria-hidden="true"
+              src="/images/Ativo%205-1.svg"
+              alt=""
+              className="pointer-events-none select-none w-12 h-16 sm:w-14 sm:h-20 object-contain opacity-75 brightness-0 invert"
+            />
+            <span className="text-[7px] font-bold uppercase tracking-[0.34em] text-white/45">
+              Atelier Veronna
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Chamada editorial da capa ancorada na base */}
+      <div className="relative z-10 mt-auto px-6 pb-5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="text-[9.5px] font-bold uppercase tracking-[0.2em] truncate"
+            style={{ color: theme.accent }}
+          >
+            {theme.kicker}
+          </span>
+          <span className="px-2.5 py-0.5 rounded-full text-[8.5px] font-bold uppercase tracking-[0.14em] shrink-0 bg-white/10 border border-white/20 text-white">
             {badgeText}
           </span>
         </div>
 
         <div className="space-y-1">
-          <span
-            className="block text-[9.5px] font-bold uppercase tracking-[0.2em]"
-            style={{ color: theme.accent }}
-          >
-            {stage.subtitle}
-          </span>
-          <h2 className="font-elegant text-3xl sm:text-[2.2rem] leading-[0.98] tracking-[-0.02em] text-white">
-            {pendingAction ? pendingAction.title : stage.label}
+          <h2 className="font-elegant text-[1.9rem] sm:text-[2.15rem] leading-[1.08] tracking-[-0.01em] text-white">
+            {pendingAction ? pendingAction.title : theme.coverTitle}
           </h2>
-          <p className="text-[11.5px] text-white/80 leading-snug line-clamp-2">
+          <p className="text-[11.5px] leading-[1.45] text-white/75 line-clamp-2">
             {pendingAction ? pendingAction.description : stage.description}
           </p>
         </div>
@@ -188,15 +218,15 @@ export function ClientIdvMagazineStageCard({
                 name={responsibleName}
                 avatarUrl={responsibleAvatar}
                 size="sm"
-                className="text-[11px] font-medium max-w-[175px]"
+                className="text-[11px] font-medium max-w-[165px]"
                 nameClassName="text-white"
               />
             ) : (
-              <span className="text-[11px] text-white/60 truncate">{activeItem?.title}</span>
+              <span className="text-[10.5px] text-white/60 truncate">{activeItem?.title}</span>
             )}
             <div className="text-right min-w-0">
               {activeItem && responsibleName && (
-                <span className="block text-[10px] text-white/75 truncate max-w-[130px]">
+                <span className="block text-[10px] text-white/75 truncate max-w-[120px]">
                   {activeItem.title}
                 </span>
               )}
@@ -232,7 +262,7 @@ export function ClientIdvMagazineStageCard({
           <button
             type="button"
             onClick={pendingAction ? pendingAction.onTrigger : onTrigger}
-            className="w-full py-2.5 px-4 rounded-full bg-white text-[var(--color-veronna-navy)] hover:bg-[#FAF7F2] text-[10px] font-bold uppercase tracking-[0.16em] inline-flex items-center justify-between transition-colors cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-xl bg-[#FAF7F2] hover:bg-white text-[#0D1D30] text-[10px] font-bold uppercase tracking-[0.18em] inline-flex items-center justify-between transition-colors cursor-pointer"
           >
             <span>{pendingAction ? pendingAction.buttonLabel : stage.actionLabel || 'Explorar Capítulo'}</span>
             <ArrowRight size={13} />

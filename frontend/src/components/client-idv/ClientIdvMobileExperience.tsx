@@ -84,7 +84,7 @@ export function ClientIdvMobileExperience({
       </header>
 
       {/* Etapas concluídas empilhadas + apenas pendentes/atuais visíveis */}
-      <div className="shrink-0 flex items-center gap-2 px-2 py-0.5 overflow-x-auto scrollbar-none">
+      <div className="shrink-0 flex items-center gap-2 px-3 py-0.5 overflow-x-auto scrollbar-none">
         {completedStages.length > 0 && (
           <div className="flex items-center -space-x-2 shrink-0">
             {completedStages.map(stage => {
@@ -138,10 +138,16 @@ export function ClientIdvMobileExperience({
         </div>
       </div>
 
-      {/* Carrossel 9:16 preenchendo toda a altura restante com margem ampla para não quebrar sombra */}
+      {/* Capa 9:16 centralizada (ou carrossel horizontal apenas quando houver bastidores) */}
       <div className="flex-1 min-h-0 flex items-center">
-        <div className="flex items-center overflow-x-auto snap-x snap-mandatory gap-4 px-6 pt-2 pb-8 h-full w-full scrollbar-none">
-          <div className="h-full max-h-full aspect-[9/16] max-w-[82vw] shrink-0 snap-center flex items-center">
+        <div
+          className={
+            studioUpdates.length > 0
+              ? 'flex items-center overflow-x-auto snap-x snap-mandatory gap-4 px-5 pt-2 pb-5 h-full w-full scrollbar-none'
+              : 'flex items-center justify-center px-5 pt-2 pb-5 h-full w-full'
+          }
+        >
+          <div className="h-full max-h-full aspect-[9/16] max-w-[82vw] shrink-0 snap-center flex items-center justify-center">
             <ClientIdvMagazineStageCard
               brandName={brandName}
               stage={selectedStage}

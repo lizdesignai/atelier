@@ -191,9 +191,13 @@ export function useClientIdvPortal() {
 
   const activeSpotlightItem = useMemo(
     () =>
+      stageItems.find(i => i.status_id === 'client_approval' && Boolean(i.owner_name)) ||
+      stageItems.find(i => i.status_id === 'in_progress' && Boolean(i.owner_name)) ||
+      stageItems.find(i => Boolean(i.owner_name)) ||
       stageItems.find(i => i.status_id === 'client_approval') ||
       stageItems.find(i => i.status_id === 'in_progress') ||
-      workItems.find(i => i.status_id === 'in_progress') ||
+      workItems.find(i => i.status_id === 'in_progress' && Boolean(i.owner_name)) ||
+      workItems.find(i => Boolean(i.owner_name)) ||
       stageItems[0] ||
       null,
     [stageItems, workItems],
