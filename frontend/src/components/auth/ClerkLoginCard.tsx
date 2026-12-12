@@ -5,21 +5,32 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Loader2, Mail } from 'lucide-react';
 import { useAuth, useClerk, useSignIn, useSignUp } from '@clerk/nextjs';
 import { queryClient } from '@/lib/queryClient';
-import { resolveConfiguredProviders, type OAuthStrategyKey } from './oauthProviders';
+import {
+  resolveActiveProviders,
+  resolveConfiguredProviders,
+  type OAuthStrategyKey,
+} from './oauthProviders';
 import { ClerkOtpForm } from './ClerkOtpForm';
+
+function translateClerkMessage(msg: string): string {
+  if (msg.includes('does not match one of the allowed values for parameter strategy')) {
+    return 'Este provedor social ainda não está ativado na instância do Clerk. Entre com seu e-mail abaixo.';
+  }
+  return msg;
+}
 
 function readErrorMessage(err: unknown, fallback: string): string {
   if (err && typeof err === 'object') {
     const rec = err as Record<string, unknown>;
-    if (typeof rec.longMessage === 'string' && rec.longMessage) return rec.longMessage;
-    if (typeof rec.message === 'string' && rec.message) return rec.message;
+    if (typeof rec.longMessage === 'string' && rec.longMessage) return translateClerkMessage(rec.longMessage);
+    if (typeof rec.message === 'string' && rec.message) return translateClerkMessage(rec.message);
     if (Array.isArray(rec.errors) && rec.errors[0] && typeof rec.errors[0] === 'object') {
       const first = rec.errors[0] as Record<string, unknown>;
-      if (typeof first.longMessage === 'string' && first.longMessage) return first.longMessage;
-      if (typeof first.message === 'string' && first.message) return first.message;
+      if (typeof first.longMessage === 'string' && first.longMessage) return translateClerkMessage(first.longMessage);
+      if (typeof first.message === 'string' && first.message) return translateClerkMessage(first.message);
     }
   }
-  return err instanceof Error ? err.message : fallback;
+  return translateClerkMessage(err instanceof Error ? err.message : fallback);
 }
 
 export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string) => void }) {
@@ -28,7 +39,11 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
   const { signIn, errors: signInErrors } = useSignIn();
   const { signUp } = useSignUp();
 
-  const providers = useMemo(() => resolveConfiguredProviders(), []);
+  const configuredProviders = useMemo(() => resolveConfiguredProviders(), []);
+  const activeProviders = useMemo(
+    () => (clerk.loaded ? resolveActiveProviders(configuredProviders, clerk) : []),
+    [configuredProviders, clerk, clerk.loaded],
+  );
   const [email, setEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [flowMode, setFlowMode] = useState<'email' | 'otp'>('email');
@@ -77,6 +92,10 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
 
   const handleOAuth = async (strategy: OAuthStrategyKey) => {
     if (!clerk.loaded) return;
+    if (!activeProviders.some((p) => p.strategy === strategy)) {
+      setErrorMsg('Este provedor social ainda não está ativado na instância do Clerk. Entre com seu e-mail abaixo.');
+      return;
+    }
     if (oauthTimeoutRef.current) clearTimeout(oauthTimeoutRef.current);
     setErrorMsg(null);
     setBusyProvider(strategy);
@@ -229,31 +248,45 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
             transition={{ duration: 0.25 }}
             className="w-full flex flex-col gap-5"
           >
-            <div className="grid grid-cols-3 gap-2.5 w-full">
-              {providers.map((provider) => {
-                const isBusy = busyProvider === provider.strategy;
-                return (
-                  <button
-                    key={provider.strategy}
-                    type="button"
-                    disabled={!isReady || Boolean(busyProvider) || busySubmit}
-                    onClick={() => handleOAuth(provider.strategy)}
-                    className="h-12 rounded-2xl border border-[var(--color-atelier-grafite)]/10 bg-white/75 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/[0.12] hover:border-[var(--color-atelier-terracota)]/40 flex items-center justify-center gap-2 text-xs font-semibold text-[var(--color-atelier-grafite)] transition-all shadow-2xs active:scale-[0.98] disabled:opacity-50 cursor-pointer"
-                  >
-                    {isBusy ? <Loader2 size={16} className="animate-spin" /> : provider.renderIcon()}
-                    <span className="hidden sm:inline">{provider.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {activeProviders.length > 0 && (
+              <>
+                <div
+                  className={`grid gap-2.5 w-full ${
+                    activeProviders.length === 1
+                      ? 'grid-cols-1'
+                      : activeProviders.length === 2
+                        ? 'grid-cols-2'
+                        : 'grid-cols-3'
+                  }`}
+                >
+                  {activeProviders.map((provider) => {
+                    const isBusy = busyProvider === provider.strategy;
+                    return (
+                      <button
+                        key={provider.strategy}
+                        type="button"
+                        disabled={!isReady || Boolean(busyProvider) || busySubmit}
+                        onClick={() => handleOAuth(provider.strategy)}
+                        className="h-12 rounded-2xl border border-[var(--color-atelier-grafite)]/10 bg-white/75 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/[0.12] hover:border-[var(--color-atelier-terracota)]/40 flex items-center justify-center gap-2 text-xs font-semibold text-[var(--color-atelier-grafite)] transition-all shadow-2xs active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                      >
+                        {isBusy ? <Loader2 size={16} className="animate-spin" /> : provider.renderIcon()}
+                        <span className={activeProviders.length === 1 ? 'inline' : 'hidden sm:inline'}>
+                          {activeProviders.length === 1 ? `Continuar com ${provider.label}` : provider.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <div className="flex items-center gap-3 w-full">
-              <span className="flex-1 h-px bg-[var(--color-atelier-grafite)]/10" />
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-atelier-grafite)]/40">
-                ou por e-mail
-              </span>
-              <span className="flex-1 h-px bg-[var(--color-atelier-grafite)]/10" />
-            </div>
+                <div className="flex items-center gap-3 w-full">
+                  <span className="flex-1 h-px bg-[var(--color-atelier-grafite)]/10" />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-atelier-grafite)]/40">
+                    ou por e-mail
+                  </span>
+                  <span className="flex-1 h-px bg-[var(--color-atelier-grafite)]/10" />
+                </div>
+              </>
+            )}
 
             <form onSubmit={handleSubmitEmail} className="w-full flex flex-col gap-3.5">
               <div className="relative group">

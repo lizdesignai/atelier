@@ -65,3 +65,49 @@ export function resolveConfiguredProviders(): ProviderSpec[] {
     ? raw.map((key) => PROVIDER_CATALOG[key])
     : [PROVIDER_CATALOG.oauth_google, PROVIDER_CATALOG.oauth_apple, PROVIDER_CATALOG.oauth_microsoft];
 }
+
+interface ClerkUserSettingsShape {
+  authenticatableSocialStrategies?: unknown;
+  socialProviderStrategies?: unknown;
+  social?: Record<string, { enabled?: boolean; authenticatable?: boolean; strategy?: string }>;
+}
+
+export function extractEnabledClerkOAuthStrategies(clerkInstance: unknown): Set<string> | null {
+  const env = (clerkInstance as { __internal_environment?: { userSettings?: ClerkUserSettingsShape } } | null | undefined)
+    ?.__internal_environment;
+  const userSettings = env?.userSettings;
+  if (!userSettings) return null;
+
+  if (Array.isArray(userSettings.authenticatableSocialStrategies)) {
+    return new Set(
+      userSettings.authenticatableSocialStrategies.filter((s): s is string => typeof s === 'string'),
+    );
+  }
+
+  if (Array.isArray(userSettings.socialProviderStrategies)) {
+    return new Set(
+      userSettings.socialProviderStrategies.filter((s): s is string => typeof s === 'string'),
+    );
+  }
+
+  if (userSettings.social && typeof userSettings.social === 'object') {
+    const enabled = new Set<string>();
+    for (const entry of Object.values(userSettings.social)) {
+      if (entry?.enabled && entry.authenticatable !== false && typeof entry.strategy === 'string') {
+        enabled.add(entry.strategy);
+      }
+    }
+    return enabled;
+  }
+
+  return new Set<string>();
+}
+
+export function resolveActiveProviders(
+  configured: ProviderSpec[],
+  clerkInstance: unknown,
+): ProviderSpec[] {
+  const enabledSet = extractEnabledClerkOAuthStrategies(clerkInstance);
+  if (enabledSet === null) return [];
+  return configured.filter((p) => enabledSet.has(p.strategy));
+}
