@@ -35,7 +35,11 @@ export interface ListFilters {
 }
 
 export async function listItems(orgId: string, f: ListFilters = {}): Promise<TesseraWorkItem[]> {
-  const where: string[] = ['w.organization_id = $1::uuid', 'w.archived_at IS NULL'];
+  const where: string[] = [
+    'w.organization_id = $1::uuid',
+    'w.archived_at IS NULL',
+    `NOT (w.title ILIKE '%Gargalo Eminente%' OR w.title ILIKE '%Desvio de EVM%' OR w.title ILIKE '🚨%' OR w.title ILIKE '%SPI <%')`,
+  ];
   const params: unknown[] = [orgId];
   const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replace('?', `$${params.length}`)); };
 
@@ -225,9 +229,31 @@ async function assertMember(orgId: string, userId: unknown, field: string) {
 
 export interface CreateInput {
   title: unknown; description?: unknown; type?: unknown; priority?: unknown; status_id?: unknown;
-  owner_id?: unknown; reviewer_id?: unknown; project_id?: unknown; due_at?: unknown; internal_due_at?: unknown;
+  owner_id?: unknown; reviewer_id?: unknown; project_id?: unknown;
+  agency_id?: unknown; subclient_id?: unknown;
+  due_at?: unknown; internal_due_at?: unknown;
   estimate_minutes?: unknown; acceptance_criteria?: unknown; client_visible?: unknown; stage_id?: unknown;
-  auto_route?: unknown;
+  auto_route?: unknown; deliverables?: unknown; caption?: unknown; metadata?: unknown;
+}
+
+const CREATE_METADATA_ALLOWLIST = new Set([
+  'meeting_link',
+  'location',
+  'notes',
+  'trello_card_id',
+  'trello_url',
+  'source_origin',
+]);
+
+function sanitizeCreateMetadata(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!CREATE_METADATA_ALLOWLIST.has(k) || typeof v !== 'string') continue;
+    const trimmed = v.trim();
+    if (trimmed) out[k] = trimmed.slice(0, 2000);
+  }
+  return out;
 }
 
 export async function createItem(orgId: string, input: CreateInput, actor: Actor): Promise<TesseraWorkItem> {
@@ -255,6 +281,34 @@ export async function createItem(orgId: string, input: CreateInput, actor: Actor
     if (!p.length) throw badRequest('Projeto não encontrado.');
     projectId = input.project_id;
   }
+
+  let agencyId: string | null = null;
+  if (input.agency_id) {
+    if (!isUuid(input.agency_id)) throw badRequest('agency_id inválido.');
+    const ag = await sqlClient().query(`SELECT 1 FROM public.agencies WHERE id = $1::uuid LIMIT 1;`, [input.agency_id]);
+    if (!ag.length) throw badRequest('Agência não encontrada.');
+    agencyId = input.agency_id;
+  }
+
+  let subclientId: string | null = null;
+  if (input.subclient_id) {
+    if (!isUuid(input.subclient_id)) throw badRequest('subclient_id inválido.');
+    const sc = await sqlClient().query(
+      `SELECT agency_id FROM public.agency_subclients WHERE id = $1::uuid LIMIT 1;`,
+      [input.subclient_id],
+    );
+    if (!sc.length) throw badRequest('Subcliente não encontrado.');
+    subclientId = input.subclient_id;
+    if (!agencyId && sc[0]?.agency_id) {
+      agencyId = String(sc[0].agency_id);
+    }
+  }
+
+  const parsedDeliverables = input.deliverables !== undefined ? parseDeliverables(input.deliverables) : [];
+  const captionText = typeof input.caption === 'string' && input.caption.trim()
+    ? input.caption.trim().slice(0, 5000)
+    : null;
+  const sanitizedExtraMeta = sanitizeCreateMetadata(input.metadata);
 
   const due = parseDate(input.due_at ?? null, 'due_at');
   const internalDue = parseDate(input.internal_due_at ?? null, 'internal_due_at') ?? due;
@@ -292,32 +346,44 @@ export async function createItem(orgId: string, input: CreateInput, actor: Actor
     throw badRequest('O status inicial é definido automaticamente (Inbox sem responsável, Pronto com responsável).');
   }
 
+  const combinedMetadata: Record<string, unknown> = {
+    ...sanitizedExtraMeta,
+    ...(autoRoutedMeta || {}),
+    ...(parsedDeliverables.length > 0 ? { deliverables: parsedDeliverables } : {}),
+    ...(captionText ? { caption: captionText } : {}),
+  };
+  const hasMetadata = Object.keys(combinedMetadata).length > 0;
+
   const rows = await sqlClient().query(
     `WITH ins AS (
        INSERT INTO public.tessera_work_items
-         (organization_id, project_id, type, title, description, status_id, priority, owner_id, reviewer_id, created_by,
+         (organization_id, project_id, agency_id, subclient_id, type, title, description, status_id, priority, owner_id, reviewer_id, created_by,
           due_at, internal_due_at, estimate_minutes, acceptance_criteria, client_visible, stage_id, metadata)
-       VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8::uuid, $9::uuid, $10::uuid, $11::timestamptz, $12::timestamptz, $13::int, $14, $15::boolean, $16, COALESCE($17::jsonb, '{}'::jsonb))
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10::uuid, $11::uuid, $12::uuid, $13::timestamptz, $14::timestamptz, $15::int, $16, $17::boolean, $18, COALESCE($19::jsonb, '{}'::jsonb))
        RETURNING *),
      hist AS (
        INSERT INTO public.tessera_status_history (work_item_id, from_status, to_status, changed_by, reason, duration_seconds)
-       SELECT id, NULL, status_id, $10::uuid, $18::text, 0 FROM ins),
+       SELECT id, NULL, status_id, $12::uuid, $20::text, 0 FROM ins),
      aud AS (
        INSERT INTO public.tessera_audit_events (organization_id, entity_type, entity_id, action, actor_id, changes)
-       SELECT organization_id, 'work_item', id, 'create', $10::uuid, to_jsonb(ins) FROM ins)
+       SELECT organization_id, 'work_item', id, 'create', $12::uuid, to_jsonb(ins) FROM ins)
      SELECT id FROM ins;`,
     [
-      orgId, projectId, type, title,
+      orgId, projectId, agencyId, subclientId, type, title,
       typeof input.description === 'string' ? input.description.slice(0, 8000) : null,
       status, priority, ownerId, reviewerId, actor.id, due, internalDue, estimate,
       typeof input.acceptance_criteria === 'string' ? input.acceptance_criteria.slice(0, 4000) : null,
       input.client_visible === true,
       typeof input.stage_id === 'string' ? input.stage_id.slice(0, 100) : null,
-      autoRoutedMeta ? JSON.stringify(autoRoutedMeta) : null,
+      hasMetadata ? JSON.stringify(combinedMetadata) : null,
       autoRoutedOwnerName ? `Criação com roteamento automático (${autoRoutedOwnerName})` : 'Criação',
     ],
   );
   const created = await fetchItem(orgId, (rows[0] as { id: string }).id);
+
+  if (parsedDeliverables.length > 0 || captionText) {
+    await syncDeliverablesToAtelier(created);
+  }
 
   if (autoRoutedOwnerName && created.owner_id) {
     await sqlClient().query(

@@ -8,6 +8,7 @@ export interface FocusTaskLike {
   id?: string;
   title?: string | null;
   stage?: string | null;
+  stage_id?: string | null;
   task_type?: string | null;
   type?: string | null;
   status?: string | null;
@@ -37,7 +38,7 @@ export function isExcludedFromFocus(task: FocusTaskLike): boolean {
   if (!task) return false;
 
   const title = normalize(task.title);
-  const stage = normalize(task.stage);
+  const stage = normalize(task.stage || task.stage_id);
   const taskType = normalize(task.task_type || task.type);
 
   // -------------------------------------------------------------

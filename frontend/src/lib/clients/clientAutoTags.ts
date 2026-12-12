@@ -2,12 +2,12 @@ import { getDb } from '@/lib/db';
 import { ensureCrmSchema } from './crmSchema';
 
 export const AUTO_TAG_RULES: Record<string, { label: string }> = {
-  lead: { label: 'Sem projeto ativo ou entregue (IDV, Presença, O Mapa ou Tráfego)' },
-  presenca: { label: 'Projeto ativo de Gestão de Instagram / Presença' },
+  lead: { label: 'Sem projeto ativo ou entregue (IDV, Gestão de Marca, O Mapa ou Tráfego)' },
+  presenca: { label: 'Projeto ativo de Gestão de Marca' },
   'identidade-visual': { label: 'Projeto de Identidade Visual ativo ou entregue' },
   'o-mapa': { label: 'Projeto da consultoria O Mapa ativo ou entregue' },
   'gestao-trafego': { label: 'Adicional ativo de Gestão de Tráfego Pago' },
-  upsell: { label: 'Cliente de IDV ou O Mapa sem Presença ativa' },
+  upsell: { label: 'Cliente de IDV ou O Mapa sem Gestão de Marca ativa' },
   'renovacao-proxima': { label: 'Contrato vencendo em até 30 dias ou ciclo encerrando em 7 dias' },
   'atencao-risco': { label: 'Recebível vencido no B&P ou demanda atrasada/bloqueada no Tessera' },
   vip: { label: '2+ produtos ativos simultâneos ou valor contratual acima do patamar VIP' },

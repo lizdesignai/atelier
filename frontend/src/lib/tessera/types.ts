@@ -294,9 +294,12 @@ export interface TesseraWorkItem {
   owner_avatar?: string | null;
   project_title?: string | null;
   client_name?: string | null;
+  client_avatar?: string | null;
+  project_service_type?: string | null;
   client_tags?: ClientTagSummary[];
   agency_name?: string | null;
   subclient_name?: string | null;
+  cover_image_url?: string | null;
   checklist_total?: number;
   checklist_completed?: number;
 }

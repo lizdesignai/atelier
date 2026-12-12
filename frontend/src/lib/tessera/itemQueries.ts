@@ -26,8 +26,14 @@ export const ITEM_SELECT = `
     END AS project_title,
     pr.client_id AS client_id,
     COALESCE(pc.nome, asb.name, ag.name) AS client_name,
+    pc.avatar_url AS client_avatar,
+    pr.service_type AS project_service_type,
     ag.name AS agency_name,
     asb.name AS subclient_name,
+    COALESCE(
+      (SELECT sp.image_url FROM public.social_posts sp WHERE sp.task_id = w.id AND sp.image_url IS NOT NULL ORDER BY sp.created_at DESC LIMIT 1),
+      (SELECT t.attachment_url FROM public.tasks t WHERE t.id = w.id AND t.attachment_url IS NOT NULL LIMIT 1)
+    ) AS cover_image_url,
     (SELECT COUNT(*)::int FROM public.tessera_checklist_items c WHERE c.work_item_id = w.id) AS checklist_total,
     (SELECT COUNT(*)::int FROM public.tessera_checklist_items c WHERE c.work_item_id = w.id AND c.is_completed) AS checklist_completed
   FROM public.tessera_work_items w
@@ -42,7 +48,10 @@ export async function attachClientTagsToItems<T extends { client_id?: string | n
   items: T[],
 ): Promise<T[]> {
   if (!items.length) return items;
-  const tagMap = await loadClientTagsMap().catch(() => new Map());
+  const tagMap = await loadClientTagsMap().catch(err => {
+    console.warn('[Tessera:attachClientTags] Falha ao carregar tags:', err);
+    return new Map();
+  });
   return items.map(item => {
     const cid = item.client_id ? String(item.client_id) : null;
     const rawTags = cid ? tagMap.get(cid) || [] : [];

@@ -12,8 +12,9 @@ import {
 } from './itemQueries';
 import { planFocus, type PlannerItem } from './focusPlanner';
 import { notifyUserOnServer } from '@/lib/serverNotifications';
+import { isFocusOperationalTask } from '@/lib/focusRules';
 import type { TesseraWorkItem } from './types';
-import type { FocusBoardResponse, TesseraSession } from './workTypes';
+import type { FocusAssignedClient, FocusBoardResponse, TesseraSession } from './workTypes';
 
 const MAX_SESSION_MINUTES = 480;
 
@@ -93,8 +94,8 @@ export async function startSession(orgId: string, itemId: string, actor: Actor) 
   const item = await fetchItem(orgId, itemId);
   if (item.owner_id !== actor.id) throw forbidden('Você só pode cronometrar itens atribuídos a você.');
   if (item.blocked_at) throw unprocessable('Item bloqueado: resolva o bloqueio antes de iniciar.', 'blocked');
-  if (!['ready', 'in_progress'].includes(item.status_id)) {
-    throw unprocessable('Só é possível iniciar itens em "Pronto" ou "Em Execução".', 'invalid_status');
+  if (!['inbox', 'ready', 'in_progress'].includes(item.status_id)) {
+    throw unprocessable('Só é possível iniciar itens em "Entrada", "Pronto" ou "Em Execução".', 'invalid_status');
   }
 
   const current = await getActiveSession(orgId, actor.id);
@@ -124,14 +125,20 @@ export async function startSession(orgId: string, itemId: string, actor: Actor) 
         [itemId, actor.id],
       ),
       sql.query(
-        `WITH moved AS (
-           UPDATE public.tessera_work_items
-              SET status_id = 'in_progress', start_at = COALESCE(start_at, NOW()),
-                  version = version + 1, updated_at = NOW()
-            WHERE id = $1::uuid AND organization_id = $2::uuid AND status_id = 'ready'
-            RETURNING id, created_at)
+        `WITH prev AS (
+           SELECT id, status_id, created_at
+             FROM public.tessera_work_items
+            WHERE id = $1::uuid AND organization_id = $2::uuid AND status_id IN ('inbox', 'ready')
+         ),
+         moved AS (
+           UPDATE public.tessera_work_items w
+              SET status_id = 'in_progress', start_at = COALESCE(w.start_at, NOW()),
+                  version = w.version + 1, updated_at = NOW()
+             FROM prev
+            WHERE w.id = prev.id
+            RETURNING w.id, prev.status_id AS from_status, prev.created_at)
          INSERT INTO public.tessera_status_history (work_item_id, from_status, to_status, changed_by, reason, duration_seconds)
-         SELECT id, 'ready', 'in_progress', $3::uuid, 'Início de sessão de trabalho',
+         SELECT id, from_status, 'in_progress', $3::uuid, 'Início de sessão de trabalho',
                 EXTRACT(EPOCH FROM (NOW() - COALESCE(
                   (SELECT MAX(h.created_at) FROM public.tessera_status_history h WHERE h.work_item_id = moved.id),
                   moved.created_at)))::int
@@ -191,18 +198,123 @@ async function loadOwnerItems(orgId: string, ownerId: string): Promise<TesseraWo
   const rows = await sqlClient().query(
     `${ITEM_SELECT}
       WHERE w.organization_id = $1::uuid AND w.owner_id = $2::uuid AND w.archived_at IS NULL
-        AND w.status_id IN ('ready','in_progress','internal_review','client_approval','scheduled');`,
+        AND w.status_id IN ('inbox','ready','in_progress','internal_review','client_approval','scheduled');`,
     [orgId, ownerId],
   );
-  return attachClientTagsToItems(rows as TesseraWorkItem[]);
+  const enriched = await attachClientTagsToItems(rows as TesseraWorkItem[]);
+  return enriched.filter(item => isFocusOperationalTask(item));
 }
 
-const PLANNABLE = new Set(['ready', 'in_progress']);
+async function loadOwnerCompletedMonth(orgId: string, ownerId: string, timezone: string): Promise<TesseraWorkItem[]> {
+  const rows = await sqlClient().query(
+    `${ITEM_SELECT}
+      WHERE w.organization_id = $1::uuid
+        AND w.owner_id = $2::uuid
+        AND w.archived_at IS NULL
+        AND w.status_id = 'done'
+        AND COALESCE(w.completed_at, w.updated_at) >= (date_trunc('month', NOW() AT TIME ZONE $3) AT TIME ZONE $3)
+      ORDER BY COALESCE(w.completed_at, w.updated_at) DESC
+      LIMIT 60;`,
+    [orgId, ownerId, timezone],
+  );
+  const enriched = await attachClientTagsToItems(rows as TesseraWorkItem[]);
+  return enriched.filter(item => isFocusOperationalTask(item));
+}
+
+async function loadOwnerAssignments(userId: string): Promise<FocusAssignedClient[]> {
+  const rows = await sqlClient().query(
+    `SELECT ca.project_id,
+            ca.subclient_id,
+            p.service_type,
+            p.type AS project_type,
+            COALESCE(NULLIF(TRIM(prof.empresa), ''), prof.nome) AS project_name,
+            prof.avatar_url AS project_avatar,
+            subc.name AS subclient_name
+       FROM public.collaborator_assignments ca
+       LEFT JOIN public.projects p ON ca.project_id = p.id
+       LEFT JOIN public.profiles prof ON p.client_id = prof.id
+       LEFT JOIN public.agency_subclients subc ON ca.subclient_id = subc.id
+      WHERE ca.collaborator_id = $1::uuid;`,
+    [userId],
+  );
+  const out: FocusAssignedClient[] = [];
+  for (const r of rows as any[]) {
+    if (r.project_id) {
+      out.push({
+        id: String(r.project_id),
+        name: r.project_name || 'Projeto Sem Cliente',
+        avatar_url: r.project_avatar || null,
+        kind: 'project',
+        service_type: r.service_type || r.project_type || 'Projeto',
+        open_count: 0,
+      });
+    } else if (r.subclient_id) {
+      out.push({
+        id: String(r.subclient_id),
+        name: r.subclient_name || 'Subcliente',
+        avatar_url: null,
+        kind: 'subclient',
+        service_type: 'Agência',
+        open_count: 0,
+      });
+    }
+  }
+  return out;
+}
+
+function mergeAssignedClients(
+  explicitAssignments: FocusAssignedClient[],
+  items: TesseraWorkItem[],
+): FocusAssignedClient[] {
+  const byKey = new Map<string, FocusAssignedClient>();
+  for (const c of explicitAssignments) {
+    byKey.set(`${c.kind}:${c.id}`, { ...c });
+  }
+  for (const item of items) {
+    if (item.subclient_id) {
+      const key = `subclient:${item.subclient_id}`;
+      const existing = byKey.get(key);
+      if (existing) {
+        existing.open_count += 1;
+      } else {
+        byKey.set(key, {
+          id: item.subclient_id,
+          name: item.subclient_name || item.project_title || 'Subcliente',
+          avatar_url: null,
+          kind: 'subclient',
+          service_type: item.agency_name || 'Agência',
+          open_count: 1,
+        });
+      }
+    } else if (item.project_id) {
+      const key = `project:${item.project_id}`;
+      const existing = byKey.get(key);
+      if (existing) {
+        existing.open_count += 1;
+        if (!existing.avatar_url && item.client_avatar) existing.avatar_url = item.client_avatar;
+      } else {
+        byKey.set(key, {
+          id: item.project_id,
+          name: item.project_title || item.client_name || 'Projeto',
+          avatar_url: item.client_avatar || null,
+          kind: 'project',
+          service_type: item.project_service_type || 'Projeto',
+          open_count: 1,
+        });
+      }
+    }
+  }
+  return Array.from(byKey.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const PLANNABLE = new Set(['inbox', 'ready', 'in_progress']);
 
 export async function getFocusBoard(orgId: string, userId: string, now = new Date()): Promise<FocusBoardResponse> {
   const settings = await getOrgSettings(orgId);
-  const [items, workedToday, workedWeek, workedMonth, active, todaySessionsRows] = await Promise.all([
+  const [items, completedMonth, explicitAssignments, workedToday, workedWeek, workedMonth, active, todaySessionsRows] = await Promise.all([
     loadOwnerItems(orgId, userId),
+    loadOwnerCompletedMonth(orgId, userId, settings.timezone),
+    loadOwnerAssignments(userId),
     workedTodayMinutes(userId, settings.timezone),
     workedPeriodMinutes(userId, settings.timezone, 'week'),
     workedPeriodMinutes(userId, settings.timezone, 'month'),
@@ -222,7 +334,7 @@ export async function getFocusBoard(orgId: string, userId: string, now = new Dat
 
   const plan = planFocus(items.filter(i => PLANNABLE.has(i.status_id)) as (TesseraWorkItem & PlannerItem)[], {
     now, timezone: settings.timezone, workdayMinutes: settings.workdayMinutes,
-    workDays: settings.workDays, workedTodayMinutes: workedToday,
+    workDays: settings.workDays, workedTodayMinutes: workedToday, includeInbox: true,
   });
 
   return {
@@ -237,6 +349,8 @@ export async function getFocusBoard(orgId: string, userId: string, now = new Dat
     upcoming: plan.upcoming,
     blocked: plan.blocked,
     waiting: items.filter(i => !PLANNABLE.has(i.status_id)),
+    completed_month: completedMonth,
+    assigned_clients: mergeAssignedClients(explicitAssignments, items),
     active_session: active,
     today_sessions: (todaySessionsRows as any[]) || [],
   };
@@ -262,7 +376,7 @@ export async function forceToday(orgId: string, itemId: string, reason: string, 
   ]);
   const cfg = {
     now, timezone: settings.timezone, workdayMinutes: settings.workdayMinutes,
-    workDays: settings.workDays, workedTodayMinutes: worked,
+    workDays: settings.workDays, workedTodayMinutes: worked, includeInbox: true,
   };
   const plannable = owned.filter(i => PLANNABLE.has(i.status_id)) as (TesseraWorkItem & PlannerItem)[];
   const before = planFocus(plannable, cfg);

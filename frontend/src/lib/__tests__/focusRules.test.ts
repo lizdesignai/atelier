@@ -158,4 +158,27 @@ describe('focusRules — Triagem Operacional para o Focus', () => {
       expect(isFocusOperationalTask(task)).toBe(true);
     });
   });
+
+  describe('5. Compatibilidade com TesseraWorkItem (stage_id + type)', () => {
+    it('exclui work items com stage_id de governança (Relatório / Aprovação / Agendamento)', () => {
+      expect(
+        isExcludedFromFocus({ title: 'Consolidação Mensal', stage_id: 'Relatório', type: 'setup' }),
+      ).toBe(true);
+      expect(
+        isExcludedFromFocus({ title: 'Validação Final', stage_id: 'Aprovação', type: 'aprovacao' }),
+      ).toBe(true);
+      expect(
+        isExcludedFromFocus({ title: 'Programação Instagram', stage_id: 'Agendamento', type: 'agendamento' }),
+      ).toBe(true);
+    });
+
+    it('mantém work items operacionais de design, vídeo e copy com stage_id produtivo', () => {
+      expect(
+        isFocusOperationalTask({ title: 'Carrossel 02 · Ciclo #3', stage_id: 'Produção', type: 'carrossel' }),
+      ).toBe(true);
+      expect(
+        isFocusOperationalTask({ title: 'Capa Editorial 01 · Descoberta (9:16)', stage_id: 'discover', type: 'design' }),
+      ).toBe(true);
+    });
+  });
 });

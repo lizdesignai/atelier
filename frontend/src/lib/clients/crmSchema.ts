@@ -29,7 +29,7 @@ async function runCrmMigration(sql: Sql) {
   await sql`
     INSERT INTO public.crm_tags (name, slug, color, description) VALUES
       ('VIP', 'vip', '#640606', 'Clientes estratégicos de alto valor e atendimento prioritário'),
-      ('Presença', 'presenca', '#142C48', 'Contas recorrentes de Gestão de Instagram e conteúdo contínuo'),
+      ('Gestão de Marca', 'presenca', '#142C48', 'Contas recorrentes de Gestão de Marca, Instagram e conteúdo contínuo'),
       ('Identidade Visual', 'identidade-visual', '#1F513F', 'Projetos de branding, posicionamento e sistema visual'),
       ('Renovação Próxima', 'renovacao-proxima', '#B45309', 'Contratos com ciclo ou vigência próximos da renovação'),
       ('Atenção / Risco', 'atencao-risco', '#991B1B', 'Contas com atrasos, bloqueios ou margem comprimida'),

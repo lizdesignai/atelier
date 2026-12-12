@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireTessera, authError } from '@/lib/tessera/authHelper';
 import { assertUuid, forbidden, toResponse } from '@/lib/tessera/errors';
 import { getFocusBoard } from '@/lib/tessera/tesseraSessions';
-import { listOrgMembers } from '@/lib/tessera/itemQueries';
+import { listOrgMembers, listOrgProjects } from '@/lib/tessera/itemQueries';
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,9 +21,10 @@ export async function GET(request: NextRequest) {
       targetOwnerId = assertUuid(requestedOwner, 'owner_id');
     }
 
-    const [board, members] = await Promise.all([
+    const [board, members, projects] = await Promise.all([
       getFocusBoard(auth.organization.id, targetOwnerId),
       listOrgMembers(auth.organization.id),
+      auth.isManager ? listOrgProjects() : Promise.resolve([]),
     ]);
 
     return NextResponse.json({
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
       target_owner_id: targetOwnerId,
       viewer: { id: auth.user.id, name: auth.user.nome, role: auth.user.role, isManager: auth.isManager },
       members,
+      projects,
     });
   } catch (err) {
     return toResponse(err);

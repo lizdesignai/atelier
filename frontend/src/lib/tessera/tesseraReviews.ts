@@ -72,7 +72,12 @@ async function maxRounds(item: TesseraWorkItem): Promise<number> {
   return Number.isInteger(n) && n > 0 ? n : DEFAULT_MAX_ROUNDS;
 }
 
-export interface DecisionInput { decision: unknown; reason_category?: unknown; comment?: unknown }
+export interface DecisionInput {
+  decision: unknown;
+  reason_category?: unknown;
+  comment?: unknown;
+  target_status?: unknown;
+}
 
 export async function decideReview(orgId: string, itemId: string, input: DecisionInput, actor: Actor) {
   if (!actor.isManager) throw forbidden('Apenas gestores registram decisões de revisão.');
@@ -91,7 +96,20 @@ export async function decideReview(orgId: string, itemId: string, input: Decisio
   if (input.decision === 'approved') {
     const el = evaluateEligibility(item);
     if (!el.eligible) throw unprocessable('Item não elegível para aprovação.', 'not_eligible', el.reasons);
-    next = item.client_visible ? 'client_approval' : 'done';
+    if (input.target_status === 'client_approval' || input.target_status === 'done') {
+      next = input.target_status;
+    } else {
+      const isIdvCover =
+        Boolean((item.metadata as Record<string, unknown> | null)?.is_idv_cover) ||
+        /^Capa Editorial\b/i.test(item.title);
+      const shouldSendToClient =
+        Boolean(item.client_visible) ||
+        (Boolean(item.project_id) &&
+          CREATIVE_DELIVERABLE_TYPES.has(item.type) &&
+          deliverablesOf(item).length > 0 &&
+          !isIdvCover);
+      next = shouldSendToClient ? 'client_approval' : 'done';
+    }
   } else {
     if (!REVIEW_REASONS.includes(input.reason_category as ReviewReason)) {
       throw badRequest('Informe o motivo do ajuste (info, text, visual, offer ou other).');
@@ -105,6 +123,7 @@ export async function decideReview(orgId: string, itemId: string, input: Decisio
     `WITH upd AS (
        UPDATE public.tessera_work_items
           SET status_id = $4::text,
+              client_visible = CASE WHEN $4::text = 'client_approval' THEN TRUE ELSE client_visible END,
               completed_at = CASE WHEN $4::text = 'done' THEN NOW() ELSE NULL END,
               reviewer_id = COALESCE(reviewer_id, $5::uuid),
               version = version + 1, updated_at = NOW()

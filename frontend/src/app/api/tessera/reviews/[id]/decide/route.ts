@@ -23,6 +23,7 @@ export async function POST(
         decision: body.decision,
         reason_category: body.reason_category,
         comment: body.comment,
+        target_status: body.target_status,
       },
       { id: auth.user.id, isManager: auth.isManager },
     );

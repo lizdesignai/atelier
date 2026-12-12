@@ -30,6 +30,8 @@ export interface PlannerConfig {
   workDays: number[];
   /** Minutos já trabalhados hoje (inclui sessão aberta). Reduz a capacidade de hoje. */
   workedTodayMinutes: number;
+  /** Quando true, itens atribuídos ainda em 'inbox' (rascunho/fila do dono) entram no planejamento do Focus. */
+  includeInbox?: boolean;
 }
 
 export interface PlanEntry<T extends PlannerItem = PlannerItem> {
@@ -114,7 +116,8 @@ export function planFocus<T extends PlannerItem>(items: T[], cfg: PlannerConfig)
   // Configuração inválida nunca pode travar o planejamento (laço de dias úteis).
   const workdayMinutes = cfg.workdayMinutes > 0 ? cfg.workdayMinutes : 360;
   const workDays = cfg.workDays && cfg.workDays.length > 0 ? cfg.workDays : [1, 2, 3, 4, 5];
-  const workable = items.filter(i => !['done', 'canceled', 'inbox'].includes(i.status_id));
+  const excluded = cfg.includeInbox ? ['done', 'canceled'] : ['done', 'canceled', 'inbox'];
+  const workable = items.filter(i => !excluded.includes(i.status_id));
   const blocked = workable.filter(i => i.blocked_at);
   const active = workable.filter(i => !i.blocked_at);
 

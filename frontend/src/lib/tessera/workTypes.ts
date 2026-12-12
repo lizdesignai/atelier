@@ -84,6 +84,15 @@ export interface BoardResponse {
   wip_limits: Record<string, number>;
 }
 
+export interface FocusAssignedClient {
+  id: string;
+  name: string;
+  avatar_url?: string | null;
+  kind: 'project' | 'subclient';
+  service_type: string;
+  open_count: number;
+}
+
 export interface FocusBoardResponse {
   date: string;
   capacity_minutes: number;
@@ -96,6 +105,8 @@ export interface FocusBoardResponse {
   upcoming: PlanEntry<TesseraWorkItem>[];
   blocked: TesseraWorkItem[];
   waiting: TesseraWorkItem[]; // em revisão / aguardando cliente (fora do controle do dono)
+  completed_month?: TesseraWorkItem[];
+  assigned_clients?: FocusAssignedClient[];
   active_session: TesseraSession | null;
   today_sessions?: Array<{
     id: string;
