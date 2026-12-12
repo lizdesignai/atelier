@@ -680,4 +680,57 @@
       0 8px 24px -6px rgba(20, 44, 72, 0.06);
     transition: box-shadow 0.4s var(--ease-fluid), background 0.4s var(--ease-fluid);
   }
+
+  /* Gradiente dinâmico dançante para card em execução ao vivo no Focus */
+  @keyframes focus-living-gradient {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  @keyframes focus-sheen-drift {
+    0% { transform: translate(-18%, -12%) rotate(0deg) scale(1); }
+    50% { transform: translate(16%, 10%) rotate(8deg) scale(1.08); }
+    100% { transform: translate(-18%, -12%) rotate(0deg) scale(1); }
+  }
+
+  .focus-active-card {
+    position: relative;
+    background: linear-gradient(
+      125deg,
+      #0D1D30 0%,
+      #1B3F66 24%,
+      #1A4D3E 48%,
+      #5B1022 74%,
+      #142C48 100%
+    );
+    background-size: 300% 300%;
+    animation: focus-living-gradient 9s ease-in-out infinite;
+    border-color: rgba(185, 209, 227, 0.45);
+    box-shadow:
+      0 18px 38px -12px rgba(13, 29, 48, 0.45),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+
+  .focus-active-card::before {
+    content: "";
+    position: absolute;
+    inset: -35%;
+    pointer-events: none;
+    background: radial-gradient(
+      circle at 30% 30%,
+      rgba(185, 209, 227, 0.24) 0%,
+      rgba(16, 185, 129, 0.12) 32%,
+      transparent 65%
+    );
+    animation: focus-sheen-drift 7s ease-in-out infinite;
+    z-index: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .focus-active-card,
+    .focus-active-card::before {
+      animation: none;
+    }
+  }
 }
