@@ -2,27 +2,26 @@
 <!-- Teto rigoroso: 40 linhas | Sobrescreva a cada handoff -->
 
 ## Foco Atual
-- Reconstrucao completa de `/admin/clientes` como CRM 360° integrado (Tessera + B&P + Presenca + Resend), alinhamento de `CycleEngine` ao Tessera e distribuicao automatica de tags globais preservando ajustes manuais.
+- Concluida a onda completa de homogeneizacao operacional e portal do cliente IDV (`/admin/projetos`, `/`, Gestão de Tráfego, `AssigneeBadge` universal e migrations `016`–`018` no Neon).
 
 ## Feito Nesta Sessao
-- **Alinhamento `CycleEngine` <-> Tessera:** removidos placeholders `Post 1..N`/`Reels 1..N` de `CycleEngine.generateCycleDemands`; 4 marcos de governanca espelhados em `tessera_work_items` (`cycleEngineDemands.test.ts`).
-- **Rebuild `/admin/clientes`:** layout fixo *Editorial Monograph* (`Carteira`, `Rentabilidade & Horas`, `Demandas Avulsas`, `Campanhas & Tags`), KPIs/alerta de Briefing fora de caixas, avatar com iniciais/proxy IG, responsavel com foto e Dossie `[clientId]` com PDF vetorial (`ClientReportDocument.tsx`).
-- **Cadastro Universal & 360°:** `clientAccountMutations.ts` + `ClientSettingsModal.tsx` editam contratos, produtos (IDV, Gestao de Instagram, O Mapa), roteamento por tipo de tarefa e responsaveis no Tessera.
-- **Campanhas & Publicos Inteligentes:** `clientSmartSegments.ts` (6 segmentos + `SmartSegmentsGrid.tsx` com icone `Target`), disparo via Resend e card `Tags Globais` recolhivel/expansivel em `campanhas/page.tsx`.
-- **Auto-Tags com Overrides Manuais:** `clientAutoTags.ts` avalia 8 tags (`lead`, `presenca`, `identidade-visual`, `o-mapa`, `upsell`, `renovacao-proxima`, `atencao-risco`, `vip`) via `crm_client_tags.source` (`auto`|`manual`) e `crm_client_tag_suppressions` (`POST /api/clients/tags/sync`).
+- **Commits & Migrations (`016`, `017`, `018`):** fatiados commits atomicos de Presenca/CycleEngine (`13f8964`) e CRM 360° (`55a2919`), propagadas tags globais ao Tessera e removido fallback sintetico `1420` em `/api/sync-instagram` (`b8a4625`).
+- **Studio Veronna IDV (`/admin/projetos`) + Gestao de Trafego:** rebuild *Editorial Monograph* no-scroll sincronizado com `tessera_work_items` (`2fd93d4`..`d321f6b`), 7 etapas (`06 Entrega` -> `07 Linkpage`), acordeao na Trilha, `TaskDrawer` popup, deep-links ao projeto no Tessera e add-on Gestao de Trafego com precificacao + demandas mensais (`35b48c5`).
+- **AssigneeBadge Universal (`db68fa8`):** foto + nome do responsavel padronizados em `/admin/projetos`, Tessera, Presenca e CRM.
+- **Portal do Cliente IDV (`/` — *Atelier Pocket Monograph*, `e247cb6`..`709c967`):** capas editoriais `9:16` por etapa (`Ativo 3-1/4-1/5-1.svg` + 7 demandas internas de capa), Bastidores (`018_idv_studio_updates.sql`), Quick Deck 1-thumb + `SlideToSeal`, Cronograma em acordeao com progresso real e Documentos no bottom pill, CTA sublinhado + seta redonda e destaque exclusivo da demanda em andamento na etapa.
+- **Correcao critica do Cronograma (`929e252`):** removida coluna inexistente `w.deliverables` de `clientIdvPortalQueries.ts` (substituida por `deliverablesOf()` via `metadata.deliverables`), restaurando lista, responsaveis e capas `9:16`.
 
-## Arquivos em Jogo (Working tree sobre `2b01c5f`)
-- `frontend/db/migrations/017_crm_tags_and_campaigns.sql`
-- `frontend/src/lib/clients/{crmSchema.ts,types.ts,clientEconomics.ts,clientDossierQueries.ts,clientDossierService.ts,adhocDemandService.ts,clientCampaignService.ts,clientSmartSegments.ts,clientAutoTags.ts,clientAccountMutations.ts,crmAuth.ts}`
-- `frontend/src/lib/clients/__tests__/{clientEconomics.test.ts,clientCampaigns.test.ts,clientAutoTags.test.ts}`
-- `frontend/src/app/api/clients/{overview,adhoc,tags,tags/[tagId],tags/sync,campaigns,campaigns/[campaignId]/send,[clientId]}/route.ts`
-- `frontend/src/app/admin/clientes/{layout.tsx,page.tsx,rentabilidade/page.tsx,avulsos/page.tsx,campanhas/page.tsx,[clientId]/page.tsx,views/ClientSettingsModal.tsx}` e `frontend/src/components/clientes/**`
-- `frontend/src/lib/presenca/{CycleEngine.ts,synthesisEligibility.ts,__tests__/cycleEngineDemands.test.ts}` + refinamento Presenca sobre `2b01c5f`
+## Arquivos em Jogo
+- `frontend/src/components/client-idv/{ClientIdvMagazineCard.tsx,ClientIdvMobileExperience.tsx,ClientIdvMobileSheets.tsx,ClientIdvCronogramaList.tsx,ClientIdvQuickDeck.tsx,ClientIdvSneakPeekCard.tsx,useClientIdvPortal.ts}`
+- `frontend/src/lib/idv/{clientIdvPortalQueries.ts,clientIdvStages.ts,idvCoverTasks.ts,idvTrailService.ts,idvWorkspaceQueries.ts,__tests__/clientIdvStages.test.ts}`
+- `frontend/src/lib/traffic/{trafficDemandsService.ts,__tests__/trafficDemandsService.test.ts}`
+- `frontend/src/components/shared/AssigneeBadge.tsx` e `frontend/src/components/layout/InstagramClientNavPill.tsx`
+- `frontend/db/migrations/{016_editorial_planning.sql,017_crm_tags_and_campaigns.sql,018_idv_studio_updates.sql}`
 
 ## Status de Verificacao
-- Vitest (`npx vitest run`): **36/36 arquivos / 232/232 testes PASS** (`5,99s`).
-- `verify-fast`: **VERDE (`exit 0`, 139s)** — Secret Scan PASS, `tsc --noEmit` PASS (`50,4s`), `next build` PASS (`88s`).
-- Git: `main` ahead 17 de `origin/main` (`HEAD` em `2b01c5f`, sem `git push`), com refinamento Presenca/CycleEngine + CRM 360° no working tree aguardando commits atomicos.
+- Vitest (`npx vitest run`): **40/40 arquivos / 250/250 testes PASS** (`7,51s`, `VITEST_EXIT=0`).
+- `verify-fast`: **VERDE (`exit 0`, 99,2s)** — Secret Scan PASS, `tsc` (`9,6s`) PASS, `next build` (`89,2s`) PASS.
+- Git: `main` em `709c967` (`ahead 40` de `origin/main`, sem `git push`), working tree limpo (exceto arquivos de memoria atualizados neste handoff); Neon com `001`..`018` aplicadas.
 
 ## Proximo Passo Atomico
-- Gravar commits atomicos em `main` (1: Presenca + `CycleEngine`; 2: CRM 360° + Campanhas + Auto-Tags), aplicar `npm run db:migrate` (`016` e `017`) e iniciar a homogeneizacao de `/admin/projetos` (Studio Veronna IDV).
+- Rodar `@release-audit` para revisar e publicar os 40 commits acumulados em `main` (ou fatiar auditoria de `.catch(() => [])` silenciosos + fluxo E2E de Bastidores/Capas 9:16/Gestao de Trafego antes do push).
