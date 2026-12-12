@@ -115,7 +115,8 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     pathname.startsWith("/admin/projetos/") ||
     pathname === "/admin/jtbd" ||
     pathname.startsWith("/admin/jtbd/") ||
-    pathname === "/tessera/focus";
+    pathname === "/tessera" ||
+    pathname.startsWith("/tessera/");
 
   useEffect(() => {
     let timer: NodeJS.Timeout;

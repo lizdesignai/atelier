@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Sparkles, AlertTriangle } from 'lucide-react';
+import { X, Activity, AlertTriangle } from 'lucide-react';
 import { WorkItemPriority, WorkItemType } from '@/lib/tessera/types';
 
 interface RoutePreviewDecision {
@@ -21,6 +21,11 @@ interface ForecastPreviewData {
     predicted_minutes_p50: number;
     predicted_minutes_p85: number;
     basis_label: string;
+  } | null;
+  risk?: {
+    delay_probability_pct: number;
+    risk_level: 'low' | 'medium' | 'high';
+    factors: string[];
   } | null;
 }
 
@@ -107,6 +112,10 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
         estimate_minutes: String(Math.max(5, Number(estimateMinutes) || 60)),
       });
       if (projectId) qs.set('project_id', projectId);
+      if (dueAt) {
+        const parsed = Date.parse(dueAt);
+        if (Number.isFinite(parsed)) qs.set('due_at', new Date(parsed).toISOString());
+      }
       fetch(`/api/tessera/operations/forecast-preview?${qs.toString()}`)
         .then(res => (res.ok ? res.json() : null))
         .then(data => {
@@ -120,7 +129,7 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
       active = false;
       clearTimeout(timer);
     };
-  }, [isOpen, projectId, type, priority, estimateMinutes]);
+  }, [isOpen, projectId, type, priority, estimateMinutes, dueAt]);
 
   const memberList = members.length > 0 ? members : fetchedMembers;
   const projectList = projects.length > 0 ? projects : fetchedProjects;
@@ -263,17 +272,32 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
             </div>
           </div>
 
-          {forecastPreview?.published && forecastPreview.confidence !== 'low' && forecastPreview.duration && (
+          {forecastPreview?.duration && (
             <div className="rounded-xl px-3.5 py-2 text-[11px] bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-grafite)]/12 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[var(--color-atelier-grafite)]/80">
-                Histórico de entregas parecidas: costuma levar <strong>{forecastPreview.duration.predicted_minutes_p50} min</strong> (prazo seguro: {forecastPreview.duration.predicted_minutes_p85} min).
-              </span>
+              <div className="flex flex-wrap items-center gap-2 text-[var(--color-atelier-grafite)]/85">
+                <span>
+                  ML sugere <strong>~{forecastPreview.duration.predicted_minutes_p50} min</strong> (margem segura: {forecastPreview.duration.predicted_minutes_p85} min).
+                </span>
+                {forecastPreview.risk && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      forecastPreview.risk.risk_level === 'high'
+                        ? 'bg-rose-500/15 text-rose-700'
+                        : forecastPreview.risk.risk_level === 'medium'
+                          ? 'bg-amber-500/15 text-amber-700'
+                          : 'bg-emerald-500/15 text-emerald-700'
+                    }`}
+                  >
+                    Risco {Math.round(forecastPreview.risk.delay_probability_pct)}%
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setEstimateMinutes(forecastPreview.duration!.predicted_minutes_p50)}
                 className="px-2.5 py-1 rounded-lg bg-[var(--tess-accent)]/12 text-[var(--tess-accent-text)] font-semibold hover:bg-[var(--tess-accent)]/20"
               >
-                Usar estimativa
+                Aplicar {forecastPreview.duration.predicted_minutes_p50}m
               </button>
             </div>
           )}
@@ -318,7 +342,7 @@ export const NewWorkItemModal: React.FC<NewWorkItemModalProps> = ({
               }`}
             >
               {routePreview.mode === 'assign' ? (
-                <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+                <Activity className="w-4 h-4 shrink-0 mt-0.5" />
               ) : (
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               )}

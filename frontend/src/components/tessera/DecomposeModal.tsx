@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
-  Sparkles,
+  Layers,
   Loader2,
   Trash2,
   Plus,
@@ -181,7 +181,7 @@ export const DecomposeModal: React.FC<DecomposeModalProps> = ({
           <div className="p-6 border-b border-[var(--color-atelier-grafite)]/10 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[var(--tess-accent)]/15 text-[var(--tess-accent-text)] flex items-center justify-center border border-[var(--tess-accent)]/30">
-                <Sparkles className="w-5 h-5" />
+                <Layers className="w-5 h-5" />
               </div>
               <div>
                 <h2 className="font-elegant text-2xl font-bold leading-tight">
@@ -263,7 +263,7 @@ export const DecomposeModal: React.FC<DecomposeModalProps> = ({
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-4 h-4" />
+                      <Layers className="w-4 h-4" />
                       <span>Decompor com IA</span>
                     </>
                   )}

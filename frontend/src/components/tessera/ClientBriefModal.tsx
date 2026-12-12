@@ -13,7 +13,6 @@ import {
   Calendar,
   AlertCircle,
   Clock,
-  Sparkles,
 } from 'lucide-react';
 import type { ClientBriefResult } from '@/lib/tessera/tesseraCopilot';
 
