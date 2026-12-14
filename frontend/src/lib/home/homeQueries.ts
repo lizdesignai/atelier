@@ -72,6 +72,7 @@ export async function queryHomeDatasets(
         WHERE w.organization_id = $1::uuid
           AND w.archived_at IS NULL
           AND w.status_id = 'done'
+          AND COALESCE(w.type, '') NOT IN ('reuniao', 'setup')
         ORDER BY COALESCE(w.completed_at, w.updated_at) DESC
         LIMIT 20;`,
       [orgId],
@@ -152,12 +153,15 @@ export async function queryHomeDatasets(
       ? safeQuery(
           'radar_mgr_counts',
           `SELECT
-             COUNT(*) FILTER (WHERE status_id = 'internal_review')::int AS internal_review,
-             COUNT(*) FILTER (WHERE status_id = 'client_approval')::int AS client_approval,
-             COUNT(*) FILTER (WHERE status_id NOT IN ('done', 'canceled') AND COALESCE(internal_due_at, due_at) < NOW())::int AS overdue,
-             COUNT(*) FILTER (WHERE status_id = 'blocked')::int AS blocked
-           FROM public.tessera_work_items
-           WHERE organization_id = $1::uuid AND archived_at IS NULL;`,
+             COUNT(*) FILTER (WHERE w.status_id = 'internal_review')::int AS internal_review,
+             COUNT(*) FILTER (WHERE w.status_id = 'client_approval')::int AS client_approval,
+             COUNT(*) FILTER (WHERE w.status_id NOT IN ('done', 'canceled', 'inbox', 'scheduled') AND COALESCE(w.internal_due_at, w.due_at) < NOW())::int AS overdue,
+             COUNT(*) FILTER (WHERE w.status_id = 'blocked')::int AS blocked
+           FROM public.tessera_work_items w
+           LEFT JOIN public.projects pr ON pr.id = w.project_id
+           WHERE w.organization_id = $1::uuid
+             AND w.archived_at IS NULL
+             AND (pr.id IS NULL OR pr.status = 'active');`,
           [orgId],
         )
       : Promise.resolve([]),
@@ -172,9 +176,10 @@ export async function queryHomeDatasets(
              LEFT JOIN public.profiles pc ON pc.id = pr.client_id
             WHERE w.organization_id = $1::uuid
               AND w.archived_at IS NULL
+              AND (pr.id IS NULL OR pr.status = 'active')
               AND (
                 w.status_id IN ('blocked', 'internal_review')
-                OR (w.status_id NOT IN ('done', 'canceled') AND COALESCE(w.internal_due_at, w.due_at) < NOW())
+                OR (w.status_id NOT IN ('done', 'canceled', 'inbox', 'scheduled') AND COALESCE(w.internal_due_at, w.due_at) < NOW())
               )
             ORDER BY
               CASE WHEN w.status_id = 'blocked' THEN 0

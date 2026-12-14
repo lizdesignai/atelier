@@ -53,7 +53,7 @@ function buildRadar(
       metrics: [
         { id: 'internal_review', label: 'Revisão Interna', value: internalRev, tone: internalRev > 0 ? 'warn' : 'neutral', href: '/tessera/reviews' },
         { id: 'client_approval', label: 'Aprovação Cliente', value: clientApp, tone: 'neutral', href: '/tessera/projects' },
-        { id: 'critical', label: 'Atrasos / Bloqueios', value: critical, tone: critical > 0 ? 'danger' : 'success', href: '/tessera' },
+        { id: 'critical', label: 'Atenção Hoje', value: critical, tone: critical > 0 ? 'danger' : 'success', href: '/tessera' },
       ],
       alerts: mgrAlerts.map(a => {
         const isBlocked = a.status_id === 'blocked';
@@ -185,7 +185,7 @@ export async function fetchAtelierHomeOverview(
       subtitle: `${item.client_name} · ${item.deliverable_type}${item.author_name ? ` por ${item.author_name.split(' ')[0]}` : ''}`,
       eyebrow: 'Entrega Aprovada',
       media_url: item.preview_url,
-      media_fit: 'cover',
+      media_fit: 'contain',
       accent_tone: 'navy',
       cta_label: 'Abrir entrega',
       cta_href: item.href,

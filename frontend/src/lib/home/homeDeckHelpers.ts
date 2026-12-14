@@ -66,7 +66,7 @@ export function sanitizeSlidePayload(raw: unknown): SanitizeSlideResult {
   const rawFit = typeof obj.media_fit === 'string' ? obj.media_fit.trim() : '';
   const media_fit: SlideMediaFit = VALID_MEDIA_FITS.has(rawFit as SlideMediaFit)
     ? (rawFit as SlideMediaFit)
-    : 'cover';
+    : 'contain';
 
   const rawOrder = Number(obj.display_order);
   const display_order = Number.isFinite(rawOrder)
@@ -139,7 +139,7 @@ export function extractDeliverablePreviewUrl(metadata: unknown): string | null {
 
 export function mapRowToHomeSlide(row: Record<string, unknown>): HomeSlideItem {
   const rawTone = String(row.accent_tone || 'navy');
-  const rawFit = String(row.media_fit || 'cover');
+  const rawFit = String(row.media_fit || 'contain');
   return {
     id: String(row.id),
     source: 'custom',
@@ -147,7 +147,7 @@ export function mapRowToHomeSlide(row: Record<string, unknown>): HomeSlideItem {
     subtitle: row.subtitle ? String(row.subtitle) : null,
     eyebrow: row.eyebrow ? String(row.eyebrow) : null,
     media_url: row.media_url ? String(row.media_url) : null,
-    media_fit: VALID_MEDIA_FITS.has(rawFit as SlideMediaFit) ? (rawFit as SlideMediaFit) : 'cover',
+    media_fit: VALID_MEDIA_FITS.has(rawFit as SlideMediaFit) ? (rawFit as SlideMediaFit) : 'contain',
     accent_tone: VALID_ACCENT_TONES.has(rawTone as SlideAccentTone)
       ? (rawTone as SlideAccentTone)
       : 'navy',

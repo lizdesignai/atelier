@@ -19,7 +19,7 @@ const INITIAL_VALUES: SlideFormValues = {
   subtitle: '',
   eyebrow: 'Direção',
   mediaUrl: '',
-  mediaFit: 'cover',
+  mediaFit: 'contain',
   accentTone: 'navy',
   ctaLabel: '',
   ctaHref: '',

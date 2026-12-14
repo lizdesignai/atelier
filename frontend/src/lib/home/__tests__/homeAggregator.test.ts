@@ -62,7 +62,7 @@ describe('home/homeDeckHelpers', () => {
     if (valid.ok) {
       expect(valid.data.title).toBe('Identidade Lumina Aprovada');
       expect(valid.data.accent_tone).toBe('navy');
-      expect(valid.data.media_fit).toBe('cover');
+      expect(valid.data.media_fit).toBe('contain');
       expect(valid.data.cta_href).toBeNull();
       expect(valid.data.is_pinned).toBe(true);
       expect(valid.data.is_active).toBe(true);

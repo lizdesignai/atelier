@@ -124,8 +124,8 @@ export function HomeSlideFormFields({
               onChange={e => onChange({ mediaFit: e.target.value as SlideMediaFit })}
               className="rounded-xl px-2.5 py-1.5 text-xs bg-white/70 dark:bg-black/20 border border-[var(--color-atelier-grafite)]/15"
             >
-              <option value="cover">Cover</option>
-              <option value="contain">Contain</option>
+              <option value="contain">Inteiro sem corte</option>
+              <option value="cover">Preencher quadro</option>
             </select>
           </div>
         </div>

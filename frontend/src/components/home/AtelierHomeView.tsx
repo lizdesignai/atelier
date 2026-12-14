@@ -76,7 +76,7 @@ export function AtelierHomeView() {
   }
 
   return (
-    <div className="w-full max-w-[1500px] mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-hidden mobile-scroll-unlock pb-2">
+    <div className="w-full max-w-[1480px] mx-auto flex-1 min-h-0 flex flex-col gap-4 overflow-hidden mobile-scroll-unlock pb-14 lg:pb-16">
       <HomeMasthead
         viewerName={data.viewer.name}
         isManager={data.viewer.is_manager}
@@ -84,9 +84,9 @@ export function AtelierHomeView() {
         onOpenSlideEditor={() => setEditorOpen(true)}
       />
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5 overflow-hidden mobile-scroll-unlock">
-        <div className="lg:col-span-7 flex flex-col gap-3.5 min-h-0 overflow-hidden mobile-scroll-unlock">
-          <div className="flex-[1.55] min-h-[290px] lg:min-h-0 flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-hidden mobile-scroll-unlock">
+        <div className="lg:col-span-8 flex flex-col gap-4 min-h-0 overflow-hidden mobile-scroll-unlock">
+          <div className="flex-[1.65] min-h-[320px] lg:min-h-0 flex flex-col overflow-hidden">
             <HomeEditorialDeck
               slides={data.deck}
               isManager={data.viewer.is_manager}
@@ -94,7 +94,7 @@ export function AtelierHomeView() {
             />
           </div>
 
-          <div className="flex-1 min-h-[210px] lg:min-h-0 grid grid-cols-1 md:grid-cols-2 gap-3.5 overflow-hidden mobile-scroll-unlock">
+          <div className="flex-1 min-h-[200px] lg:min-h-0 grid grid-cols-1 md:grid-cols-2 gap-4 overflow-hidden mobile-scroll-unlock">
             <HomeDayPulseCard
               agenda={data.agenda}
               focusTasks={data.focus_tasks}
@@ -104,11 +104,11 @@ export function AtelierHomeView() {
           </div>
         </div>
 
-        <div className="lg:col-span-5 flex flex-col gap-3.5 min-h-0 overflow-hidden mobile-scroll-unlock">
+        <div className="lg:col-span-4 flex flex-col gap-4 min-h-0 overflow-hidden mobile-scroll-unlock">
           <div className="flex-[1.55] min-h-[280px] lg:min-h-0 flex flex-col overflow-hidden">
             <HomeDeliveryTimeline items={data.timeline} />
           </div>
-          <div className="flex-1 min-h-[200px] lg:min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-[190px] lg:min-h-0 flex flex-col overflow-hidden">
             <HomeVenetoHighlightsCard posts={data.veneto_highlights} />
           </div>
         </div>

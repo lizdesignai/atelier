@@ -82,38 +82,48 @@ export function HomeEditorialDeck({
         onMouseLeave={() => setIsPausedByHover(false)}
         onFocusCapture={() => setIsPausedByHover(true)}
         onBlurCapture={() => setIsPausedByHover(false)}
-        className="tess-panel p-3.5 flex flex-col min-h-0 overflow-hidden gap-2.5"
+        className="flex-1 h-full min-h-0 flex flex-col gap-2"
       >
+        {/* Título, filtros e paginação fora da caixa, direto no canvas do Atelier */}
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-1 bg-[var(--color-atelier-grafite)]/[0.06] p-0.5 rounded-full">
-            {(
-              [
-                { id: 'all', label: 'Todos' },
-                { id: 'approved_delivery', label: 'Entregas' },
-                { id: 'custom', label: 'Comunicados' },
-              ] as const
-            ).map(tab => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setFilter(tab.id);
-                  setIndex(0);
-                }}
-                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer ${
-                  filter === tab.id
-                    ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)]'
-                    : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="flex items-baseline gap-4 min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--tess-accent)] shrink-0" />
+              <h3 className="font-elegant text-lg leading-none text-[var(--color-atelier-grafite)]">
+                Vitrine do Studio
+              </h3>
+            </div>
+
+            <div className="flex items-center gap-3 text-[11px]">
+              {(
+                [
+                  { id: 'all', label: 'Todos' },
+                  { id: 'approved_delivery', label: 'Entregas' },
+                  { id: 'custom', label: 'Comunicados' },
+                ] as const
+              ).map(tab => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setFilter(tab.id);
+                    setIndex(0);
+                  }}
+                  className={`pb-0.5 transition cursor-pointer ${
+                    filter === tab.id
+                      ? 'text-[var(--tess-accent-text)] font-semibold border-b border-[var(--tess-accent)]'
+                      : 'text-[var(--color-atelier-grafite)]/55 hover:text-[var(--color-atelier-grafite)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {visibleSlides.length > 1 && (
-              <div className="flex items-center gap-1 text-[11px] font-roboto tabular-nums text-[var(--color-atelier-grafite)]/70">
+              <div className="flex items-center gap-1 text-[11px] font-roboto tabular-nums text-[var(--color-atelier-grafite)]/65">
                 <button
                   type="button"
                   onClick={() => setAutoPlay(p => !p)}
@@ -126,20 +136,20 @@ export function HomeEditorialDeck({
                   type="button"
                   onClick={goPrev}
                   title="Slide anterior"
-                  className="p-1 rounded-full hover:bg-[var(--color-atelier-grafite)]/[0.08] transition cursor-pointer"
+                  className="p-1 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/12 hover:border-[var(--tess-accent)]/40 transition cursor-pointer"
                 >
-                  <ChevronLeft size={14} />
+                  <ChevronLeft size={13} />
                 </button>
                 <span className="px-1 font-medium">
-                  {safeIndex + 1} / {visibleSlides.length}
+                  {safeIndex + 1}/{visibleSlides.length}
                 </span>
                 <button
                   type="button"
                   onClick={goNext}
                   title="Próximo slide"
-                  className="p-1 rounded-full hover:bg-[var(--color-atelier-grafite)]/[0.08] transition cursor-pointer"
+                  className="p-1 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/12 hover:border-[var(--tess-accent)]/40 transition cursor-pointer"
                 >
-                  <ChevronRight size={14} />
+                  <ChevronRight size={13} />
                 </button>
               </div>
             )}
@@ -148,10 +158,10 @@ export function HomeEditorialDeck({
               <button
                 type="button"
                 onClick={onOpenEditor}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-medium bg-[var(--color-atelier-grafite)]/[0.06] hover:bg-[var(--color-atelier-grafite)]/[0.12] text-[var(--color-atelier-grafite)] transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-medium tess-surface border border-[var(--color-atelier-grafite)]/12 hover:border-[var(--tess-accent)]/40 text-[var(--color-atelier-grafite)]/80 transition cursor-pointer"
               >
                 <SlidersHorizontal size={11} />
-                <span>Gerenciar</span>
+                <span>Curadoria</span>
               </button>
             )}
 
@@ -159,8 +169,8 @@ export function HomeEditorialDeck({
               <button
                 type="button"
                 onClick={() => setIsFullscreen(true)}
-                title="Modo Apresentação"
-                className="p-1.5 rounded-full bg-[var(--color-atelier-grafite)]/[0.06] hover:bg-[var(--color-atelier-grafite)]/[0.12] text-[var(--color-atelier-grafite)] transition cursor-pointer"
+                title="Apresentar em tela cheia"
+                className="p-1.5 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/12 hover:border-[var(--tess-accent)]/40 text-[var(--color-atelier-grafite)]/80 transition cursor-pointer"
               >
                 <Maximize2 size={12} />
               </button>
@@ -168,21 +178,23 @@ export function HomeEditorialDeck({
           </div>
         </div>
 
-        <HomeDeckStage
-          activeSlide={activeSlide}
-          fullscreen={false}
-          isManager={isManager}
-          onOpenEditor={onOpenEditor}
-        />
+        <div className="flex-1 h-full min-h-0 flex flex-col">
+          <HomeDeckStage
+            activeSlide={activeSlide}
+            fullscreen={false}
+            isManager={isManager}
+            onOpenEditor={onOpenEditor}
+          />
+        </div>
       </section>
 
       {isFullscreen &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[10000] bg-[#08121E]/92 backdrop-blur-xl flex flex-col p-4 sm:p-8 gap-4">
+          <div className="fixed inset-0 z-[10000] bg-[#08121E]/95 backdrop-blur-2xl flex flex-col p-4 sm:p-8 gap-4">
             <div className="flex items-center justify-between text-[#FAF7F2]">
               <span className="text-[11px] font-bold uppercase tracking-[0.24em] opacity-70">
-                Atelier · Modo Apresentação ({safeIndex + 1} / {visibleSlides.length})
+                Atelier · Apresentação ({safeIndex + 1} / {visibleSlides.length})
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -209,13 +221,15 @@ export function HomeEditorialDeck({
                 </button>
               </div>
             </div>
-            <HomeDeckStage
-              activeSlide={activeSlide}
-              fullscreen={true}
-              isManager={isManager}
-              onOpenEditor={onOpenEditor}
-              onCtaNavigate={() => setIsFullscreen(false)}
-            />
+            <div className="flex-1 min-h-0 flex flex-col">
+              <HomeDeckStage
+                activeSlide={activeSlide}
+                fullscreen={true}
+                isManager={isManager}
+                onOpenEditor={onOpenEditor}
+                onCtaNavigate={() => setIsFullscreen(false)}
+              />
+            </div>
           </div>,
           document.body,
         )}

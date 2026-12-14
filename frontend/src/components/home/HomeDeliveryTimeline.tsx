@@ -56,96 +56,93 @@ export function HomeDeliveryTimeline({ items }: HomeDeliveryTimelineProps) {
   }, [items]);
 
   return (
-    <section className="tess-card p-4 flex flex-col min-h-0 overflow-hidden gap-2.5">
-      <div className="shrink-0 flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--color-atelier-grafite)]/10">
-        <div>
+    <section className="flex-1 h-full flex flex-col min-h-0 overflow-hidden gap-2">
+      <div className="shrink-0 flex items-baseline justify-between gap-2 px-1">
+        <div className="flex items-center gap-2">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--tess-accent)] shrink-0" />
           <h3 className="font-elegant text-lg leading-none text-[var(--color-atelier-grafite)]">
-            Timeline de Entregas
+            Últimas Entregas
           </h3>
-          <span className="tess-eyebrow mt-1 block">Últimas Aprovações &amp; Peças</span>
         </div>
-        <span className="text-[11px] font-roboto tabular-nums text-[var(--color-atelier-grafite)]/55">
-          {items.length} registros
+        <span className="text-[10.5px] font-roboto tabular-nums text-[var(--color-atelier-grafite)]/50">
+          {items.length} recentes
         </span>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1 space-y-3">
-        {grouped.length === 0 ? (
-          <div className="py-10 text-center text-xs text-[var(--color-atelier-grafite)]/60">
-            Nenhuma entrega finalizada registrada ainda. Assim que o estúdio concluir peças no Tessera, Gestão de Marca ou IDV, elas aparecerão aqui.
-          </div>
-        ) : (
-          grouped.map(group => (
-            <div key={group.bucket} className="space-y-1.5">
-              <div className="sticky top-0 z-10 py-0.5 bg-[var(--color-atelier-creme)]/85 backdrop-blur-md">
-                <span className="text-[9.5px] font-bold uppercase tracking-[0.2em] text-[var(--color-atelier-grafite)]/50">
-                  {group.bucket}
-                </span>
-              </div>
-
-              <div className="relative pl-4 border-l border-[var(--color-atelier-grafite)]/12 space-y-2">
-                {group.entries.map(item => {
-                  const visual = resolveClientCardVisual(item.client_tags, item.service_type);
-                  const ringColor =
-                    visual.situation?.ringColor || visual.product?.color || 'var(--tess-accent)';
-                  return (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      className="group relative flex items-center gap-2.5 p-2 rounded-xl hover:bg-[var(--color-atelier-grafite)]/[0.04] transition"
-                    >
-                      <span
-                        className="absolute -left-[21px] top-4 w-2 h-2 rounded-full ring-2 ring-[var(--color-atelier-creme)]"
-                        style={{ backgroundColor: ringColor }}
-                      />
-
-                      <div
-                        className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden text-[10px] font-bold bg-[var(--color-atelier-grafite)]/[0.06] text-[var(--color-atelier-grafite)]"
-                        style={{ boxShadow: `0 0 0 2px ${ringColor}` }}
-                        title={visual.situation?.label || visual.product?.label || item.client_name}
-                      >
-                        {item.client_avatar ? (
-                          <img
-                            src={item.client_avatar}
-                            alt={item.client_name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          initialsOf(item.client_name)
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1">
-                          <p className="text-xs font-semibold text-[var(--color-atelier-grafite)] truncate group-hover:text-[var(--tess-accent-text)] transition-colors">
-                            {item.title}
-                          </p>
-                          <ArrowUpRight size={11} className="opacity-0 group-hover:opacity-60 shrink-0 transition" />
-                        </div>
-                        <p className="text-[10.5px] text-[var(--color-atelier-grafite)]/65 truncate">
-                          {item.client_name} · {item.deliverable_type}
-                        </p>
-                        <div className="flex items-center gap-1.5 text-[9.5px] text-[var(--color-atelier-grafite)]/45 mt-0.5">
-                          {item.author_name && <span>{item.author_name.split(' ')[0]}</span>}
-                          {item.author_name && <span>·</span>}
-                          <span className="tabular-nums">{formatRelativeTime(item.delivered_at)}</span>
-                        </div>
-                      </div>
-
-                      {item.preview_url && (
-                        <img
-                          src={item.preview_url}
-                          alt={item.title}
-                          className="w-11 h-11 rounded-lg object-cover shrink-0 border border-[var(--panel-border)]"
-                        />
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
+      <div className="tess-card p-3.5 flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1 space-y-3">
+          {grouped.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[var(--color-atelier-grafite)]/55">
+              Nenhuma entrega finalizada registrada ainda.
             </div>
-          ))
-        )}
+          ) : (
+            grouped.map((group, gIdx) => (
+              <div key={group.bucket} className="space-y-1.5">
+                <p
+                  className={`text-[9.5px] font-semibold uppercase tracking-[0.22em] text-[var(--color-atelier-grafite)]/45 px-1 ${
+                    gIdx > 0 ? 'pt-2 border-t border-[var(--color-atelier-grafite)]/8' : ''
+                  }`}
+                >
+                  {group.bucket}
+                </p>
+
+                <div className="relative pl-3.5 border-l border-[var(--color-atelier-grafite)]/10 space-y-1">
+                  {group.entries.map(item => {
+                    const visual = resolveClientCardVisual(item.client_tags, item.service_type);
+                    const ringColor =
+                      visual.situation?.ringColor || visual.product?.color || 'var(--tess-accent)';
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        className="group relative flex items-center gap-2.5 p-2 rounded-xl hover:bg-[var(--color-atelier-grafite)]/[0.04] transition"
+                      >
+                        <div
+                          className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden text-[10px] font-bold bg-[var(--color-atelier-grafite)]/[0.06] text-[var(--color-atelier-grafite)]"
+                          style={{ boxShadow: `0 0 0 1.5px ${ringColor}` }}
+                          title={visual.situation?.label || visual.product?.label || item.client_name}
+                        >
+                          {item.client_avatar ? (
+                            <img
+                              src={item.client_avatar}
+                              alt={item.client_name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            initialsOf(item.client_name)
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1">
+                            <p className="text-xs font-medium text-[var(--color-atelier-grafite)] truncate group-hover:text-[var(--tess-accent-text)] transition-colors">
+                              {item.title}
+                            </p>
+                            <ArrowUpRight size={11} className="opacity-0 group-hover:opacity-60 shrink-0 transition" />
+                          </div>
+                          <p className="text-[10.5px] text-[var(--color-atelier-grafite)]/55 truncate">
+                            {item.client_name}
+                            {item.author_name ? ` · ${item.author_name.split(' ')[0]}` : ''}
+                            {' · '}
+                            <span className="tabular-nums">{formatRelativeTime(item.delivered_at)}</span>
+                          </p>
+                        </div>
+
+                        {item.preview_url && (
+                          <img
+                            src={item.preview_url}
+                            alt={item.title}
+                            className="w-10 h-10 rounded-lg object-cover shrink-0 border border-[var(--panel-border)]"
+                          />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </section>
   );
