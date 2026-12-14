@@ -17,6 +17,7 @@ import { GlobalStoreProvider } from "../contexts/GlobalStore";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "../lib/queryClient";
 import { isContadorRouteAllowed } from "@/lib/rbac";
+import { isPublicLegalPath } from "@/lib/legal/publicLegalRoutes";
 
 // Carregamento dinâmico do CommandPalette para diminuir o bundle inicial
 const CommandPalette = dynamic(() => import("../components/global/CommandPalette"), { ssr: false });
@@ -109,6 +110,9 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     pathname.startsWith("/sign-up") ||
     pathname.startsWith("/auth/callback");
 
+  const isPublicLegalRoute = isPublicLegalPath(pathname);
+  const isStandalonePublicRoute = isAuthenticationRoute || isPublicLegalRoute;
+
   const isViewportLockedRoute =
     pathname === "/" ||
     pathname === "/home" ||
@@ -123,7 +127,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
   useEffect(() => {
     let timer: NodeJS.Timeout;
     const checkAuth = async () => {
-      if (isAuthenticationRoute) {
+      if (isStandalonePublicRoute) {
         setIsInitializing(false);
         return;
       }
@@ -185,8 +189,8 @@ export default function ClientShell({ children }: { children: React.ReactNode })
 
         timer = setTimeout(() => setIsInitializing(false), 200);
       } catch {
-        // Erro de rede — se não está na página de login, redirecionar
-        if (!isAuthenticationRoute) {
+        // Erro de rede — se não está em rota pública standalone, redirecionar
+        if (!isStandalonePublicRoute) {
           window.location.href = "/login";
         }
         setIsInitializing(false);
@@ -197,7 +201,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [pathname, router, isAuthenticationRoute]);
+  }, [pathname, router, isAuthenticationRoute, isStandalonePublicRoute]);
 
   const handleLogout = async () => {
     triggerToast("A encerrar sessão com segurança...");
@@ -219,8 +223,8 @@ export default function ClientShell({ children }: { children: React.ReactNode })
       <GlobalStoreProvider>
         <GlobalToast />
         
-        {!isAuthenticationRoute && !isInitializing && userRole && <InstagramClientNavPill />}
-        {!isAuthenticationRoute && !isInitializing && userRole && !(userRole === 'client' && !hasActiveProduct) && (
+        {!isStandalonePublicRoute && !isInitializing && userRole && <InstagramClientNavPill />}
+        {!isStandalonePublicRoute && !isInitializing && userRole && !(userRole === 'client' && !hasActiveProduct) && (
           <ClientProjectChatWidget />
         )}
 
@@ -230,20 +234,22 @@ export default function ClientShell({ children }: { children: React.ReactNode })
           {/* Barra vertical de sidebar oculta — o sistema opera exclusivamente via barra de navegação horizontal (pílula) */}
 
           <motion.div 
-            initial={!isAuthenticationRoute ? { scale: 1.02, opacity: 0 } : false}
-            animate={isInitializing && !isAuthenticationRoute ? { scale: 1.02, opacity: 0 } : { scale: 1, opacity: 1 }}
+            initial={!isStandalonePublicRoute ? { scale: 1.02, opacity: 0 } : false}
+            animate={isInitializing && !isStandalonePublicRoute ? { scale: 1.02, opacity: 0 } : { scale: 1, opacity: 1 }}
             transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
             className="flex-1 flex flex-col h-screen overflow-hidden relative z-10 w-full"
           >
-            {!isAuthenticationRoute && userRole && !isSidebarHidden && (
+            {!isStandalonePublicRoute && userRole && !isSidebarHidden && (
               <AppHeader handleLogout={handleLogout} userRole={userRole} />
             )}
 
-            <main className={`flex-1 overflow-hidden flex flex-col ${isAuthenticationRoute || isSidebarHidden ? "p-0" : pathname === "/" ? "px-3 md:px-10 pt-14 md:pt-4 pb-16 md:py-6" : "px-4 md:px-12 pt-14 md:pt-4 pb-24 md:py-8"}`}>
+            <main className={`flex-1 overflow-hidden flex flex-col ${isStandalonePublicRoute || isSidebarHidden ? "p-0" : pathname === "/" ? "px-3 md:px-10 pt-14 md:pt-4 pb-16 md:py-6" : "px-4 md:px-12 pt-14 md:pt-4 pb-24 md:py-8"}`}>
               <div
                 className={
-                  isAuthenticationRoute || isSidebarHidden
-                    ? "w-full h-full overflow-y-auto"
+                  isStandalonePublicRoute || isSidebarHidden
+                    ? isPublicLegalRoute
+                      ? "w-full h-full overflow-y-auto custom-scrollbar"
+                      : "w-full h-full overflow-y-auto"
                     : isViewportLockedRoute
                       ? "flex-1 min-h-0 flex flex-col overflow-hidden"
                       : "flex-1 overflow-y-auto custom-scrollbar"

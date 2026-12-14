@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: '150mb',
   },
   
+  async redirects() {
+    return [
+      { source: "/termos-de-uso", destination: "/termos", permanent: true },
+      { source: "/terms", destination: "/termos", permanent: true },
+      { source: "/politica-de-privacidade", destination: "/privacidade", permanent: true },
+      { source: "/privacy", destination: "/privacidade", permanent: true },
+    ];
+  },
+
   async headers() {
     return [
       {

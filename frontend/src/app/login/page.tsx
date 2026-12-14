@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck } from 'lucide-react';
 import { LoginLogoMosaic } from '@/components/auth/LoginLogoMosaic';
@@ -48,6 +49,15 @@ export default function LoginPage() {
             <div className="mt-6 flex justify-center items-center gap-2 text-[10px] font-roboto uppercase tracking-[0.22em] font-bold text-[var(--color-atelier-grafite)]/40">
               <ShieldCheck size={13} />
               Acesso Seguro · Studio Veronna
+            </div>
+            <div className="mt-2.5 flex justify-center items-center gap-3 text-[11px] font-roboto text-[var(--color-atelier-grafite)]/50">
+              <Link href="/termos" className="hover:text-[var(--color-atelier-terracota)] underline underline-offset-4 transition-colors">
+                Termos de Uso
+              </Link>
+              <span aria-hidden="true">·</span>
+              <Link href="/privacidade" className="hover:text-[var(--color-atelier-terracota)] underline underline-offset-4 transition-colors">
+                Política de Privacidade
+              </Link>
             </div>
           </motion.div>
         )}

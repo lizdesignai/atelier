@@ -7,11 +7,13 @@ import type { NextFetchEvent, NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 import { clerkMiddleware } from '@clerk/nextjs/server';
 import { checkClerkHostCompatibility } from '@/lib/identity/clerkOriginGuard';
+import { LEGAL_PUBLIC_ROUTES } from '@/lib/legal/publicLegalRoutes';
 
 const COOKIE_NAME = 'atelier_session';
 
 // Rotas que NÃO requerem autenticação
 const PUBLIC_ROUTES = [
+  ...LEGAL_PUBLIC_ROUTES,
   '/login',
   '/sign-in',
   '/sign-up',
