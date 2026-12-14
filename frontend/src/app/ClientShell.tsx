@@ -117,6 +117,10 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     pathname === "/" ||
     pathname === "/home" ||
     pathname.startsWith("/home/") ||
+    pathname === "/agenda" ||
+    pathname.startsWith("/agenda/") ||
+    pathname === "/admin/agenda" ||
+    pathname.startsWith("/admin/agenda/") ||
     pathname === "/admin/projetos" ||
     pathname.startsWith("/admin/projetos/") ||
     pathname === "/admin/jtbd" ||
@@ -243,7 +247,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
               <AppHeader handleLogout={handleLogout} userRole={userRole} />
             )}
 
-            <main className={`flex-1 overflow-hidden flex flex-col ${isStandalonePublicRoute || isSidebarHidden ? "p-0" : pathname === "/" ? "px-3 md:px-10 pt-14 md:pt-4 pb-16 md:py-6" : "px-4 md:px-12 pt-14 md:pt-4 pb-24 md:py-8"}`}>
+            <main className={`flex-1 overflow-hidden flex flex-col ${isStandalonePublicRoute || isSidebarHidden ? "p-0" : pathname === "/" || pathname === "/agenda" ? "px-3 md:px-10 pt-14 md:pt-4 pb-16 md:py-5" : "px-4 md:px-12 pt-14 md:pt-4 pb-24 md:py-8"}`}>
               <div
                 className={
                   isStandalonePublicRoute || isSidebarHidden

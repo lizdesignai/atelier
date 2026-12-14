@@ -16,6 +16,7 @@ interface HomeMastheadProps {
 const EDITORIAL_LINKS: Array<{ label: string; href: string; managerOnly?: boolean }> = [
   { label: 'Tessera', href: '/tessera', managerOnly: true },
   { label: 'Focus', href: '/admin/jtbd' },
+  { label: 'Agenda', href: '/admin/agenda' },
   { label: 'Projetos', href: '/admin/projetos' },
   { label: 'Gestão de Marca', href: '/admin/gerenciamento' },
   { label: 'CRM', href: '/admin/clientes', managerOnly: true },

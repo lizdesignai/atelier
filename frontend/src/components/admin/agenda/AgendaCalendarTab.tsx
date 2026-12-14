@@ -1,13 +1,16 @@
+// src/components/admin/agenda/AgendaCalendarTab.tsx
 'use client';
 
-import { useState } from 'react';
-import { CalendarCheck, Check, Clock3, MapPin, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CalendarCheck } from 'lucide-react';
 import { AgendaMonthGrid, type MonthDaySummary } from '@/components/agenda/AgendaMonthGrid';
+import { AgendaAdminBookingCard } from './AgendaAdminBookingCard';
 
 export interface AdminBookingRow {
   id: string;
   booking_code: string;
   service_code: string;
+  capture_modality?: 'video' | 'photo' | null;
   status: string;
   starts_at: string;
   ends_at: string;
@@ -15,16 +18,12 @@ export interface AdminBookingRow {
   location_address: string | null;
   client_notes: string | null;
   decision_note: string | null;
+  google_event_url?: string | null;
+  assigned_staff_id?: string | null;
   client_name: string;
   client_email: string | null;
   staff_name: string | null;
 }
-
-const SERVICE_NAMES: Record<string, string> = {
-  content_capture: 'Captação de conteúdo',
-  strategy_meeting: 'Reunião estratégica',
-  discovery_call: 'Conversa de descoberta',
-};
 
 interface AgendaCalendarTabProps {
   yearMonth: string;
@@ -33,9 +32,12 @@ interface AgendaCalendarTabProps {
   loadingMonth: boolean;
   bookings: AdminBookingRow[];
   filter: string;
+  scope: 'all' | 'mine';
+  isManager: boolean;
   onChangeMonth: (m: string) => void;
   onSelectDate: (d: string) => void;
   onChangeFilter: (f: string) => void;
+  onChangeScope: (s: 'all' | 'mine') => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -46,20 +48,34 @@ export function AgendaCalendarTab({
   loadingMonth,
   bookings,
   filter,
+  scope,
+  isManager,
   onChangeMonth,
   onSelectDate,
   onChangeFilter,
+  onChangeScope,
   onRefresh,
 }: AgendaCalendarTabProps) {
   const [actingId, setActingId] = useState<string | null>(null);
+  const [onlySelectedDate, setOnlySelectedDate] = useState(false);
+  const [decliningId, setDecliningId] = useState<string | null>(null);
+  const [declineNote, setDeclineNote] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const decide = async (booking: AdminBookingRow, action: 'confirm' | 'decline') => {
-    const note =
-      action === 'decline'
-        ? window.prompt('Motivo da recusa para informar o cliente (opcional):')
-        : '';
-    if (note === null) return;
+  const visibleBookings = useMemo(() => {
+    if (!onlySelectedDate) return bookings;
+    return bookings.filter(b => {
+      const localDay = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date(b.starts_at));
+      return localDay === selectedDate;
+    });
+  }, [bookings, onlySelectedDate, selectedDate]);
+
+  const decide = async (booking: AdminBookingRow, action: 'confirm' | 'decline', note = '') => {
     setActingId(booking.id);
     setFeedback(null);
     try {
@@ -70,33 +86,80 @@ export function AgendaCalendarTab({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Não foi possível atualizar a reserva.');
+      setDecliningId(null);
+      setDeclineNote('');
       await onRefresh();
-    } catch (err: any) {
-      setFeedback(err?.message || 'Erro ao processar decisão.');
+    } catch (err: unknown) {
+      setFeedback(err instanceof Error ? err.message : 'Erro ao processar decisão.');
     } finally {
       setActingId(null);
     }
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12 items-start">
-      <div className="lg:col-span-5">
+    <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-hidden mobile-scroll-unlock">
+      <div className="lg:col-span-4 flex flex-col min-h-0 gap-3 overflow-hidden">
         <AgendaMonthGrid
           yearMonth={yearMonth}
           selectedDate={selectedDate}
           daysSummary={monthDays}
           loading={loadingMonth}
+          compact={true}
           onChangeMonth={onChangeMonth}
-          onSelectDate={onSelectDate}
+          onSelectDate={d => {
+            onSelectDate(d);
+            setOnlySelectedDate(true);
+          }}
         />
+
+        <div className="tess-card p-3.5 flex items-center justify-between gap-2 text-xs">
+          <div className="min-w-0">
+            <span className="tess-eyebrow block">Filtro de Data</span>
+            <p className="font-semibold text-[var(--color-atelier-grafite)] mt-0.5 truncate">
+              {onlySelectedDate
+                ? new Date(`${selectedDate}T12:00:00-03:00`).toLocaleDateString('pt-BR', {
+                    weekday: 'short',
+                    day: '2-digit',
+                    month: 'short',
+                  })
+                : 'Mostrando todas as datas'}
+            </p>
+          </div>
+          {onlySelectedDate && (
+            <button
+              type="button"
+              onClick={() => setOnlySelectedDate(false)}
+              className="text-[11px] font-semibold text-[var(--tess-accent-text)] hover:underline cursor-pointer shrink-0"
+            >
+              Ver todas
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="lg:col-span-7 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-elegant text-2xl text-[var(--color-atelier-grafite)]">
-            Fila de Reservas & Encontros
-          </h2>
-          <div className="flex items-center gap-1.5">
+      <div className="lg:col-span-8 flex flex-col min-h-0 gap-2 overflow-hidden">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-3 text-[11px]">
+            {[
+              ['all', 'Todo o Estúdio'],
+              ['mine', 'Minha Agenda'],
+            ].map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => onChangeScope(val as 'all' | 'mine')}
+                className={`pb-0.5 transition cursor-pointer ${
+                  scope === val
+                    ? 'text-[var(--tess-accent-text)] font-semibold border-b border-[var(--tess-accent)]'
+                    : 'text-[var(--color-atelier-grafite)]/55 hover:text-[var(--color-atelier-grafite)]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3 text-[11px]">
             {[
               ['pending', 'Pendentes'],
               ['confirmed', 'Confirmadas'],
@@ -106,10 +169,10 @@ export function AgendaCalendarTab({
                 key={label}
                 type="button"
                 onClick={() => onChangeFilter(val)}
-                className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                className={`pb-0.5 transition cursor-pointer ${
                   filter === val
-                    ? 'bg-[var(--color-veronna-navy)] text-[#FAF7F2]'
-                    : 'bg-[var(--panel-bg)] border border-[var(--panel-border)] text-[var(--color-atelier-grafite)]/70'
+                    ? 'text-[var(--color-atelier-grafite)] font-semibold border-b border-[var(--color-atelier-grafite)]'
+                    : 'text-[var(--color-atelier-grafite)]/50 hover:text-[var(--color-atelier-grafite)]'
                 }`}
               >
                 {label}
@@ -119,112 +182,37 @@ export function AgendaCalendarTab({
         </div>
 
         {feedback && (
-          <p className="rounded-2xl border border-[var(--color-veronna-bordo)]/25 bg-[var(--color-veronna-bordo)]/10 px-4 py-2.5 text-xs text-[var(--color-veronna-bordo)] font-semibold">
+          <p className="shrink-0 rounded-2xl border border-[var(--tess-bordo)]/25 bg-[var(--tess-bordo)]/10 px-4 py-2 text-xs text-[var(--tess-bordo)] font-semibold">
             {feedback}
           </p>
         )}
 
-        {bookings.length === 0 ? (
-          <div className="rounded-3xl border border-[var(--panel-border)] bg-[var(--panel-bg)] p-10 text-center text-xs text-[var(--color-atelier-grafite)]/55">
-            <CalendarCheck size={28} className="mx-auto mb-2.5 opacity-40" />
-            Nenhuma reserva neste filtro.
-          </div>
-        ) : (
-          <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1 custom-scrollbar">
-            {bookings.map((b) => {
-              const isPending = b.status === 'pending';
-              const dt = new Date(b.starts_at);
-              return (
-                <article
-                  key={b.id}
-                  className="rounded-3xl border border-[var(--panel-border)] bg-[var(--panel-bg)] p-5 shadow-2xs space-y-3"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                            isPending
-                              ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                              : b.status === 'confirmed'
-                                ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
-                                : 'bg-[var(--color-atelier-grafite)]/10 text-[var(--color-atelier-grafite)]/60'
-                          }`}
-                        >
-                          {b.status === 'confirmed'
-                            ? 'Confirmada'
-                            : b.status === 'cancelled'
-                              ? 'Cancelada'
-                              : 'Pendente'}
-                        </span>
-                        <span className="text-[10px] font-mono text-[var(--color-atelier-grafite)]/45">
-                          {b.booking_code}
-                        </span>
-                      </div>
-                      <h3 className="mt-1.5 text-base font-bold text-[var(--color-atelier-grafite)]">
-                        {SERVICE_NAMES[b.service_code] || b.service_code}
-                      </h3>
-                      <p className="text-xs text-[var(--color-atelier-grafite)]/65">
-                        {b.client_name} {b.client_email ? `· ${b.client_email}` : ''}
-                      </p>
-                    </div>
-
-                    <div className="text-xs text-[var(--color-atelier-grafite)]/70 sm:text-right shrink-0">
-                      <p className="inline-flex items-center gap-1.5 font-semibold">
-                        <Clock3 size={13} />
-                        {dt.toLocaleDateString('pt-BR', {
-                          timeZone: 'America/Sao_Paulo',
-                          day: '2-digit',
-                          month: 'short',
-                        })}{' '}
-                        ·{' '}
-                        {dt.toLocaleTimeString('pt-BR', {
-                          timeZone: 'America/Sao_Paulo',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </p>
-                    </div>
-                  </div>
-
-                  {(b.location_name || b.location_address) && (
-                    <p className="text-xs text-[var(--color-atelier-grafite)]/65 flex items-center gap-1.5">
-                      <MapPin size={13} />
-                      {[b.location_name, b.location_address].filter(Boolean).join(' — ')}
-                    </p>
-                  )}
-
-                  {b.client_notes && (
-                    <p className="rounded-2xl bg-[var(--color-atelier-grafite)]/[0.04] px-3.5 py-2.5 text-xs text-[var(--color-atelier-grafite)]/75">
-                      {b.client_notes}
-                    </p>
-                  )}
-
-                  {isPending && (
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={actingId === b.id}
-                        onClick={() => decide(b, 'confirm')}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                      >
-                        <Check size={14} /> Confirmar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={actingId === b.id}
-                        onClick={() => decide(b, 'decline')}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--color-veronna-bordo)]/12 text-[var(--color-veronna-bordo)] hover:bg-[var(--color-veronna-bordo)]/20 px-4 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                      >
-                        <X size={14} /> Recusar
-                      </button>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
+        <div className="tess-card p-3.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar divide-y divide-[var(--color-atelier-grafite)]/8">
+          {visibleBookings.length === 0 ? (
+            <div className="py-12 text-center text-xs text-[var(--color-atelier-grafite)]/55">
+              <CalendarCheck size={24} className="mx-auto mb-2 opacity-40" />
+              Nenhuma reserva encontrada neste recorte.
+            </div>
+          ) : (
+            visibleBookings.map(b => (
+              <AgendaAdminBookingCard
+                key={b.id}
+                booking={b}
+                isManager={isManager}
+                actingId={actingId}
+                decliningId={decliningId}
+                declineNote={declineNote}
+                onChangeDeclineNote={setDeclineNote}
+                onStartDecline={id => {
+                  setDecliningId(id);
+                  setDeclineNote('');
+                }}
+                onCancelDecline={() => setDecliningId(null)}
+                onDecide={decide}
+              />
+            ))
+          )}
+        </div>
       </div>
     </div>
   );
