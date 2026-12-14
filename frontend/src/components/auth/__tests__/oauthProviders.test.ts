@@ -7,47 +7,42 @@ import {
 describe('auth/oauthProviders', () => {
   const configured = resolveConfiguredProviders();
 
-  it('retorna lista vazia quando environment do Clerk ainda nao foi carregado', () => {
+  it('configura apenas Google (Gmail) como provedor OAuth', () => {
+    expect(configured.map(p => p.strategy)).toEqual(['oauth_google']);
+  });
+
+  it('retorna lista vazia quando environment do Clerk ainda nao foi carregado ou Google esta inativo', () => {
     expect(resolveActiveProviders(configured, {})).toEqual([]);
     expect(resolveActiveProviders(configured, null)).toEqual([]);
+    expect(
+      resolveActiveProviders(configured, {
+        __internal_environment: { userSettings: { authenticatableSocialStrategies: [] } },
+      }),
+    ).toEqual([]);
   });
 
-  it('retorna lista vazia quando producao nao possui estrategias sociais habilitadas', () => {
-    const clerkProdEmpty = {
+  it('habilita apenas Google quando oauth_google esta ativo em authenticatableSocialStrategies', () => {
+    const active = resolveActiveProviders(configured, {
       __internal_environment: {
         userSettings: {
-          authenticatableSocialStrategies: [],
+          authenticatableSocialStrategies: ['oauth_google', 'oauth_apple', 'oauth_microsoft'],
         },
       },
-    };
-    expect(resolveActiveProviders(configured, clerkProdEmpty)).toEqual([]);
-  });
-
-  it('filtra apenas os provedores realmente habilitados em authenticatableSocialStrategies', () => {
-    const clerkGoogleOnly = {
-      __internal_environment: {
-        userSettings: {
-          authenticatableSocialStrategies: ['oauth_google'],
-        },
-      },
-    };
-    const active = resolveActiveProviders(configured, clerkGoogleOnly);
+    });
     expect(active.map(p => p.strategy)).toEqual(['oauth_google']);
   });
 
-  it('suporta fallback via userSettings.social quando array nao esta presente', () => {
-    const clerkLegacySocial = {
+  it('suporta fallback via userSettings.social', () => {
+    const active = resolveActiveProviders(configured, {
       __internal_environment: {
         userSettings: {
           social: {
             google: { enabled: true, authenticatable: true, strategy: 'oauth_google' },
-            apple: { enabled: false, authenticatable: true, strategy: 'oauth_apple' },
-            microsoft: { enabled: true, authenticatable: false, strategy: 'oauth_microsoft' },
+            apple: { enabled: true, authenticatable: true, strategy: 'oauth_apple' },
           },
         },
       },
-    };
-    const active = resolveActiveProviders(configured, clerkLegacySocial);
+    });
     expect(active.map(p => p.strategy)).toEqual(['oauth_google']);
   });
 });

@@ -221,7 +221,7 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
         </h1>
         <p className="mt-2.5 text-[13px] text-[var(--color-atelier-grafite)]/65 leading-relaxed">
           {flowMode === 'email'
-            ? 'Entre com sua conta vinculada ou acesse com seu e-mail.'
+            ? 'Entre com sua conta Google ou acesse com seu e-mail.'
             : `Enviamos um código de 6 dígitos para ${email.trim()}.`}
         </p>
       </div>
@@ -248,45 +248,31 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
             transition={{ duration: 0.25 }}
             className="w-full flex flex-col gap-5"
           >
-            {activeProviders.length > 0 && (
-              <>
-                <div
-                  className={`grid gap-2.5 w-full ${
-                    activeProviders.length === 1
-                      ? 'grid-cols-1'
-                      : activeProviders.length === 2
-                        ? 'grid-cols-2'
-                        : 'grid-cols-3'
-                  }`}
-                >
-                  {activeProviders.map((provider) => {
-                    const isBusy = busyProvider === provider.strategy;
-                    return (
-                      <button
-                        key={provider.strategy}
-                        type="button"
-                        disabled={!isReady || Boolean(busyProvider) || busySubmit}
-                        onClick={() => handleOAuth(provider.strategy)}
-                        className="h-12 rounded-2xl border border-[var(--color-atelier-grafite)]/10 bg-white/75 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/[0.12] hover:border-[var(--color-atelier-terracota)]/40 flex items-center justify-center gap-2 text-xs font-semibold text-[var(--color-atelier-grafite)] transition-all shadow-2xs active:scale-[0.98] disabled:opacity-50 cursor-pointer"
-                      >
-                        {isBusy ? <Loader2 size={16} className="animate-spin" /> : provider.renderIcon()}
-                        <span className={activeProviders.length === 1 ? 'inline' : 'hidden sm:inline'}>
-                          {activeProviders.length === 1 ? `Continuar com ${provider.label}` : provider.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+            {activeProviders[0] && (() => {
+              const google = activeProviders[0];
+              const isBusy = busyProvider === google.strategy;
+              return (
+                <>
+                  <button
+                    type="button"
+                    disabled={!isReady || Boolean(busyProvider) || busySubmit}
+                    onClick={() => handleOAuth(google.strategy)}
+                    className="w-full h-12 rounded-2xl border border-[var(--color-atelier-grafite)]/10 bg-white/80 dark:bg-white/[0.06] hover:bg-white dark:hover:bg-white/[0.12] hover:border-[var(--color-atelier-terracota)]/40 flex items-center justify-center gap-2.5 text-xs font-semibold text-[var(--color-atelier-grafite)] transition-all shadow-2xs active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                  >
+                    {isBusy ? <Loader2 size={16} className="animate-spin" /> : google.renderIcon()}
+                    <span>Continuar com Google</span>
+                  </button>
 
-                <div className="flex items-center gap-3 w-full">
-                  <span className="flex-1 h-px bg-[var(--color-atelier-grafite)]/10" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-atelier-grafite)]/40">
-                    ou por e-mail
-                  </span>
-                  <span className="flex-1 h-px bg-[var(--color-atelier-grafite)]/10" />
-                </div>
-              </>
-            )}
+                  <div className="flex items-center gap-3 w-full">
+                    <span className="flex-1 h-px bg-[var(--color-atelier-grafite)]/10" />
+                    <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-atelier-grafite)]/40">
+                      ou por e-mail
+                    </span>
+                    <span className="flex-1 h-px bg-[var(--color-atelier-grafite)]/10" />
+                  </div>
+                </>
+              );
+            })()}
 
             <form onSubmit={handleSubmitEmail} className="w-full flex flex-col gap-3.5">
               <div className="relative group">
