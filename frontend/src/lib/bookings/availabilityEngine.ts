@@ -53,6 +53,7 @@ export async function loadRangeSnapshot(rangeStartDate: string, rangeEndDate: st
       FROM public.tessera_work_items
       WHERE type = 'captacao'
         AND archived_at IS NULL
+        AND id::text NOT IN (SELECT task_id::text FROM public.bookings WHERE task_id IS NOT NULL)
         AND status_id NOT IN ('done', 'canceled')
         AND due_at IS NOT NULL
         AND due_at >= ${rangeStartIso} AND due_at < ${rangeEndIso}
@@ -61,6 +62,7 @@ export async function loadRangeSnapshot(rangeStartDate: string, rangeEndDate: st
       SELECT title, deadline
       FROM public.tasks
       WHERE task_type = 'captacao'
+        AND id::text NOT IN (SELECT task_id::text FROM public.bookings WHERE task_id IS NOT NULL)
         AND status NOT IN ('completed', 'done', 'canceled', 'cancelled', 'archived')
         AND deadline IS NOT NULL
         AND deadline >= ${rangeStartIso} AND deadline < ${rangeEndIso}
@@ -69,6 +71,7 @@ export async function loadRangeSnapshot(rangeStartDate: string, rangeEndDate: st
       SELECT title, meeting_date
       FROM public.prospect_meetings
       WHERE COALESCE(status, 'confirmed') NOT IN ('cancelled', 'canceled')
+        AND id::text NOT IN (SELECT prospect_meeting_id::text FROM public.bookings WHERE prospect_meeting_id IS NOT NULL)
         AND meeting_date >= ${rangeStartIso} AND meeting_date < ${rangeEndIso}
     `,
     fetchStudioGoogleEvents(rangeStartIso, rangeEndIso),
@@ -91,9 +94,7 @@ export async function loadRangeSnapshot(rangeStartDate: string, rangeEndDate: st
     const startIso = new Date(b.starts_at).toISOString();
     const endIso = new Date(b.ends_at).toISOString();
     busyIntervals.push({ startsAt: startIso, endsAt: endIso });
-    if (b.service_code === 'content_capture') {
-      captureDates.set(localDateFor(new Date(startIso)), 'Dia reservado para Captação');
-    }
+    // Reserva de captação ocupa só o próprio horário: várias captações cabem no mesmo dia.
   }
 
   for (const blk of blackouts as any[]) {

@@ -11,6 +11,18 @@ import { getDb } from '@/lib/db';
  * e grava o cookie HttpOnly atelier_session sem confiar em dados do navegador.
  */
 export async function POST() {
+  try {
+    return await handlePost();
+  } catch (error) {
+    console.error('[auth/clerk/session] falha inesperada:', error);
+    return NextResponse.json(
+      { error: 'Erro interno ao preparar sua sessão. Tente novamente.' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handlePost() {
   if (!isClerkClientAuthEnabled()) {
     return NextResponse.json({ error: 'Acesso Clerk ainda não está habilitado.' }, { status: 404 });
   }

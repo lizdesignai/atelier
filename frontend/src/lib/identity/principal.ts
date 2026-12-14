@@ -110,7 +110,7 @@ export async function resolveClerkPrincipal(): Promise<ClerkProfileResolution | 
   // Novo usuário entra no Atelier Aberto (role client, sem produto ativo ainda) herdando foto e nome do Clerk.
   const fallbackName = clerkIdentity.fullName || email.split('@')[0];
   const created = await sql`
-    INSERT INTO profiles (id, email, nome, role, status, avatar_url, clerk_user_id, auth_provider, identity_linked_at)
+    INSERT INTO profiles (id, email, nome, role, contract_status, avatar_url, clerk_user_id, auth_provider, identity_linked_at)
     VALUES (gen_random_uuid(), ${email}, ${fallbackName}, 'client', 'active', ${clerkIdentity.imageUrl}, ${userId}, 'clerk', NOW())
     RETURNING id, email, nome, avatar_url, role
   ` as ProfileRow[];

@@ -32,6 +32,7 @@ const PUBLIC_ROUTES = [
   '/api/public-onboarding',
   '/api/pesquisas',
   '/api/storage',
+  '/api/bookings/receipt', // a rota valida token assinado (e-mail) ou sessão do dono/equipe
   '/api/sync-instagram',
   '/uploads',
 ];

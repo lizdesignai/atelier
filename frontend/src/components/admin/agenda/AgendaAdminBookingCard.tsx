@@ -76,20 +76,20 @@ export function AgendaAdminBookingCard({
                     : 'bg-[var(--color-atelier-grafite)]/30'
               }`}
             />
-            <h3 className="text-sm font-semibold text-[var(--color-atelier-grafite)] truncate">
+            <h3 className="font-elegant text-lg text-[var(--color-atelier-grafite)] truncate">
               {formatBookingTitle(b)}
             </h3>
             <span className="text-[10px] font-mono text-[var(--color-atelier-grafite)]/45">
               {b.booking_code}
             </span>
           </div>
-          <p className="text-xs text-[var(--color-atelier-grafite)]/65 mt-0.5">
+          <p className="font-roboto text-base text-[var(--color-atelier-grafite)]/70 mt-0.5">
             {b.client_name}
             {b.staff_name ? ` · Especialista: ${b.staff_name.split(' ')[0]}` : ''}
           </p>
         </div>
 
-        <div className="text-xs text-[var(--color-atelier-grafite)]/75 shrink-0 font-roboto tabular-nums inline-flex items-center gap-1.5">
+        <div className="font-roboto text-base text-[var(--color-atelier-grafite)]/80 shrink-0 tabular-nums inline-flex items-center gap-1.5">
           <Clock3 size={12} />
           <span>
             {dt.toLocaleDateString('pt-BR', {
@@ -108,7 +108,7 @@ export function AgendaAdminBookingCard({
       </div>
 
       {(b.location_name || b.location_address || b.client_notes) && (
-        <div className="text-[11.5px] text-[var(--color-atelier-grafite)]/65 space-y-1">
+        <div className="font-roboto text-[15px] text-[var(--color-atelier-grafite)]/70 space-y-1">
           {(b.location_name || b.location_address) && (
             <p className="flex items-center gap-1.5">
               <MapPin size={12} className="shrink-0" />
@@ -119,7 +119,22 @@ export function AgendaAdminBookingCard({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
+      <div className="flex flex-wrap items-center gap-5 pt-1 font-roboto text-[15px]">
+        {b.contact_phone && (
+          <a
+            href={`https://wa.me/${b.contact_phone.length <= 11 ? `55${b.contact_phone}` : b.contact_phone}?text=${encodeURIComponent(
+              `Olá, ${b.client_name.split(' ')[0]}! Recebemos seu pedido de captação para ${dt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: 'long' })} às ${dt.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}. Podemos confirmar?`,
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-semibold text-[var(--tess-success)] hover:underline"
+          >
+            <span>WhatsApp {b.contact_phone}</span>
+          </a>
+        )}
+        {b.booking_kind === 'collective' && (
+          <span className="text-[10px] uppercase tracking-[0.14em] text-[var(--color-atelier-grafite)]/55">Coletiva</span>
+        )}
         <a
           href={googleHref}
           target="_blank"

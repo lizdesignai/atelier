@@ -39,9 +39,9 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Colaborador inválido.' }, { status: 400 });
   }
 
-  const canVideo = Boolean(body?.canVideo);
-  const canPhoto = Boolean(body?.canPhoto);
-  const isActive = body?.isActive === undefined ? canVideo || canPhoto : Boolean(body.isActive);
+  const canVideo = false; // elegibilidade vem da tag do Tessera; mantido só por compatibilidade de schema
+  const canPhoto = false;
+  const isActive = body?.isActive === undefined ? true : Boolean(body.isActive);
   const bioShort =
     typeof body?.bioShort === 'string' ? body.bioShort.trim().slice(0, 140) || null : null;
 

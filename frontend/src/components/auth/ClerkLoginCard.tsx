@@ -73,7 +73,7 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
 
   const bridgeSessionAndRedirect = async () => {
     const res = await fetch('/api/auth/clerk/session', { method: 'POST', credentials: 'include' });
-    const body = await res.json();
+    const body = await res.json().catch(() => ({} as Record<string, any>));
     if (!res.ok) throw new Error(body.error || 'Não foi possível vincular sua conta ao Atelier.');
     if (body.user) queryClient.setQueryData(['session'], body);
     queryClient.invalidateQueries();

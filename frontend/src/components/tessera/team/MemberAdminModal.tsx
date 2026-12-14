@@ -30,7 +30,9 @@ export const MemberAdminModal: React.FC<MemberAdminModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const [tab, setTab] = useState<'absences' | 'dismiss'>('absences');
+  const [tab, setTab] = useState<'absences' | 'capture' | 'dismiss'>('absences');
+  const [capPhoto, setCapPhoto] = useState(false);
+  const [capVideo, setCapVideo] = useState(false);
   const [category, setCategory] = useState<MemberAbsenceCategory>('ferias');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -47,6 +49,16 @@ export const MemberAdminModal: React.FC<MemberAdminModalProps> = ({
     setAbsences(member.absences);
     setError(null);
     setDismissReason('');
+    setCapPhoto(false);
+    setCapVideo(false);
+    fetch(`/api/tessera/team/capture?user_id=${member.id}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (!d) return;
+        setCapPhoto(d.photo === true);
+        setCapVideo(d.video === true);
+      })
+      .catch(() => undefined);
   }, [isOpen, member]);
 
   if (!isOpen || !member) return null;
@@ -168,6 +180,17 @@ export const MemberAdminModal: React.FC<MemberAdminModalProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setTab('capture')}
+            className={`px-3 py-2 text-xs font-semibold border-b-2 transition ${
+              tab === 'capture'
+                ? 'border-[var(--tess-accent)] text-[var(--tess-accent-text)]'
+                : 'border-transparent text-[var(--color-atelier-grafite)]/60'
+            }`}
+          >
+            Captação
+          </button>
+          <button
+            type="button"
             onClick={() => setTab('dismiss')}
             className={`px-3 py-2 text-xs font-semibold border-b-2 transition ${
               tab === 'dismiss'
@@ -186,7 +209,46 @@ export const MemberAdminModal: React.FC<MemberAdminModalProps> = ({
             </div>
           )}
 
-          {tab === 'absences' ? (
+          {tab === 'capture' ? (
+            <div className="space-y-3">
+              <p className="text-[11px] text-[var(--color-atelier-grafite)]/70">
+                Marque o que {member.name.split(' ')[0]} faz em captação presencial. Quem tem a tag aparece para o cliente na Agenda.
+              </p>
+              {([
+                { label: 'Captação fotográfica', on: capPhoto, set: setCapPhoto },
+                { label: 'Captação em vídeo', on: capVideo, set: setCapVideo },
+              ] as const).map(opt => (
+                <label key={opt.label} className="flex items-center gap-2.5 text-xs cursor-pointer">
+                  <input type="checkbox" checked={opt.on} onChange={e => opt.set(e.target.checked)} />
+                  {opt.label}
+                </label>
+              ))}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError(null);
+                  try {
+                    const res = await fetch('/api/tessera/team/capture', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ user_id: member.id, photo: capPhoto, video: capVideo }),
+                    });
+                    if (!res.ok) throw new Error('Não foi possível salvar a tag.');
+                    onSaved();
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : 'Erro ao salvar.');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-[var(--tess-accent)] text-[var(--tess-on-accent)] text-xs font-semibold disabled:opacity-50"
+              >
+                Salvar tag
+              </button>
+            </div>
+          ) : tab === 'absences' ? (
             <>
               <p className="text-[11px] text-[var(--color-atelier-grafite)]/70">
                 Programe férias, licenças, folgas ou demandas administrativas. Exibe selo de ausência sem alterar a capacidade semanal padrão.

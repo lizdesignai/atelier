@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { MemberCaptureTags } from './MemberCaptureTags';
 import { ArrowUpRight, Briefcase, CalendarOff, CalendarPlus, Sliders } from 'lucide-react';
 import type { OperationalMemberLoad } from '@/lib/tessera/operationalDesk';
 import {
@@ -121,6 +122,8 @@ export const TeamMemberCard: React.FC<TeamMemberCardProps> = ({
             ))}
           </div>
         )}
+
+        <MemberCaptureTags userId={m.id} />
 
         <div className="space-y-1 pt-2 border-t border-[var(--color-atelier-grafite)]/10 text-[11px]">
           <p className="font-semibold text-[var(--color-atelier-grafite)]/75 flex items-center gap-1">

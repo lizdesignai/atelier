@@ -42,7 +42,7 @@ export async function getBookingEntitlement(user: AuthPayload): Promise<BookingE
   return {
     profileId: user.sub,
     hasActiveProduct,
-    canBookCapture: hasActiveProduct,
+    canBookCapture: true, // captação aberta a todos; sem produto ativo o pedido vira lead
     canBookDiscovery: true,
     canAccessMapa: true,
     canAccessCommunity: true,
@@ -59,6 +59,8 @@ export async function getEligibleServices(user: AuthPayload): Promise<ServiceRow
     ORDER BY CASE code WHEN 'content_capture' THEN 1 WHEN 'strategy_meeting' THEN 2 ELSE 3 END
   `) as ServiceRow[];
 
+  // Agenda do cliente = exclusivamente captação presencial (foto/vídeo).
+  if (user.role === 'client') return services.filter((service) => service.code === 'content_capture');
   if (user.role !== 'client') return services;
 
   return services.filter((service) => {
@@ -167,7 +169,7 @@ export async function getMonthAvailabilitySummary(
 
     if (res.blockedReason === 'capture_day') {
       out.push({ date, status: 'capture_day', availableCount: 0, label: res.blockedLabel });
-    } else if (res.blockedReason === 'closed_sunday' || res.blockedReason === 'manual_closed') {
+    } else if (res.blockedReason === 'closed_sunday' || res.blockedReason === 'manual_closed' || res.blockedReason === 'holiday') {
       out.push({ date, status: 'closed', availableCount: 0, label: res.blockedLabel });
     } else if (res.slots.length === 0) {
       out.push({ date, status: 'full', availableCount: 0, label: 'Sem horários livres' });
@@ -179,7 +181,7 @@ export async function getMonthAvailabilitySummary(
   return out;
 }
 
-async function resolveDefaultStudioStaffId(): Promise<string | null> {
+export async function resolveDefaultStudioStaffId(): Promise<string | null> {
   const sql = getDb();
   const connected = (await sql`
     SELECT p.id
@@ -213,6 +215,7 @@ export async function createBooking(input: {
   clientNotes?: string;
   captureModality?: 'video' | 'photo' | null;
   preferredStaffId?: string | null;
+  contactPhone?: string | null;
 }): Promise<{
   id: string;
   bookingCode: string;
@@ -273,6 +276,10 @@ export async function createBooking(input: {
   }
   if (!assignedStaffId) {
     assignedStaffId = await resolveDefaultStudioStaffId();
+    if (assignedStaffId) {
+      const named = (await sql`SELECT nome FROM public.profiles WHERE id = ${assignedStaffId}::uuid LIMIT 1`) as Array<{ nome?: string | null }>;
+      staffName = named[0]?.nome || null;
+    }
   }
 
   const normalizedModality: 'video' | 'photo' | null =
@@ -298,13 +305,12 @@ export async function createBooking(input: {
       ) RETURNING id, booking_code, starts_at, ends_at, status
     `) as any[];
 
-    if (normalizedModality) {
-      await sql`
-        UPDATE public.bookings
-           SET capture_modality = ${normalizedModality}
-         WHERE id = ${rows[0].id}
-      `;
-    }
+    await sql`
+      UPDATE public.bookings
+         SET capture_modality = ${normalizedModality},
+             contact_phone = ${input.contactPhone || null}
+       WHERE id = ${rows[0].id}
+    `;
 
     await sql`
       INSERT INTO booking_events (booking_id, event_type, actor_profile_id, payload)

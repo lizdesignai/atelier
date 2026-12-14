@@ -7,7 +7,7 @@ import type { MonthDaySummary } from '@/components/agenda/AgendaMonthGrid';
 import { AgendaCalendarTab, type AdminBookingRow } from './AgendaCalendarTab';
 import { AgendaAvailabilityTab } from './AgendaAvailabilityTab';
 import { AgendaGoogleCalendarTab } from './AgendaGoogleCalendarTab';
-import { AgendaSpecialistsTab } from './AgendaSpecialistsTab';
+import { AgendaCaptureTab } from './AgendaCaptureTab';
 
 type TabId = 'calendar' | 'specialists' | 'availability' | 'google';
 
@@ -86,7 +86,7 @@ export function AdminAgendaWorkspace() {
 
   const tabs: Array<{ id: TabId; label: string; managerOnly?: boolean }> = [
     { id: 'calendar', label: 'Agenda' },
-    { id: 'specialists', label: 'Equipe de Captação', managerOnly: true },
+    { id: 'specialists', label: 'Captação', managerOnly: true },
     { id: 'availability', label: 'Disponibilidade', managerOnly: true },
     { id: 'google', label: 'Google Calendar', managerOnly: true },
   ];
@@ -97,13 +97,12 @@ export function AdminAgendaWorkspace() {
     <div className="w-full max-w-[1480px] mx-auto flex-1 h-full min-h-0 flex flex-col gap-3 overflow-hidden mobile-scroll-unlock pb-14 lg:pb-16">
       <header className="shrink-0 flex flex-col md:flex-row md:items-end justify-between gap-2 md:pr-28 pt-1">
         <div>
-          <span className="tess-eyebrow block">Operação · Studio Veronna</span>
-          <h1 className="font-elegant text-3xl text-[var(--color-atelier-grafite)] leading-none mt-1">
+          <h1 className="font-elegant text-3xl sm:text-4xl text-[var(--color-atelier-grafite)] leading-none">
             Agenda do Atelier
           </h1>
         </div>
 
-        <nav className="flex flex-wrap items-center gap-5 text-xs">
+        <nav className="flex flex-wrap items-center gap-7 text-base font-roboto">
           {visibleTabs.map(item => {
             const active = tab === item.id;
             return (
@@ -111,10 +110,10 @@ export function AdminAgendaWorkspace() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`pb-1 transition cursor-pointer ${
+                className={`pb-1.5 transition cursor-pointer ${
                   active
-                    ? 'text-[var(--tess-accent-text)] font-semibold border-b-2 border-[var(--tess-accent)]'
-                    : 'text-[var(--color-atelier-grafite)]/55 hover:text-[var(--color-atelier-grafite)]'
+                    ? 'text-[var(--color-veronna-bordo)] font-medium border-b border-[var(--color-veronna-bordo)]'
+                    : 'text-[var(--color-atelier-grafite)]/60 hover:text-[var(--color-atelier-grafite)]'
                 }`}
               >
                 {item.label}
@@ -125,7 +124,7 @@ export function AdminAgendaWorkspace() {
       </header>
 
       {banner && (
-        <div className="shrink-0 rounded-2xl border border-[var(--tess-accent)]/25 bg-[var(--panel-bg)] px-4 py-2.5 text-xs font-semibold text-[var(--color-atelier-grafite)]">
+        <div className="shrink-0 border-y border-[var(--color-atelier-grafite)]/15 px-1 py-3 font-roboto text-base text-[var(--color-atelier-grafite)]">
           {banner}
         </div>
       )}
@@ -154,7 +153,7 @@ export function AdminAgendaWorkspace() {
           onRefresh={refreshAll}
         />
       ) : tab === 'specialists' && isManager ? (
-        <AgendaSpecialistsTab />
+        <AgendaCaptureTab />
       ) : tab === 'availability' && isManager ? (
         <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1">
           <AgendaAvailabilityTab onChanged={loadMonth} />

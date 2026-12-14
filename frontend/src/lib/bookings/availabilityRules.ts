@@ -1,3 +1,5 @@
+import { holidayName } from './holidays';
+
 export const STUDIO_TIMEZONE = 'America/Sao_Paulo';
 export const STUDIO_UTC_OFFSET = '-03:00';
 export const DEFAULT_OPEN_TIME = '08:00';
@@ -30,7 +32,7 @@ export interface DayAvailabilityInput {
 export interface DayAvailabilityResult {
   date: string;
   slots: Array<{ startsAt: string; endsAt: string }>;
-  blockedReason: 'closed_sunday' | 'manual_closed' | 'capture_day' | 'past_or_out_of_range' | null;
+  blockedReason: 'closed_sunday' | 'manual_closed' | 'holiday' | 'capture_day' | 'past_or_out_of_range' | null;
   blockedLabel: string | null;
   window: { startsAt: string; endsAt: string } | null;
 }
@@ -73,6 +75,18 @@ export function computeDaySlots(input: DayAvailabilityInput): DayAvailabilityRes
       slots: [],
       blockedReason: 'manual_closed',
       blockedLabel: input.override.reason || 'Agenda fechada nesta data',
+      window: null,
+    };
+  }
+
+  // Feriado nacional fecha o dia, a menos que o admin abra a data explicitamente (override com janela).
+  const holiday = holidayName(input.date);
+  if (holiday && !(input.override && input.override.starts_at && input.override.ends_at)) {
+    return {
+      date: input.date,
+      slots: [],
+      blockedReason: 'holiday',
+      blockedLabel: holiday,
       window: null,
     };
   }

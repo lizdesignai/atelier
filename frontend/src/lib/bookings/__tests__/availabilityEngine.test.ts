@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { computeDaySlots } from '../availabilityRules';
+import { holidayName } from '../holidays';
+
+describe('bookings/holidays', () => {
+  it('calcula feriados móveis e fixos de 2026', () => {
+    expect(holidayName('2026-12-25')).toBe('Natal');
+    expect(holidayName('2026-04-03')).toBe('Sexta-feira Santa');
+    expect(holidayName('2026-02-17')).toBe('Carnaval');
+    expect(holidayName('2026-06-04')).toBe('Corpus Christi');
+    expect(holidayName('2026-12-14')).toBeNull();
+  });
+
+  it('bloqueia feriado, exceto quando o admin abre a data explicitamente', () => {
+    const base = { durationMinutes: 60, minNoticeHours: 2, now: new Date('2026-12-12T08:00:00-03:00'), busyIntervals: [] };
+    const blocked = computeDaySlots({ ...base, date: '2026-12-25' });
+    expect(blocked.blockedReason).toBe('holiday');
+    expect(blocked.blockedLabel).toBe('Natal');
+    expect(blocked.slots).toEqual([]);
+
+    const opened = computeDaySlots({
+      ...base,
+      date: '2026-12-25',
+      override: { is_closed: false, starts_at: '10:00', ends_at: '14:00', reason: null } as never,
+    });
+    expect(opened.blockedReason).toBeNull();
+    expect(opened.slots.length).toBeGreaterThan(0);
+  });
+});
 
 describe('bookings/availabilityRules', () => {
   // 2026-12-14 é Segunda-feira; 2026-12-19 é Sábado; 2026-12-20 é Domingo.

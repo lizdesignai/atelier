@@ -23,7 +23,7 @@ vi.mock('@/lib/calendar/googleStudioCalendar', async () => {
 });
 
 import type { AuthPayload } from '@/lib/auth';
-import { createBooking, getBookingEntitlement, getEligibleServices } from '../service';
+import { createBooking, getAvailability, getBookingEntitlement, getEligibleServices } from '../service';
 import { atSaoPaulo, localDateFor } from '../availabilityRules';
 import { isCaptureEventSummary } from '@/lib/calendar/googleStudioCalendar';
 import { GET as getOverrides } from '@/app/api/bookings/admin/overrides/route';
@@ -61,11 +61,12 @@ function makeBookingDb(opts: {
       return code ? SERVICE_TYPES.filter((s) => s.code === code) : SERVICE_TYPES;
     }
     if (query.includes('FROM public.booking_date_overrides')) return [];
-    if (query.includes('FROM public.bookings')) return opts.existingBookings ?? [];
-    if (query.includes('FROM public.booking_blackouts')) return [];
+    // Ordem importa: as consultas de captacao/tarefas/reunioes contem subselect em public.bookings.
     if (query.includes('FROM public.tessera_work_items')) return opts.tesseraCaptures ?? [];
     if (query.includes('FROM public.tasks')) return [];
     if (query.includes('FROM public.prospect_meetings')) return [];
+    if (query.includes('FROM public.bookings')) return opts.existingBookings ?? [];
+    if (query.includes('FROM public.booking_blackouts')) return [];
     if (query.includes('FROM public.calendar_connections')) return [];
     if (query.includes('FROM public.profiles')) return [{ id: 'staff_admin_1' }];
     if (query.includes('INSERT INTO bookings')) {
@@ -105,9 +106,9 @@ describe('bookings/agendaFlows & admin RBAC', () => {
     mockGetDb.mockReturnValue(makeBookingDb({ projects: [], capturedQueries: queries }));
 
     const openEnt = await getBookingEntitlement(openClient);
-    expect(openEnt).toMatchObject({ hasActiveProduct: false, canBookDiscovery: true, canBookCapture: false });
+    expect(openEnt).toMatchObject({ hasActiveProduct: false, canBookDiscovery: true, canBookCapture: true });
     const openServices = await getEligibleServices(openClient);
-    expect(openServices.map((s) => s.code)).toEqual(['discovery_call']);
+    expect(openServices.map((s) => s.code)).toEqual(['content_capture']);
 
     const projectSelect = queries.find((q) => q.includes('FROM projects'));
     expect(projectSelect).toBeDefined();
@@ -116,11 +117,7 @@ describe('bookings/agendaFlows & admin RBAC', () => {
     mockGetDb.mockReturnValue(makeBookingDb({ projects: [{ type: 'idv', service_type: 'idv', status: 'active' }] }));
     const activeEnt = await getBookingEntitlement(activeClient);
     expect(activeEnt).toMatchObject({ hasActiveProduct: true, canBookCapture: true });
-    expect((await getEligibleServices(activeClient)).map((s) => s.code)).toEqual([
-      'content_capture',
-      'strategy_meeting',
-      'discovery_call',
-    ]);
+    expect((await getEligibleServices(activeClient)).map((s) => s.code)).toEqual(['content_capture']);
     expect((await getEligibleServices(adminUser)).map((s) => s.code)).toHaveLength(3);
   });
 
@@ -129,14 +126,39 @@ describe('bookings/agendaFlows & admin RBAC', () => {
     const slotIso = atSaoPaulo(monday, '10:00').toISOString();
     mockGetDb.mockReturnValue(makeBookingDb({ projects: [{ type: 'idv', status: 'active' }] }));
 
-    const discovery = await createBooking({ user: openClient, serviceCode: 'discovery_call', startsAt: slotIso });
+    const discovery = await createBooking({ user: adminUser, serviceCode: 'discovery_call', startsAt: slotIso });
     expect(discovery.status).toBe('confirmed');
 
-    const meeting = await createBooking({ user: activeClient, serviceCode: 'strategy_meeting', startsAt: slotIso });
+    const meeting = await createBooking({ user: adminUser, serviceCode: 'strategy_meeting', startsAt: slotIso });
     expect(meeting.status).toBe('confirmed');
+
+    await expect(
+      createBooking({ user: activeClient, serviceCode: 'strategy_meeting', startsAt: slotIso })
+    ).rejects.toThrow('não está disponível');
 
     const capture = await createBooking({ user: activeClient, serviceCode: 'content_capture', startsAt: slotIso });
     expect(capture.status).toBe('pending');
+  });
+
+  it('reserva de captacao ocupa so o proprio horario: o mesmo dia segue aberto para outros horarios', async () => {
+    const monday = nextWeekdayIsoDate(1);
+    mockGetDb.mockReturnValue(
+      makeBookingDb({
+        projects: [],
+        existingBookings: [
+          {
+            service_code: 'content_capture',
+            starts_at: atSaoPaulo(monday, '10:00').toISOString(),
+            ends_at: atSaoPaulo(monday, '12:00').toISOString(),
+          },
+        ],
+      })
+    );
+    const day = await getAvailability(openClient, 'content_capture', monday);
+    expect(day.blockedReason).toBeNull();
+    const starts = day.slots.map((s) => s.startsAt);
+    expect(starts).not.toContain(atSaoPaulo(monday, '10:00').toISOString());
+    expect(starts).toContain(atSaoPaulo(monday, '14:00').toISOString());
   });
 
   it('bloqueia reserva em dia de captacao (Tessera ou Google) e aos domingos', async () => {
@@ -150,7 +172,7 @@ describe('bookings/agendaFlows & admin RBAC', () => {
     );
 
     await expect(
-      createBooking({ user: openClient, serviceCode: 'discovery_call', startsAt: slotMonday })
+      createBooking({ user: openClient, serviceCode: 'content_capture', startsAt: slotMonday })
     ).rejects.toThrow('Este dia foi reservado para captação e não aceita novos agendamentos.');
 
     const sunday = nextWeekdayIsoDate(0);
@@ -158,7 +180,7 @@ describe('bookings/agendaFlows & admin RBAC', () => {
     mockGetDb.mockReturnValue(makeBookingDb({ projects: [] }));
 
     await expect(
-      createBooking({ user: openClient, serviceCode: 'discovery_call', startsAt: slotSunday })
+      createBooking({ user: openClient, serviceCode: 'content_capture', startsAt: slotSunday })
     ).rejects.toThrow('Este horário não está mais disponível. Escolha outro.');
   });
 

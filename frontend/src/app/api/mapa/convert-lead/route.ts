@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       const empresa = nicho || 'Cliente Mapa';
 
       const result = await sql`
-        INSERT INTO profiles (id, email, nome, role, status, empresa, password_hash)
+        INSERT INTO profiles (id, email, nome, role, contract_status, empresa, password_hash)
         VALUES (gen_random_uuid(), ${email}, ${nome || email.split('@')[0]}, 'client', 'active', ${empresa}, ${passwordHash})
         RETURNING id
       `;
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     } else {
       clientId = users[0].id;
       // Atualizar role e senha
-      await sql`UPDATE profiles SET role = 'client', status = 'active', password_hash = ${passwordHash} WHERE id = ${clientId}`;
+      await sql`UPDATE profiles SET role = 'client', contract_status = 'active', password_hash = ${passwordHash} WHERE id = ${clientId}`;
     }
 
     // 3. Criar Projeto "O Mapa" para entrar no faturamento

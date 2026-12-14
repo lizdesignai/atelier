@@ -29,7 +29,8 @@ export async function sendEmailSafely(
   to: string | string[],
   subject: string,
   html: string,
-  context: string
+  context: string,
+  attachments?: Array<{ filename: string; content: Buffer }>
 ) {
   const recipients = (Array.isArray(to) ? to : [to])
     .map((e) => (typeof e === 'string' ? e.trim() : ''))
@@ -46,6 +47,7 @@ export async function sendEmailSafely(
       to: recipients,
       subject,
       html,
+      ...(attachments?.length ? { attachments } : {}),
     });
 
     if (result.error) {

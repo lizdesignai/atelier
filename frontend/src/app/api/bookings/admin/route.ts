@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const bookings = await sql`
     SELECT b.id, b.booking_code, b.service_code, b.capture_modality, b.status, b.starts_at, b.ends_at,
       b.location_kind, b.location_name, b.location_address, b.client_notes, b.decision_note,
-      b.google_event_url, b.assigned_staff_id, b.created_at, b.task_id, b.prospect_meeting_id,
+      b.google_event_url, b.contact_phone, b.booking_kind, b.assigned_staff_id, b.created_at, b.task_id, b.prospect_meeting_id,
       client.nome AS client_name, client.email AS client_email, client.avatar_url AS client_avatar,
       staff.nome AS staff_name, staff.avatar_url AS staff_avatar
     FROM bookings b

@@ -120,13 +120,15 @@ export async function fetchStudioGoogleEvents(
           : null;
       if (!startIso || !endIso) continue;
       const summary = String(item.summary || 'Compromisso');
+      // Eventos criados pelo próprio Atelier (reservas) ocupam só o horário, não bloqueiam o dia inteiro.
+      const isAtelierBooking = /Reserva Atelier\s+AG-/i.test(String(item.description || ''));
       events.push({
         id: String(item.id || crypto.randomUUID()),
         summary,
         startsAt: startIso,
         endsAt: endIso,
         isAllDay: Boolean(item.start?.date && !item.start?.dateTime),
-        isCapture: isCaptureEventSummary(summary),
+        isCapture: !isAtelierBooking && isCaptureEventSummary(summary),
       });
     }
 

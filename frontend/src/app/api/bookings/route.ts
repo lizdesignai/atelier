@@ -6,6 +6,8 @@ import { notifyBookingRequested, projectBooking } from '@/lib/bookings/operation
 import { syncConfirmedBookingToCalendars } from '@/lib/calendar/service';
 import { getDb } from '@/lib/db';
 import { isBookingActive } from '@/lib/featureFlags';
+import { ensureLeadFromCapture, normalizePhone } from '@/lib/bookings/leadFromCapture';
+import { sendBookingReceiptEmail } from '@/lib/bookings/receipt';
 
 export async function GET() {
   if (!isBookingActive()) {
@@ -45,7 +47,16 @@ export async function POST(request: NextRequest) {
     const sql = getDb();
     await ensureBookingCaptureSchema(sql);
 
+    const contactPhone = normalizePhone(body.contactPhone);
+    if (body.serviceCode === 'content_capture' && !contactPhone) {
+      return NextResponse.json(
+        { error: 'Informe um WhatsApp válido (com DDD) para receber a confirmação.' },
+        { status: 400 },
+      );
+    }
+
     const booking = await createBooking({
+      contactPhone,
       user,
       serviceCode: String(body.serviceCode),
       startsAt: String(body.startsAt),
@@ -62,6 +73,9 @@ export async function POST(request: NextRequest) {
     });
 
     try {
+      if (contactPhone) {
+        await ensureLeadFromCapture(user, contactPhone, typeof body.clientNotes === 'string' ? body.clientNotes : '');
+      }
       await projectBooking(booking.id);
       if (booking.status === 'confirmed') {
         await syncConfirmedBookingToCalendars(booking.id);
@@ -70,6 +84,7 @@ export async function POST(request: NextRequest) {
     } catch (projectionError) {
       console.error('[booking] operational projection or calendar sync failed', projectionError);
     }
+    await sendBookingReceiptEmail(booking.id);
 
     const latest = (await sql`
       SELECT google_event_url FROM public.bookings WHERE id = ${booking.id} LIMIT 1

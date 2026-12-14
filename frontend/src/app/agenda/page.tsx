@@ -1,7 +1,7 @@
 'use client';
 
-import { ClientAgendaWorkspace } from '@/components/agenda/ClientAgendaWorkspace';
+import { CaptureJourney } from '@/components/agenda/journey/CaptureJourney';
 
 export default function AgendaPage() {
-  return <ClientAgendaWorkspace />;
+  return <CaptureJourney />;
 }

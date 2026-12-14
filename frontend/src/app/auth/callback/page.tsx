@@ -50,7 +50,7 @@ function ClerkCallbackInner() {
         method: 'POST',
         credentials: 'include',
       });
-      const body = await response.json();
+      const body = await response.json().catch(() => ({} as Record<string, any>));
       if (!response.ok) {
         throw new Error(body.error || 'Não foi possível preparar seu acesso.');
       }
