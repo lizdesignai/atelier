@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth-server';
+import { ensureBookingCaptureSchema } from '@/lib/bookings/captureSchema';
 import { createBooking } from '@/lib/bookings/service';
 import { notifyBookingRequested, projectBooking } from '@/lib/bookings/operations';
 import { syncConfirmedBookingToCalendars } from '@/lib/calendar/service';
@@ -14,12 +15,17 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
 
   const sql = getDb();
+  await ensureBookingCaptureSchema(sql);
   const bookings = await sql`
-    SELECT id, booking_code, service_code, status, starts_at, ends_at, location_kind, location_name, location_address, client_notes, created_at
-    FROM bookings
-    WHERE profile_id = ${user.sub}
-    ORDER BY starts_at DESC
-    LIMIT 25
+    SELECT b.id, b.booking_code, b.service_code, b.capture_modality, b.status,
+           b.starts_at, b.ends_at, b.location_kind, b.location_name, b.location_address,
+           b.client_notes, b.google_event_url, b.assigned_staff_id, b.created_at,
+           staff.nome AS staff_name, staff.avatar_url AS staff_avatar
+    FROM bookings b
+    LEFT JOIN profiles staff ON staff.id = b.assigned_staff_id
+    WHERE b.profile_id = ${user.sub}
+    ORDER BY b.starts_at DESC
+    LIMIT 30
   `;
   return NextResponse.json({ bookings });
 }
@@ -36,6 +42,9 @@ export async function POST(request: NextRequest) {
     if (!body?.serviceCode || !body?.startsAt) {
       return NextResponse.json({ error: 'Serviço e horário são obrigatórios.' }, { status: 400 });
     }
+    const sql = getDb();
+    await ensureBookingCaptureSchema(sql);
+
     const booking = await createBooking({
       user,
       serviceCode: String(body.serviceCode),
@@ -45,6 +54,11 @@ export async function POST(request: NextRequest) {
       locationName: typeof body.locationName === 'string' ? body.locationName.slice(0, 180) : '',
       locationAddress: typeof body.locationAddress === 'string' ? body.locationAddress.slice(0, 1000) : '',
       clientNotes: typeof body.clientNotes === 'string' ? body.clientNotes.slice(0, 3000) : '',
+      captureModality:
+        body.captureModality === 'video' || body.captureModality === 'photo'
+          ? body.captureModality
+          : null,
+      preferredStaffId: typeof body.preferredStaffId === 'string' ? body.preferredStaffId : null,
     });
 
     try {
@@ -57,7 +71,19 @@ export async function POST(request: NextRequest) {
       console.error('[booking] operational projection or calendar sync failed', projectionError);
     }
 
-    return NextResponse.json({ booking }, { status: 201 });
+    const latest = (await sql`
+      SELECT google_event_url FROM public.bookings WHERE id = ${booking.id} LIMIT 1
+    `) as Array<{ google_event_url?: string | null }>;
+
+    return NextResponse.json(
+      {
+        booking: {
+          ...booking,
+          googleEventUrl: latest[0]?.google_event_url || null,
+        },
+      },
+      { status: 201 },
+    );
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Não foi possível criar a reserva.' }, { status: 400 });
   }

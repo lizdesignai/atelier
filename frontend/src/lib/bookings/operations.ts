@@ -155,3 +155,19 @@ export async function cancelBookingByClient(id: string, profileId: string, reaso
   );
   return booking;
 }
+
+export async function reassignBookingStaff(id: string, assignedStaffId: string, actorId: string) {
+  const sql = getDb();
+  const rows = await sql`
+    UPDATE public.bookings
+       SET assigned_staff_id = ${assignedStaffId}::uuid, updated_at = NOW()
+     WHERE id = ${id}::uuid
+     RETURNING id
+  `;
+  if (!rows[0]) throw new Error('Reserva não encontrada.');
+  await sql`
+    INSERT INTO public.booking_events (booking_id, event_type, actor_profile_id, payload)
+    VALUES (${id}::uuid, 'reassigned', ${actorId}::uuid, ${JSON.stringify({ assignedStaffId })}::jsonb)
+  `;
+  return readBooking(id);
+}

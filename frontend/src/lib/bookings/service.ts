@@ -211,7 +211,18 @@ export async function createBooking(input: {
   locationName?: string;
   locationAddress?: string;
   clientNotes?: string;
-}): Promise<{ id: string; bookingCode: string; startsAt: string; endsAt: string; status: string }> {
+  captureModality?: 'video' | 'photo' | null;
+  preferredStaffId?: string | null;
+}): Promise<{
+  id: string;
+  bookingCode: string;
+  startsAt: string;
+  endsAt: string;
+  status: string;
+  captureModality: 'video' | 'photo' | null;
+  assignedStaffId: string | null;
+  staffName: string | null;
+}> {
   const service = await getService(input.serviceCode);
   if (!service) throw new Error('Serviço de agenda indisponível.');
   await ensureServiceAccess(userSafe(input.user), service);
@@ -240,7 +251,36 @@ export async function createBooking(input: {
     if (!project[0]) throw new Error('Projeto inválido para esta reserva.');
   }
 
-  const assignedStaffId = await resolveDefaultStudioStaffId();
+  let assignedStaffId: string | null = null;
+  let staffName: string | null = null;
+  if (
+    input.serviceCode === 'content_capture' &&
+    input.preferredStaffId &&
+    /^[0-9a-f-]{36}$/i.test(input.preferredStaffId)
+  ) {
+    const chosen = (await sql`
+      SELECT id, nome
+      FROM public.profiles
+      WHERE id = ${input.preferredStaffId}::uuid
+        AND role IN ('admin', 'gestor', 'colaborador')
+        AND COALESCE(contract_status, 'active') <> 'dismissed'
+      LIMIT 1
+    `) as Array<{ id: string; nome?: string | null }>;
+    if (chosen[0]?.id) {
+      assignedStaffId = chosen[0].id;
+      staffName = chosen[0].nome || null;
+    }
+  }
+  if (!assignedStaffId) {
+    assignedStaffId = await resolveDefaultStudioStaffId();
+  }
+
+  const normalizedModality: 'video' | 'photo' | null =
+    input.serviceCode === 'content_capture' &&
+    (input.captureModality === 'video' || input.captureModality === 'photo')
+      ? input.captureModality
+      : null;
+
   const autoConfirm = input.serviceCode === 'discovery_call' || input.serviceCode === 'strategy_meeting';
   const initialStatus = autoConfirm ? 'confirmed' : 'pending';
   const bookingCode = `AG-${crypto.randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase()}`;
@@ -258,13 +298,26 @@ export async function createBooking(input: {
       ) RETURNING id, booking_code, starts_at, ends_at, status
     `) as any[];
 
+    if (normalizedModality) {
+      await sql`
+        UPDATE public.bookings
+           SET capture_modality = ${normalizedModality}
+         WHERE id = ${rows[0].id}
+      `;
+    }
+
     await sql`
       INSERT INTO booking_events (booking_id, event_type, actor_profile_id, payload)
       VALUES (
         ${rows[0].id},
         ${autoConfirm ? 'confirmed' : 'requested'},
         ${input.user.sub},
-        ${JSON.stringify({ serviceCode: input.serviceCode, autoConfirmed: autoConfirm })}::jsonb
+        ${JSON.stringify({
+          serviceCode: input.serviceCode,
+          captureModality: normalizedModality,
+          preferredStaffId: assignedStaffId,
+          autoConfirmed: autoConfirm,
+        })}::jsonb
       )
     `;
 
@@ -274,6 +327,9 @@ export async function createBooking(input: {
       startsAt: rows[0].starts_at,
       endsAt: rows[0].ends_at,
       status: rows[0].status,
+      captureModality: normalizedModality,
+      assignedStaffId,
+      staffName,
     };
   } catch (error: any) {
     if (error?.code === '23P01') throw new Error('Este horário acabou de ser reservado. Escolha outro.');

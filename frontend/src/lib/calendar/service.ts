@@ -112,10 +112,13 @@ export async function externalBusy(profileIds: string[], startsAt: string, endsA
 export async function syncConfirmedBookingToCalendars(bookingId: string) {
   const sql = getDb();
   const rows = await sql`
-    SELECT b.id, b.booking_code, b.profile_id, b.assigned_staff_id, b.service_code, b.starts_at, b.ends_at,
-           b.location_name, b.location_address, b.client_notes, p.nome AS client_name, p.email AS client_email
+    SELECT b.id, b.booking_code, b.profile_id, b.assigned_staff_id, b.service_code, b.capture_modality,
+           b.starts_at, b.ends_at, b.location_name, b.location_address, b.client_notes,
+           p.nome AS client_name, p.email AS client_email,
+           staff.nome AS staff_name, staff.email AS staff_email
     FROM bookings b
     JOIN profiles p ON p.id = b.profile_id
+    LEFT JOIN profiles staff ON staff.id = b.assigned_staff_id
     WHERE b.id = ${bookingId} AND b.status = 'confirmed'
   ` as any[];
   const booking = rows[0];

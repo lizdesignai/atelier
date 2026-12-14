@@ -141,6 +141,7 @@ export async function createStudioGoogleEvent(booking: {
   id: string;
   booking_code: string;
   service_code: string;
+  capture_modality?: string | null;
   starts_at: string;
   ends_at: string;
   location_name?: string | null;
@@ -148,48 +149,82 @@ export async function createStudioGoogleEvent(booking: {
   client_notes?: string | null;
   client_name?: string | null;
   client_email?: string | null;
-}): Promise<{ synced: boolean; externalEventId?: string }> {
+  staff_name?: string | null;
+  staff_email?: string | null;
+}): Promise<{ synced: boolean; externalEventId?: string; htmlLink?: string | null }> {
   const creds = await resolveGoogleCredentials();
   if (!creds) return { synced: false };
 
   const titlePrefix =
     booking.service_code === 'content_capture'
-      ? 'Captação'
+      ? booking.capture_modality === 'video'
+        ? 'Captação de Vídeo'
+        : booking.capture_modality === 'photo'
+          ? 'Captação Fotográfica'
+          : 'Captação'
       : booking.service_code === 'discovery_call'
         ? 'Descoberta'
         : 'Reunião Estratégica';
   const summary = `${titlePrefix} — ${booking.client_name || 'Cliente'}`;
   const location = [booking.location_name, booking.location_address].filter(Boolean).join(' — ');
+  const descriptionLines = [
+    `Reserva Atelier ${booking.booking_code}`,
+    booking.staff_name ? `Especialista: ${booking.staff_name}` : null,
+    booking.client_notes ? booking.client_notes : null,
+  ].filter(Boolean);
+
   const payload: Record<string, unknown> = {
     summary,
-    description: `Reserva Atelier ${booking.booking_code}\n${booking.client_notes || ''}`.trim(),
+    description: descriptionLines.join('\n').trim(),
     location: location || undefined,
     start: { dateTime: booking.starts_at, timeZone: STUDIO_CALENDAR_TIMEZONE },
     end: { dateTime: booking.ends_at, timeZone: STUDIO_CALENDAR_TIMEZONE },
   };
-  if (creds.mode === 'oauth' && booking.client_email) {
-    payload.attendees = [{ email: booking.client_email }];
+
+  const attendees: Array<{ email: string }> = [];
+  if (creds.mode === 'oauth') {
+    if (booking.client_email) attendees.push({ email: booking.client_email });
+    if (booking.staff_email && booking.staff_email !== booking.client_email) {
+      attendees.push({ email: booking.staff_email });
+    }
+    if (attendees.length > 0) payload.attendees = attendees;
   }
 
-  const response = await fetch(
+  const endpoint = new URL(
     `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(creds.calendarId)}/events`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${creds.accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
-    }
   );
+  if (attendees.length > 0) {
+    endpoint.searchParams.set('sendUpdates', 'all');
+  }
+
+  const response = await fetch(endpoint.toString(), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${creds.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
+  });
   const event = await response.json();
   if (!response.ok) {
     throw new Error(event.error?.message || 'Falha ao criar evento no Google Calendar.');
   }
 
+  const sql = getDb();
+  if (event.htmlLink) {
+    try {
+      await sql`
+        UPDATE public.bookings
+           SET google_event_url = ${String(event.htmlLink)}, updated_at = NOW()
+         WHERE id = ${booking.id}
+      `;
+    } catch (err) {
+      console.warn('[GoogleCalendar] Aviso ao salvar google_event_url:', err);
+    }
+  }
+
   if (creds.connectionId) {
-    const sql = getDb();
     await sql`
       INSERT INTO public.booking_calendar_events
         (booking_id, connection_id, external_event_id, external_event_url, sync_status, synced_at, last_error, updated_at)
@@ -205,7 +240,11 @@ export async function createStudioGoogleEvent(booking: {
     `;
   }
 
-  return { synced: true, externalEventId: String(event.id) };
+  return {
+    synced: true,
+    externalEventId: String(event.id),
+    htmlLink: event.htmlLink ? String(event.htmlLink) : null,
+  };
 }
 
 export async function testStudioGoogleConnection(): Promise<{
