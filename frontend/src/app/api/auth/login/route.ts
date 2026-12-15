@@ -30,7 +30,16 @@ export async function POST(request: Request) {
     const users = await sql`
       SELECT id, email, nome, role, password_hash, mfa_enabled, mfa_secret, avatar_url, empresa, cargo
       FROM profiles
-      WHERE LOWER(email) = ${cleanEmail}
+      WHERE LOWER(TRIM(email)) = ${cleanEmail}
+      ORDER BY
+        CASE role
+          WHEN 'admin' THEN 0
+          WHEN 'gestor' THEN 1
+          WHEN 'colaborador' THEN 2
+          WHEN 'contador' THEN 3
+          ELSE 4
+        END,
+        created_at ASC
       LIMIT 1
     `;
 

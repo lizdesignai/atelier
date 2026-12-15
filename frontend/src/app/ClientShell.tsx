@@ -125,6 +125,9 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     pathname.startsWith("/admin/projetos/") ||
     pathname === "/admin/jtbd" ||
     pathname.startsWith("/admin/jtbd/") ||
+    pathname === "/admin/fio" ||
+    pathname.startsWith("/admin/fio/") ||
+    pathname === "/admin/sintonia" ||
     pathname === "/tessera" ||
     pathname.startsWith("/tessera/");
 

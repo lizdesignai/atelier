@@ -2,26 +2,26 @@
 <!-- Teto rigoroso: 60 linhas | Poda obrigatoria: mantenha apenas os ultimos 5-8 marcos -->
 
 ## 1. Foco do Ciclo Atual
-- Consolidacao completa do Tessera (Central de Operacoes no DNA editorial, Projetos 5 colunas no-scroll, Equipe RH, Revisoes, Desempenho e Financas no-scroll + motor contratual de custos por colaborador) concluida no working tree (`46` entradas uncommitted em `main` sobre `fff8137`, sincronizado com `origin/main`). Proximo passo: validacao visual em `localhost:3001`, fatiar commits atomicos do Tessera, rodar `@release-audit` e sincronizar `origin/main`.
+- Fechamento de estabilidade operacional apos lancamento de Auth Clerk, Agenda de Captacao e Sintonia: working tree atual (`15` entradas sobre `783b5c1`) corrige preservacao de `role` no login (`020`), refina o comprovante PNG Studio Veronna e reconstroi integralmente `/admin/fio` (`021`). Proximo passo: validacao visual manual em `localhost:3001`, fatiar commits atomicos, `@release-audit` e `git push`.
 
 ## 2. Marcos Concluidos Recentemente
-- [Tessera Consolidacao, DNA Visual & Custos Contratuais (uncommitted)] Portal `<TesseraSubHeader>`, 0 `Sparkles`, Central (`Intervir Hoje` e `Apoio & Realocacao` fora de caixas, `Radar Operacional`, `Qualidade & Projetos` com foto/iniciais + aro da tag), Projetos 5 colunas no-scroll, Equipe RH (ferias/licenca/desligamento), Revisoes e Desempenho no-scroll + 4 modelos contratuais (`memberCompensation.ts`).
-- [Agenda Funcional (`fff8137`)] Motor Seg-Sab 08h-18h, bloqueio de dia inteiro para captacao, integracao hibrida Google Calendar e UI cliente/admin com testes (`availabilityEngine.test.ts`, `agendaFlows.test.ts`).
-- [Clerk Auth & Atelier Aberto (`b7c75a5`)] Sincronizacao de contas legadas (`clerk_user_id`), modal editorial, protecao callback e liberacao de Comunidade/Agenda/O Mapa para contas sem produto ativo.
-- [Analytics, Focus & Chrome Unificados (`5d579a6`..`c2d5db4`)] `FocusWorkspace` 4 colunas vivas no-scroll, Carteira full-edge, higiene Neon (127 itens), `/api/auth/activity`, `AppHeader` (`175L`), `InstagramClientNavPill` (`271L`) e renomeacao `Gestão de Marca`.
-- [Portal do Cliente IDV (`/`, `e247cb6`..`709c967`)] Mobile no-scroll com capas `9:16`, Bastidores (`018`), `SlideToSeal` e cronograma real.
-- [Studio Veronna IDV (`/admin/projetos`, `2fd93d4`..`d321f6b`)] 7 etapas (`06 Entrega` -> `07 Linkpage`), `TaskDrawer` e `AssigneeBadge`.
-- [CRM 360° & Gestao de Trafego (`55a2919`..`b8a4625`)] `/admin/clientes`, Resend, 8 auto-tags com supressao manual e fim do fallback `1420`.
+- [Sintonia `/admin/fio` Reconstruido (uncommitted sobre `783b5c1`)] `021_sintonia_indexes_and_reads.sql` (fim do 500 `42P10` em `channel_reads`), RBAC por canal, fim do N+1, 7 modulos triple-theme (`components/sintonia/*`), thread responsiva e badge global no `InstagramClientNavPill` sem Supabase legado.
+- [Preservacao de Role no Login & Comprovante Studio Veronna (uncommitted sobre `783b5c1`)] Limpeza de duplicatas `admin`/`gestor` no Neon + `020_profiles_unique_email.sql`, revinculo Clerk preservando `role`, renovacao de cookie em `/api/auth/me` e comprovante PNG com logo oficial + miniatura do colaborador.
+- [Agenda de Captacao Presencial & Coletiva (`783b5c1`)] Formulario editorial passo-a-passo (`components/agenda/journey/*`), tags de captacao no Tessera, bloqueio automatico de feriados, lead automatico e envio de comprovante por e-mail.
+- [Tessera Consolidacao & Custos Contratuais (`4980c6c`..`783b5c1`)] Portal `<TesseraSubHeader>`, Central no DNA editorial, Projetos 5 colunas, Equipe RH, Revisoes, Desempenho no-scroll e 4 regimes contratuais (`memberCompensation.ts`).
+- [Analytics, Focus & Chrome Unificados (`5d579a6`..`c2d5db4`)] `FocusWorkspace` 4 colunas, `/api/auth/activity`, `AppHeader` (`175L`) e `InstagramClientNavPill`.
+- [Portal do Cliente IDV & CRM 360° (`55a2919`..`709c967`)] 7 etapas IDV, Bastidores (`018`), `/admin/clientes` com 8 auto-tags e campanhas Resend.
 
 ## 3. Dividas Tecnicas Abertas (Priorizadas)
-1. Validar visualmente em `localhost:3001` (`/tessera`, `/tessera/projects`, `/tessera/workload`, `/tessera/reviews`, `/tessera/productivity`) e fatiar o working tree do Tessera (`46` entradas) em commits atomicos limpos + `@release-audit` + `git push`.
-2. Configurar chaves reais de producao do Clerk (trocar instancia dev `pk_test`/`sk_test`, branding Google OAuth "Atelier / Veronna" e checar `protect-check`) e credenciais de API do Google Calendar quando disponiveis.
-3. Auditar `.catch(() => [])` silenciosos residuais (`lib/idv/`, `lib/clients/`) e textos secundarios legados de `"Presença"` em `components/presenca/`.
-4. Fatiar modulos >300L restantes (`MemberWorkProfileModal.tsx`, `ProductivityTimesheetTab.tsx`, `CommandCenterView.tsx`, `clientCampaignService.ts`, `campanhas/page.tsx`, `ClientTagsManagerModal.tsx`).
-5. Validar E2E os fluxos vivos (Focus -> Cliente -> Concluidas, Agenda + Google Calendar, contratos de colaboradores) e acompanhar acumulo de `actual_minutes` (>=30 entregas) para `prediction_ready`.
+1. Validar visualmente em `localhost:3001` (`/admin/fio` nos 3 temas + mobile, login staff e comprovante PNG) e fatiar as 15 entradas uncommitted em commits atomicos + `@release-audit` + `git push`.
+2. Configurar chaves de producao Clerk (`pk_live`/`sk_live` + dominio proprio SSL) e credenciais reais do Google Calendar (agenda central do Studio + OAuth individual de equipe).
+3. Captacao coletiva ainda nao bloqueia o dia/janela para pedidos individuais, e o seletor de horarios individuais ainda nao filtra por disponibilidade individual do colaborador escolhido.
+4. Enxugar modulos acima de 300L (`lib/sintonia/server.ts` 419L, `SintoniaMessageList.tsx` 340L, `useSintoniaState.ts` 331L, `api/sintonia/route.ts` 323L, `MemberWorkProfileModal.tsx`, `CommandCenterView.tsx`, `ProductivityTimesheetTab.tsx`).
+5. Migrar `DailyJamDropdown.tsx` no `AppHeader` (ainda usa `supabase.from('profiles')`) para `/api/sintonia` (Neon) e auditar `.catch(() => [])` silenciosos residuais em `lib/idv/` e `lib/clients/`.
 
 ## 4. Licoes Aprendidas & Bugs Recorrentes Resolvidos
-- Nunca passar ReactNode para `useState` via `useEffect` em Context (`TesseraChromeContext`): gera `Maximum update depth exceeded` e rajada `net::ERR_INSUFFICIENT_RESOURCES`. Usar `createPortal` em DOM slot (`<TesseraSubHeader>`) + `inFlightRef`.
-- `public.profiles` usa `contract_status` (`active` | `dismissed`), nao coluna `status`; `public.projects` usa `service_type`/`type`, nao `service`.
-- Em `operationalSnapshot.ts` e `timesheetBreakdown.ts`, `resolveMemberCompensation(settings)` so deve sobrepor `base_salary` quando `settings.compensation` for salvo explicitamente (preserva fallback `base_salary` + 25%).
-- Nao remover margens centralizadas (`max-w-[1500px]` / `max-w-7xl` e padding de `ClientShell`), nao usar icones `Sparkles`, e manter titulos/seletores de `Intervir Hoje` e `Apoio & Realocacao` fora de caixas.
+- `resolveClerkPrincipal()` nunca deve filtrar `AND clerk_user_id IS NULL` na busca por e-mail verificado nem cair em `INSERT role='client'` quando o e-mail ja existe; `idx_profiles_email_unique` (`020`) agora blinda o banco contra duplicatas entre instancias Clerk dev/prod.
+- `ON CONFLICT (col1, col2)` no PostgreSQL exige indice unico explicito (`42P10` silencioso): `channel_reads` e `message_reactions` estavam sem indice unico ate `021`.
+- `ImageResponse` (Satori) nao resolve URLs relativas (`/api/storage/file/...`) nem `<style>` dentro de SVG: avatares devem ser lidos de `storage_objects`/disco para `data:image/...;base64` e SVGs devem usar `fill` inline direto no `<path>`.
+- `public.profiles` usa `contract_status` (`active` | `dismissed`), nunca coluna `status`; `public.projects` usa `service_type`/`type`, nao `service`.
+- Nunca passar ReactNode para `useState` em Context (`TesseraChromeContext`): usar `createPortal` + `inFlightRef`.

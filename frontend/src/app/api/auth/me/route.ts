@@ -14,6 +14,7 @@ export async function GET() {
     const token = cookieStore.get(COOKIE_NAME)?.value;
 
     let profileId: string | null = null;
+    let tokenRole: string | null = null;
     let mintedToken: string | null = null;
 
     if (token) {
@@ -21,6 +22,7 @@ export async function GET() {
         const payload = await verifyToken(token);
         if (payload.type === 'session' && payload.sub) {
           profileId = payload.sub;
+          tokenRole = payload.role;
         }
       } catch {
         profileId = null;
@@ -48,7 +50,7 @@ export async function GET() {
     }
 
     const sql = getDb();
-    const users = await sql`
+    let users = await sql`
       SELECT id, email, nome, role, avatar_url, empresa, cargo,
              mfa_enabled, current_status, instagram, skills,
              cover_url, nif, endereco, created_at
@@ -58,13 +60,42 @@ export async function GET() {
     `;
 
     if (users.length === 0) {
-      return NextResponse.json(
+      const resolution = await resolveClerkPrincipal();
+      if (resolution?.kind === 'resolved') {
+        profileId = resolution.principal.profileId;
+        mintedToken = await generateToken({
+          sub: resolution.principal.profileId,
+          email: resolution.principal.email,
+          role: resolution.principal.role,
+        });
+        users = await sql`
+          SELECT id, email, nome, role, avatar_url, empresa, cargo,
+                 mfa_enabled, current_status, instagram, skills,
+                 cover_url, nif, endereco, created_at
+          FROM profiles
+          WHERE id = ${profileId}
+          LIMIT 1
+        `;
+      }
+    }
+
+    if (users.length === 0) {
+      const clearRes = NextResponse.json(
         { authenticated: false, error: 'Usuário não encontrado.' },
         { status: 200 }
       );
+      clearRes.cookies.set(COOKIE_NAME, '', { maxAge: 0, path: '/' });
+      return clearRes;
     }
 
     const user = users[0];
+    if (!mintedToken && tokenRole && tokenRole !== user.role) {
+      mintedToken = await generateToken({
+        sub: user.id,
+        email: user.email,
+        role: user.role,
+      });
+    }
     let activeProjects: any[] = [];
     if (user.role === 'client') {
       activeProjects = await sql`

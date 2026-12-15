@@ -17,11 +17,9 @@ import {
   ListChecks,
   MessageCircle,
 } from 'lucide-react';
-import { useGlobalStore } from '../../contexts/GlobalStore';
 import { useProfile } from '../../hooks/useProfile';
 import { useProjects } from '../../hooks/useProjects';
 import { useSession } from '../../hooks/useSession';
-import { supabase } from '../../lib/supabase';
 import { isBookingActive } from '@/lib/featureFlags';
 import { getProductTypeFromProject, hasActiveStudioProduct } from '@/lib/productHelper';
 
@@ -40,7 +38,6 @@ export default function InstagramClientNavPill() {
   const { data: session } = useSession();
   const { data: profile } = useProfile();
   const { data: projects } = useProjects();
-  const { navMode } = useGlobalStore();
 
   const [mounted, setMounted] = useState(false);
   const [globalUnreadCount, setGlobalUnreadCount] = useState(0);
@@ -57,22 +54,29 @@ export default function InstagramClientNavPill() {
   const sessionUserId = session?.user?.id || profile?.id;
 
   useEffect(() => {
-    if (!sessionUserId || !isTeamMember || navMode !== 'horizontal') return;
-    const fetchGlobalUnread = async () => {
-      const { data, error } = await supabase.rpc('get_unread_message_count');
-      if (!error && typeof data === 'number') setGlobalUnreadCount(data);
+    if (!sessionUserId || !isTeamMember) return;
+    let cancelled = false;
+    const fetchUnread = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      try {
+        const res = await fetch('/api/sintonia?action=unread_total', { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && typeof data.total === 'number') setGlobalUnreadCount(data.total);
+      } catch {}
     };
-    fetchGlobalUnread();
-    const channelSub = supabase
-      .channel('global-messages-pill')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => {
-        fetchGlobalUnread();
-      })
-      .subscribe();
+    void fetchUnread();
+    const bc = typeof window !== 'undefined' && 'BroadcastChannel' in window
+      ? new BroadcastChannel('atelier-sintonia-sync')
+      : null;
+    if (bc) bc.onmessage = () => { void fetchUnread(); };
+    const interval = setInterval(() => { void fetchUnread(); }, 30_000);
     return () => {
-      supabase.removeChannel(channelSub);
+      cancelled = true;
+      clearInterval(interval);
+      bc?.close();
     };
-  }, [sessionUserId, isTeamMember, navMode]);
+  }, [sessionUserId, isTeamMember]);
 
   const navItems: DockNavItem[] = useMemo(() => {
     if (isContador) {

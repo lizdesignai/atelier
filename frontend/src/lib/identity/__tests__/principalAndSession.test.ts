@@ -127,6 +127,46 @@ describe('identity/principal + /api/auth/clerk/session', () => {
     expect(calls.some((c) => c.query.includes('INSERT INTO identity_links'))).toBe(true);
   });
 
+  it('revincula perfil staff que ja tinha clerk_user_id de outro ambiente preservando role e redirecionando para /home', async () => {
+    mockAuth.mockResolvedValue({ userId: 'user_clerk_new_env' });
+    mockCurrentUser.mockResolvedValue(
+      makeClerkUser({
+        id: 'user_clerk_new_env',
+        email: 'admin@veronna.com.br',
+        fullName: 'Liziane Oliveira',
+        imageUrl: 'https://img.clerk.com/new.jpg',
+      })
+    );
+
+    const profile = {
+      id: 'prof_admin_1',
+      email: 'admin@veronna.com.br',
+      nome: 'Liziane Oliveira',
+      avatar_url: '/api/storage/file/avatars/admin.jpg',
+      role: 'admin',
+      clerk_user_id: 'user_clerk_old_env',
+    };
+
+    const { fn, calls } = makeSql((query) => {
+      if (query.includes('WHERE clerk_user_id =')) return [];
+      if (query.includes('WHERE LOWER(TRIM(email)) = ANY')) return [profile];
+      if (query.includes('UPDATE profiles SET clerk_user_id =')) return [profile];
+      if (query.includes('FROM profiles WHERE id =')) return [profile];
+      return [];
+    });
+    mockGetDb.mockReturnValue(fn);
+
+    const res = await clerkSessionPost();
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.user.role).toBe('admin');
+    expect(json.redirectUrl).toBe('/home');
+    expect(calls.some((c) => c.query.includes('INSERT INTO profiles'))).toBe(false);
+    expect(calls.some((c) => c.query.includes("SET status = 'superseded'"))).toBe(true);
+    expect(calls.some((c) => c.query.includes('INSERT INTO identity_links'))).toBe(true);
+  });
+
   it('herda foto e nome do Clerk ao vincular perfil legado com campos vazios', async () => {
     mockAuth.mockResolvedValue({ userId: 'user_leg_2' });
     mockCurrentUser.mockResolvedValue(

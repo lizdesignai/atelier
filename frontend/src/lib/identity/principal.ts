@@ -14,6 +14,7 @@ type ProfileRow = {
   nome: string | null;
   avatar_url?: string | null;
   role: AppPrincipal['role'];
+  clerk_user_id?: string | null;
 };
 
 export type ClerkProfileResolution =
@@ -73,10 +74,18 @@ export async function resolveClerkPrincipal(): Promise<ClerkProfileResolution | 
   }
 
   const candidates = await sql`
-    SELECT id, email, nome, avatar_url, role
+    SELECT id, email, nome, avatar_url, role, clerk_user_id
     FROM profiles
     WHERE LOWER(TRIM(email)) = ANY(${clerkIdentity.verifiedEmails})
-      AND clerk_user_id IS NULL
+    ORDER BY
+      CASE role
+        WHEN 'admin' THEN 0
+        WHEN 'gestor' THEN 1
+        WHEN 'colaborador' THEN 2
+        WHEN 'contador' THEN 3
+        ELSE 4
+      END,
+      created_at ASC
     LIMIT 2
   ` as ProfileRow[];
 
@@ -85,6 +94,15 @@ export async function resolveClerkPrincipal(): Promise<ClerkProfileResolution | 
   if (candidates.length === 1) {
     const legacy = candidates[0];
     const merged = mergeProfileWithClerk(legacy, clerkIdentity);
+    if (legacy.clerk_user_id && legacy.clerk_user_id !== userId) {
+      await sql`
+        UPDATE identity_links
+        SET status = 'superseded', revoked_at = NOW()
+        WHERE profile_id = ${legacy.id}
+          AND status = 'active'
+          AND clerk_user_id <> ${userId}
+      `;
+    }
     const claimed = await sql`
       UPDATE profiles
       SET clerk_user_id = ${userId},
@@ -93,7 +111,6 @@ export async function resolveClerkPrincipal(): Promise<ClerkProfileResolution | 
           nome = COALESCE(NULLIF(TRIM(nome), ''), ${merged.nextNome}),
           avatar_url = COALESCE(NULLIF(TRIM(avatar_url), ''), ${merged.nextAvatarUrl})
       WHERE id = ${legacy.id}
-        AND clerk_user_id IS NULL
       RETURNING id, email, nome, avatar_url, role
     ` as ProfileRow[];
 

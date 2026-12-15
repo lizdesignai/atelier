@@ -1,17 +1,12 @@
 /plan /grill-me
 
-Memória em 3 camadas atualizada em `.agents/memory/` (`LONG.md`, `MEDIUM.md`, `SHORT.md`, `INTELLIGENCE.md`) e ponteiro em `.agents/STATE.md`.
+Contexto carregado via `.agents/memory/` (`LONG.md`, `MEDIUM.md`, `SHORT.md`, `INTELLIGENCE.md` atualizados).
 
-Git & Estado Real: branch `main` em `fff8137` (`ahead 0` de `origin/main` — Clerk `b7c75a5` e Agenda `fff8137` já sincronizados) + working tree uncommitted com `46` entradas (`34` modificados, `12` novos arquivos/pastas) da onda Tessera.
+Estado real da ultima sessao (`main` em `783b5c1` + 15 entradas uncommitted, `verify-fast` VERDE em `123,9s`, 40/40 testes de `sintonia`/`identity`/`bookings` PASS):
+- **Auth (`020_profiles_unique_email.sql` + `principal.ts` + `/api/auth/{me,login}`):** 2 perfis duplicados (`client`) de `admin`/`gestor` limpos no Neon, indice unico em `LOWER(TRIM(email))` aplicado e revinculo Clerk preservando `role` entre ambientes.
+- **Comprovante (`receipt.tsx` + `receiptRender.test.ts`):** PNG e e-mail atualizados para `Studio Veronna` com simbolo SVG oficial e miniatura da foto do colaborador lida de `storage_objects`.
+- **Sintonia `/admin/fio` (`021_sintonia_indexes_and_reads.sql` + `lib/sintonia/*` + `components/sintonia/*` + `ClientShell.tsx` + `InstagramClientNavPill.tsx`):** erro 500 `42P10` eliminado com indice unico em `channel_reads`, RBAC estrito por canal, fim do N+1, UI modular triple-theme no-scroll e badge global no Neon.
 
-Entregas consolidadas nesta sessão:
-- Estabilidade & Chrome Tessera: substituído `useTesseraSubHeader` (`useState` no Context) por `<TesseraSubHeader>` via React Portal em [TesseraChromeContext.tsx](file:///c:/Users/igorc/OneDrive/Desktop/atelier-v2/frontend/src/components/tessera/TesseraChromeContext.tsx) + [TesseraShell.tsx](file:///c:/Users/igorc/OneDrive/Desktop/atelier-v2/frontend/src/components/tessera/TesseraShell.tsx) e `inFlightRef`, eliminando `Maximum update depth exceeded` e `net::ERR_INSUFFICIENT_RESOURCES`; removidos `100%` dos ícones `Sparkles`, `Decompor com IA` e `Meu Dia` da gestão.
-- Central de Operações no DNA Editorial Tessera: `Intervir Hoje` e `Apoio & Realocação` com títulos e paginação `< 1/N >` fora de caixas + 3 cards `.tess-card`; `Pulso & Decisoes` redesenhado como **`Radar Operacional`** (`4` sinais + lista interna); **`Qualidade & Projetos`** enriquecido com `client_avatar` + `client_tags` e aro colorido via `resolveClientCardVisual`.
-- Projetos, Equipe RH & Revisões: Kanban enxugado para `5` colunas no-scroll, `/tessera/workload` com ações de férias/licença/desligamento (`/api/tessera/team/admin-action` + `TeamMemberCard`), `/tessera/reviews` alinhado e ML contínuo embarcado nos fluxos (`mlInsightBridge.ts` + `useTesseraMlSignals.ts`).
-- Desempenho e Finanças No-Scroll + Motor Contratual: `/tessera/productivity` 100% no-scroll (sub-aba `Gráficos` em Horas e Custos) e [memberCompensation.ts](file:///c:/Users/igorc/OneDrive/Desktop/atelier-v2/frontend/src/lib/tessera/memberCompensation.ts) com 4 modelos (`fixed`, `per_demand`, `fixed_plus_client`, `fixed_plus_demand`) editáveis em [MemberWorkProfileModal.tsx](file:///c:/Users/igorc/OneDrive/Desktop/atelier-v2/frontend/src/components/tessera/MemberWorkProfileModal.tsx) (`/api/tessera/team/profile`) e exibidos em `Carga e Equipe` e `Horas e Custos`.
-
-Verificações executadas: Vitest `52/52` arquivos / `300/300` testes PASS (`8,62s`, incluindo `memberCompensation.test.ts`); `verify-fast` VERDE (`100,9s` — Secret Scan PASS, `tsc` `16,2s`, `next build` `84,1s`).
-
-Principal ponto cego aberto: `46` entradas do Tessera seguem uncommitted no working tree; pendente também fechar configuração de produção do Clerk (domínio customizado com SSL válido + branding Google OAuth sem "Prosseguir para Clerk" + `protect-check`), chaves Google Calendar API e alinhamento do custo unitário na aba `Custo por Demanda` para colaboradores `per_demand`.
-
-Próximo passo atômico: conferir visualmente `/tessera`, `/tessera/workload` e `/tessera/productivity` em `localhost:3001`, fatiar o working tree do Tessera em commits atômicos limpos (Portal/Estabilidade, Central DNA, Projetos/Equipe/Revisões, Desempenho No-Scroll + Custos Contratuais), executar `@release-audit` e sincronizar com `origin/main`.
+Proximo objetivo apos validacao manual em `localhost:3001`:
+1. Fatiar o working tree em commits atomicos (`auth`, `receipt`, `sintonia`), rodar `@release-audit` e sincronizar `origin/main`.
+2. Fechar as pendencias operacionais priorizadas em `INTELLIGENCE.md`: (a) migrar `DailyJamDropdown.tsx` do Supabase legado para `/api/sintonia` e (b) impedir conflito de horario entre captacao coletiva vs individual e por colaborador na Agenda (+ credenciais Google Calendar quando disponiveis).

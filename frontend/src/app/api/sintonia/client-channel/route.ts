@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { getAuthUser } from '@/lib/auth-server';
 import { getDb } from '@/lib/db';
 import { NotificationEngine } from '@/lib/NotificationEngine';
 
@@ -17,18 +16,12 @@ function slugify(text: string): string {
 // GET: Recupera canal, projeto e mensagens do canal exclusivo do cliente no Sintonia
 export async function GET(req: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) {
+    const payload = await getAuthUser();
+    if (!payload?.sub) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') {
-      return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
-    }
-
-    const userId = payload.sub || (payload as any).userId;
+    const userId = payload.sub;
     const userRole = payload.role || 'client';
     const sql = getDb();
 
@@ -160,18 +153,12 @@ export async function GET(req: NextRequest) {
 // POST: Envia mensagem no canal do projeto
 export async function POST(req: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) {
+    const payload = await getAuthUser();
+    if (!payload?.sub) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') {
-      return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
-    }
-
-    const userId = payload.sub || (payload as any).userId;
+    const userId = payload.sub;
     const sql = getDb();
 
     const body = await req.json();
@@ -262,12 +249,10 @@ export async function POST(req: NextRequest) {
 // PATCH: Marcar mensagens do canal como lidas
 export async function PATCH(req: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    const payload = await getAuthUser();
+    if (!payload?.sub) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
-    const payload = await verifyToken(token);
-    const userId = payload.sub || (payload as any).userId;
+    const userId = payload.sub;
     const sql = getDb();
 
     const body = await req.json();
