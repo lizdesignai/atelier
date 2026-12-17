@@ -44,6 +44,27 @@ export async function reactivateProjectRequest(projectId: string): Promise<void>
   if (!res.ok) throw new Error(json?.error || 'Não foi possível reativar o projeto.');
 }
 
+export async function finalizeAgencyRequest(agencyId: string): Promise<CloseProjectResponse> {
+  const res = await fetch(`/api/agencies/${encodeURIComponent(agencyId)}/close`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.error || 'Não foi possível finalizar o projeto com a agência.');
+  return json as CloseProjectResponse;
+}
+
+export async function reactivateAgencyRequest(agencyId: string): Promise<void> {
+  const res = await fetch(`/api/agencies/${encodeURIComponent(agencyId)}/reactivate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.error || 'Não foi possível reativar o projeto com a agência.');
+}
+
 export async function completeAnalyticsWorkItem(
   itemId: string,
   item?: QuickCompleteItemContext,

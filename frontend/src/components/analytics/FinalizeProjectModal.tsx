@@ -41,7 +41,9 @@ export const FinalizeProjectModal: React.FC<FinalizeProjectModalProps> = ({
                 id="finalize-project-title"
                 className="font-elegant text-xl text-[#142C48] dark:text-[#F2ECE3] truncate"
               >
-                Finalizar projeto de {entity.name}?
+                {entity.kind === 'agency'
+                  ? `Finalizar projeto com ${entity.name}?`
+                  : `Finalizar projeto de ${entity.name}?`}
               </h3>
             </div>
           </div>
@@ -60,7 +62,12 @@ export const FinalizeProjectModal: React.FC<FinalizeProjectModalProps> = ({
         <div className="rounded-xl p-3.5 bg-emerald-500/10 border border-emerald-600/25 flex items-start gap-2.5 text-xs text-emerald-900 dark:text-emerald-200">
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-300" />
           <p className="leading-relaxed">
-            <strong>O cliente permanece salvo na base e no CRM.</strong> Apenas este projeto deixará de ficar ativo no Atelier e poderá ser reativado quando necessário em <em>Finalizados</em>.
+            <strong>
+              {entity.kind === 'agency'
+                ? 'A agência e seus subclientes permanecem salvos na base e no CRM.'
+                : 'O cliente permanece salvo na base e no CRM.'}
+            </strong>{' '}
+            Apenas este projeto deixará de ficar ativo no Atelier e poderá ser reativado quando necessário em <em>Finalizados</em>.
           </p>
         </div>
 

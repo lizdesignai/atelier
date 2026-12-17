@@ -34,11 +34,11 @@ export const UnifiedWalletRail: React.FC<UnifiedWalletRailProps> = ({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return wallet.filter(item => {
-      if (filter !== 'all' && item.kind !== filter) return false;
+      if (walletMode === 'active' && filter !== 'all' && item.kind !== filter) return false;
       if (q && !`${item.name} ${item.label}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [wallet, filter, query]);
+  }, [wallet, walletMode, filter, query]);
 
   return (
     <aside className="flex flex-col w-full lg:w-[295px] shrink-0 min-h-0 rounded-[1.75rem] bg-[var(--panel-bg)] backdrop-blur-2xl border border-[var(--panel-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_38px_-16px_rgba(13,29,48,0.12)] overflow-hidden">

@@ -176,30 +176,6 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                     {entity.isIdv ? 'Sincronizar Trilha' : 'Sincronizar Ciclo'}
                   </button>
                 )}
-
-                {isManager && !entity.isFinalized && (
-                  <button
-                    type="button"
-                    disabled={isMutating}
-                    onClick={() => onRequestFinalizeProject(entity)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-bordo)]/10 border border-[var(--color-veronna-bordo)]/30 text-[var(--color-veronna-bordo)] dark:bg-rose-500/15 dark:border-rose-400/30 dark:text-rose-200 text-[11px] font-semibold hover:bg-[var(--color-veronna-bordo)]/20 disabled:opacity-50 transition cursor-pointer"
-                  >
-                    <Archive className="w-3 h-3" />
-                    Finalizar
-                  </button>
-                )}
-
-                {isManager && entity.isFinalized && (
-                  <button
-                    type="button"
-                    disabled={isMutating}
-                    onClick={() => void onReactivateProject(entity)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
-                  >
-                    {isMutating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
-                    Reativar Projeto
-                  </button>
-                )}
               </>
             )}
 
@@ -211,6 +187,30 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
               >
                 <Trello className="w-3.5 h-3.5 text-[#0079BF]" />
                 Trello &amp; Subclientes ({entitySubclients.length})
+              </button>
+            )}
+
+            {isManager && !entity.isFinalized && (
+              <button
+                type="button"
+                disabled={isMutating}
+                onClick={() => onRequestFinalizeProject(entity)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-bordo)]/10 border border-[var(--color-veronna-bordo)]/30 text-[var(--color-veronna-bordo)] dark:bg-rose-500/15 dark:border-rose-400/30 dark:text-rose-200 text-[11px] font-semibold hover:bg-[var(--color-veronna-bordo)]/20 disabled:opacity-50 transition cursor-pointer"
+              >
+                <Archive className="w-3 h-3" />
+                Finalizar
+              </button>
+            )}
+
+            {isManager && entity.isFinalized && (
+              <button
+                type="button"
+                disabled={isMutating}
+                onClick={() => void onReactivateProject(entity)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+              >
+                {isMutating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+                Reativar Projeto
               </button>
             )}
 

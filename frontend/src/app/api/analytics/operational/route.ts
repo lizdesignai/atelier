@@ -24,6 +24,7 @@ export async function GET() {
       team,
       routingRules,
       agencies,
+      finalizedAgencies,
       subclients,
     ] = await Promise.all([
       sql.query(
@@ -31,6 +32,7 @@ export async function GET() {
          WHERE w.organization_id = $1::uuid
            AND w.archived_at IS NULL
            AND (pr.id IS NULL OR COALESCE(pr.status, 'active') NOT IN ('completed', 'archived', 'canceled', 'cancelled'))
+           AND (ag.id IS NULL OR COALESCE(ag.status, 'active') NOT IN ('completed', 'archived', 'canceled', 'cancelled'))
            AND NOT (
              w.title ILIKE '%Gargalo Eminente%'
              OR w.title ILIKE '%Desvio de EVM%'
@@ -152,6 +154,13 @@ export async function GET() {
           ORDER BY name ASC;`,
       ),
       sql.query(
+        `SELECT id, name, status, trello_url, created_at
+           FROM public.agencies
+          WHERE status IN ('completed', 'delivered')
+          ORDER BY created_at DESC
+          LIMIT 80;`,
+      ),
+      sql.query(
         `SELECT id, agency_id, name, deliverables_count, trello_url, created_at
            FROM public.agency_subclients
           ORDER BY name ASC;`,
@@ -169,6 +178,7 @@ export async function GET() {
         team: team || [],
         routingRules: routingRules || [],
         agencies: agencies || [],
+        finalizedAgencies: finalizedAgencies || [],
         subclients: subclients || [],
         viewer: {
           id: auth.user.id,

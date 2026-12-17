@@ -86,6 +86,7 @@ export interface AnalyticsOperationalPayload {
   team: AnalyticsTeamMember[];
   routingRules: AnalyticsRoutingRule[];
   agencies: AnalyticsAgency[];
+  finalizedAgencies?: AnalyticsAgency[];
   subclients: AnalyticsSubclient[];
   viewer: { id: string; name: string | null; role: string; isManager: boolean };
   syncedAt: string;

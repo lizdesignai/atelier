@@ -7,7 +7,9 @@ import { buildFinalizedWallet, buildUnifiedWallet, isIdvProject } from './analyt
 import {
   buildWorkItemCreatePayload,
   completeAnalyticsWorkItem,
+  finalizeAgencyRequest,
   finalizeProjectRequest,
+  reactivateAgencyRequest,
   reactivateProjectRequest,
 } from './projectLifecycleActions';
 import type {
@@ -117,8 +119,8 @@ export function useAnalyticsHub() {
   }, [payload]);
 
   const finalizedWallet: WalletEntity[] = useMemo(() => {
-    if (!payload?.finalizedProjects) return [];
-    return buildFinalizedWallet(payload.finalizedProjects);
+    if (!payload) return [];
+    return buildFinalizedWallet(payload.finalizedProjects || [], payload.finalizedAgencies || []);
   }, [payload]);
 
   const activeWallet = walletMode === 'finalized' ? finalizedWallet : wallet;
@@ -275,12 +277,17 @@ export function useAnalyticsHub() {
 
   const finalizeProject = useCallback(
     async (entity: WalletEntity) => {
-      if (entity.kind !== 'project') return false;
       setIsMutating(true);
       try {
-        await finalizeProjectRequest(entity.id);
-        notify('ok', `Projeto "${entity.name}" finalizado. O cliente permanece salvo na base.`);
-        broadcastOpsSync('analytics', 'project_closed');
+        if (entity.kind === 'agency') {
+          await finalizeAgencyRequest(entity.id);
+          notify('ok', `Projeto com agência "${entity.name}" finalizado. A agência permanece salva na base.`);
+          broadcastOpsSync('analytics', 'agency_closed');
+        } else {
+          await finalizeProjectRequest(entity.id);
+          notify('ok', `Projeto "${entity.name}" finalizado. O cliente permanece salvo na base.`);
+          broadcastOpsSync('analytics', 'project_closed');
+        }
         await loadOperational(true);
         return true;
       } catch (err: any) {
@@ -295,12 +302,17 @@ export function useAnalyticsHub() {
 
   const reactivateProject = useCallback(
     async (entity: WalletEntity) => {
-      if (entity.kind !== 'project') return false;
       setIsMutating(true);
       try {
-        await reactivateProjectRequest(entity.id);
-        notify('ok', `Projeto "${entity.name}" reativado na carteira do Atelier.`);
-        broadcastOpsSync('analytics', 'project_reactivated');
+        if (entity.kind === 'agency') {
+          await reactivateAgencyRequest(entity.id);
+          notify('ok', `Projeto com agência "${entity.name}" reativado na carteira do Atelier.`);
+          broadcastOpsSync('analytics', 'agency_reactivated');
+        } else {
+          await reactivateProjectRequest(entity.id);
+          notify('ok', `Projeto "${entity.name}" reativado na carteira do Atelier.`);
+          broadcastOpsSync('analytics', 'project_reactivated');
+        }
         setWalletMode('active');
         await loadOperational(true);
         return true;

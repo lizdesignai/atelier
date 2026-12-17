@@ -106,7 +106,10 @@ export function buildUnifiedWallet(
   return wallet.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function buildFinalizedWallet(projects: AnalyticsProject[]): WalletEntity[] {
+export function buildFinalizedWallet(
+  projects: AnalyticsProject[],
+  agencies: AnalyticsAgency[] = [],
+): WalletEntity[] {
   const finalized: WalletEntity[] = [];
 
   for (const p of projects) {
@@ -126,6 +129,23 @@ export function buildFinalizedWallet(projects: AnalyticsProject[]): WalletEntity
       openCount: 0,
       overdueCount: 0,
       project: p,
+    });
+  }
+
+  for (const ag of agencies) {
+    if (ag.status !== 'completed' && ag.status !== 'delivered') continue;
+    finalized.push({
+      id: ag.id,
+      kind: 'agency',
+      name: ag.name,
+      label: 'Agência',
+      isIdv: false,
+      isFinalized: true,
+      avatar_url: null,
+      client_id: null,
+      openCount: 0,
+      overdueCount: 0,
+      agency: ag,
     });
   }
 

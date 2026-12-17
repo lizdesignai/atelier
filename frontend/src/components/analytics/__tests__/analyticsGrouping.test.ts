@@ -95,20 +95,25 @@ describe('analyticsGrouping — Carteira Unificada & Etapas Canônicas', () => {
     ]);
   });
 
-  it('separa projetos finalizados da carteira ativa mantendo client_id intacto em buildFinalizedWallet', () => {
+  it('separa projetos e agencias finalizadas da carteira ativa mantendo metadados intactos em buildFinalizedWallet', () => {
     const projects: AnalyticsProject[] = [
       makeProject({ id: 'p-active', client_id: 'c-1', client_empresa: 'Marca Ativa', status: 'active' }),
       makeProject({ id: 'p-done-idv', client_id: 'c-2', client_empresa: 'Marca Entregue', status: 'completed', service_type: 'Identidade Visual' }),
       makeProject({ id: 'p-done-ig', client_id: 'c-3', client_empresa: 'Marca Gestão', status: 'delivered', service_type: 'Gestão de Instagram', type: 'Instagram' }),
       makeProject({ id: 'p-done-mapa', client_id: 'c-4', client_empresa: 'Mapa Done', status: 'completed', service_type: 'MAPA Estratégico' }),
     ];
+    const agencies: AnalyticsAgency[] = [
+      { id: 'ag-active', name: 'Agencia Ativa', status: 'active' },
+      { id: 'ag-done', name: 'Agencia Finalizada', status: 'completed' },
+    ];
 
-    const active = buildUnifiedWallet(projects, [], [], '2026-12-11');
-    expect(active.map(w => w.id)).toEqual(['p-active']);
+    const active = buildUnifiedWallet(projects, agencies.filter(a => a.status === 'active'), [], '2026-12-11');
+    expect(active.map(w => w.id)).toEqual(['ag-active', 'p-active']);
 
-    const finalized = buildFinalizedWallet(projects);
-    expect(finalized.map(w => w.id)).toEqual(['p-done-idv', 'p-done-ig']);
+    const finalized = buildFinalizedWallet(projects, agencies);
+    expect(finalized.map(w => w.id)).toEqual(['p-done-idv', 'p-done-ig', 'ag-done']);
     expect(finalized[0]).toMatchObject({ client_id: 'c-2', isFinalized: true, label: 'IDV' });
     expect(finalized[1]).toMatchObject({ client_id: 'c-3', isFinalized: true, label: 'Gestão de Marca' });
+    expect(finalized[2]).toMatchObject({ id: 'ag-done', kind: 'agency', isFinalized: true, label: 'Agência' });
   });
 });
