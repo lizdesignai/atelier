@@ -187,25 +187,36 @@ export const CommandCenterView: React.FC = () => {
     if (!ops) return;
     setExporting(true);
     try {
-      const [{ pdf }, forecastRes, govRes] = await Promise.all([
+      const [{ pdf }, forecastRes, govRes, intelRes] = await Promise.all([
         import('@react-pdf/renderer'),
         fetch('/api/tessera/operations/forecast').catch(() => null),
         fetch('/api/tessera/operations/governance?days=60').catch(() => null),
+        fetch('/api/tessera/intelligence?period=month').catch(() => null),
       ]);
       const forecast = forecastRes?.ok ? await forecastRes.json() : null;
       const governance = govRes?.ok ? await govRes.json() : null;
+      const intelligence = intelRes?.ok ? await intelRes.json() : null;
       const OperationalReportPDF = (await import('@/components/pdf/OperationalReportPDF')).default;
-      const blob = await pdf(<OperationalReportPDF payload={ops} forecast={forecast} governance={governance} />).toBlob();
+      const blob = await pdf(
+        <OperationalReportPDF
+          payload={ops}
+          forecast={forecast}
+          governance={governance}
+          intelligence={intelligence}
+        />,
+      ).toBlob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `resumo-operacional-${new Date().toISOString().slice(0, 10)}.pdf`;
+      link.download = `studio-veronna-relatorio-executivo-${new Date().toISOString().slice(0, 7)}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : 'Não foi possível gerar o PDF.');
     } finally {
       setExporting(false);
     }
-  }, [ops]);
+  }, [ops, flash]);
 
   const projectsList = useMemo(
     () => (ops?.projects_health ?? []).map(p => ({ id: p.id, title: p.title })),

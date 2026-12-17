@@ -76,21 +76,32 @@ export function OperationalDeskPanel() {
     if (!data) return;
     setExporting(true);
     try {
-      const [{ pdf }, forecastRes, governanceRes] = await Promise.all([
+      const [{ pdf }, forecastRes, governanceRes, intelRes] = await Promise.all([
         import('@react-pdf/renderer'),
         fetch('/api/tessera/operations/forecast').catch(() => null),
         fetch('/api/tessera/operations/governance?days=60').catch(() => null),
+        fetch('/api/tessera/intelligence?period=month').catch(() => null),
       ]);
       const forecast = forecastRes && forecastRes.ok ? await forecastRes.json() : null;
       const governance = governanceRes && governanceRes.ok ? await governanceRes.json() : null;
+      const intelligence = intelRes && intelRes.ok ? await intelRes.json() : null;
       const OperationalReportPDF = (await import('@/components/pdf/OperationalReportPDF')).default;
-      const blob = await pdf(<OperationalReportPDF payload={data} forecast={forecast} governance={governance} />).toBlob();
+      const blob = await pdf(
+        <OperationalReportPDF
+          payload={data}
+          forecast={forecast}
+          governance={governance}
+          intelligence={intelligence}
+        />,
+      ).toBlob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `resumo-operacional-${new Date().toISOString().slice(0, 10)}.pdf`;
+      link.download = `studio-veronna-relatorio-executivo-${new Date().toISOString().slice(0, 7)}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
+    } catch (err) {
+      notifyUser('error', err instanceof Error ? err.message : 'Não foi possível gerar o PDF.');
     } finally {
       setExporting(false);
     }
