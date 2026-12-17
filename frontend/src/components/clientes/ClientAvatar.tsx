@@ -55,24 +55,44 @@ export function ClientAvatar({
   name,
   avatarUrl,
   size = "md",
+  shape = "rounded",
 }: {
   name: string;
   avatarUrl?: string | null;
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: "xs" | "compact" | "sm" | "md" | "lg";
+  shape?: "rounded" | "circle";
 }) {
   const [imgFailed, setImgFailed] = useState(false);
   const initials = extractInitials(name);
   const palette = pickPalette(name || initials);
   const safeSrc = resolveProxiedAvatarUrl(avatarUrl);
 
-  const dims =
+  const sizeClasses =
     size === "lg"
-      ? "w-12 h-12 rounded-2xl text-base"
+      ? "w-12 h-12 text-base"
       : size === "xs"
-        ? "w-5 h-5 rounded-md text-[9px]"
-        : size === "sm"
-          ? "w-8 h-8 rounded-xl text-[11px]"
-          : "w-9 h-9 rounded-xl text-xs";
+        ? "w-5 h-5 text-[9px]"
+        : size === "compact"
+          ? "w-7 h-7 text-[10px]"
+          : size === "sm"
+            ? "w-8 h-8 text-[11px]"
+            : "w-9 h-9 text-xs";
+
+  const radiusClass =
+    shape === "circle"
+      ? "rounded-full"
+      : size === "lg"
+        ? "rounded-2xl"
+        : size === "xs"
+          ? "rounded-md"
+          : "rounded-xl";
+
+  const innerRadiusClass =
+    shape === "circle"
+      ? "rounded-full"
+      : size === "xs"
+        ? "rounded-[4px]"
+        : "rounded-[9px]";
 
   if (safeSrc && !imgFailed) {
     return (
@@ -81,7 +101,7 @@ export function ClientAvatar({
         alt={name}
         referrerPolicy="no-referrer"
         onError={() => setImgFailed(true)}
-        className={`${dims} object-cover border border-black/10 shadow-2xs shrink-0`}
+        className={`${sizeClasses} ${radiusClass} block object-cover border border-black/10 dark:border-white/10 shadow-2xs shrink-0`}
       />
     );
   }
@@ -89,7 +109,7 @@ export function ClientAvatar({
   return (
     <div
       aria-label={name}
-      className={`${dims} relative flex items-center justify-center shrink-0 font-elegant font-semibold tracking-wider select-none shadow-2xs overflow-hidden`}
+      className={`${sizeClasses} ${radiusClass} relative flex items-center justify-center shrink-0 font-elegant font-semibold tracking-wider select-none shadow-2xs overflow-hidden`}
       style={{
         backgroundColor: palette.bg,
         color: palette.text,
@@ -97,7 +117,7 @@ export function ClientAvatar({
       }}
     >
       <span
-        className="absolute inset-[2px] rounded-[9px] pointer-events-none"
+        className={`absolute inset-[2px] ${innerRadiusClass} pointer-events-none`}
         style={{ border: "1px solid rgba(250, 247, 242, 0.22)" }}
       />
       <span className="relative z-10 leading-none">{initials}</span>

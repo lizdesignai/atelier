@@ -74,6 +74,7 @@ export const FocusWorkItemCard: React.FC<FocusWorkItemCardProps> = ({
   const clientLabel = item.subclient_name || item.project_title || item.client_name || 'Studio Veronna';
   const visual = resolveClientCardVisual(item.client_tags, item.project_service_type);
   const productColor = visual.product?.color || '#142C48';
+  const projectMarkerLabel = visual.product?.label || item.project_service_type?.trim() || null;
 
   return (
     <article
@@ -111,12 +112,12 @@ export const FocusWorkItemCard: React.FC<FocusWorkItemCardProps> = ({
           </div>
         )}
 
-        {/* Cabeçalho com Foto do Cliente + Aro de Situação + Pílula na Cor do Produto + Símbolo de Prioridade */}
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
+        {/* Cabeçalho com Foto Circular + Aro de Situação + Cliente em Awesome + Marcador Sutil do Projeto + Prioridade */}
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div
               title={visual.situation ? `Situação: ${visual.situation.label}` : clientLabel}
-              className={`relative rounded-full p-[2px] shrink-0 transition-shadow ${
+              className={`relative flex items-center justify-center rounded-full p-[2px] shrink-0 transition-shadow ${
                 visual.situation?.pulse ? 'shadow-[0_0_0_2px_rgba(185,28,28,0.22)]' : ''
               }`}
               style={{
@@ -127,32 +128,44 @@ export const FocusWorkItemCard: React.FC<FocusWorkItemCardProps> = ({
                   : '1.5px solid rgba(20,44,72,0.14)',
               }}
             >
-              <ClientAvatar name={clientLabel} avatarUrl={item.client_avatar} size="xs" />
+              <ClientAvatar
+                name={clientLabel}
+                avatarUrl={item.client_avatar}
+                size="compact"
+                shape="circle"
+              />
               {visual.situation?.pulse && (
                 <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#B91C1C] ring-2 ring-white dark:ring-[#0D1D30]" />
               )}
             </div>
 
-            <span
-              title={visual.product ? `Produto: ${visual.product.label}` : clientLabel}
-              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide truncate max-w-full border"
-              style={
-                isActiveSession
-                  ? {
-                      backgroundColor: 'rgba(255, 255, 255, 0.14)',
-                      borderColor: 'rgba(255, 255, 255, 0.25)',
-                      color: '#FAF7F2',
-                    }
-                  : {
-                      backgroundColor: `${productColor}16`,
-                      borderColor: `${productColor}38`,
-                      color: productColor,
-                    }
-              }
-            >
-              <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: productColor }} />
-              <span className="truncate">{clientLabel}</span>
-            </span>
+            <div className="min-w-0 flex-1 flex flex-col justify-center">
+              <span
+                title={clientLabel}
+                className={`font-awesome text-[12px] leading-tight tracking-[0.04em] truncate ${
+                  isActiveSession ? 'text-[#FAF7F2]' : 'text-[var(--color-atelier-grafite)]'
+                }`}
+              >
+                {clientLabel}
+              </span>
+
+              {projectMarkerLabel && (
+                <span
+                  title={`Projeto: ${projectMarkerLabel}`}
+                  className={`mt-0.5 inline-flex items-center gap-1.5 text-[10px] leading-none font-medium truncate ${
+                    isActiveSession ? 'text-white/70' : 'text-[var(--color-atelier-grafite)]/60'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      isActiveSession ? 'ring-1 ring-white/35' : ''
+                    }`}
+                    style={{ backgroundColor: productColor }}
+                  />
+                  <span className="truncate">{projectMarkerLabel}</span>
+                </span>
+              )}
+            </div>
           </div>
 
           <PriorityBadge priority={item.priority} size="sm" />
