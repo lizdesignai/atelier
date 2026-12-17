@@ -4,18 +4,18 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowUpRight, Calendar, Check, CheckCheck } from 'lucide-react';
+import { ArrowUpRight, CheckCheck } from 'lucide-react';
 import type {
   HomeNotificationChannel,
   HomeNotificationCounts,
   HomeNotificationItem,
 } from '@/lib/home/types';
-import { formatRelativeBrief, formatShortDateTime } from './homeFormatters';
-import { HomeMiniAvatar } from './HomeMiniAvatar';
+import { HomeNotificationCard } from './HomeNotificationCard';
 
 interface HomeNotificationCenterProps {
   items: HomeNotificationItem[];
   counts: HomeNotificationCounts;
+  isManager?: boolean;
   onMarkedSeen?: () => void;
 }
 
@@ -51,7 +51,12 @@ const CHANNEL_STYLE: Record<
   },
 };
 
-export function HomeNotificationCenter({ items, counts, onMarkedSeen }: HomeNotificationCenterProps) {
+export function HomeNotificationCenter({
+  items,
+  counts,
+  isManager = false,
+  onMarkedSeen,
+}: HomeNotificationCenterProps) {
   const [tab, setTab] = useState<ChannelTab>('all');
   const [dismissedKeys, setDismissedKeys] = useState<Set<string>>(() => new Set());
   const [markingAll, setMarkingAll] = useState(false);
@@ -220,81 +225,14 @@ export function HomeNotificationCenter({ items, counts, onMarkedSeen }: HomeNoti
             {filtered.map((item) => {
               const style = CHANNEL_STYLE[item.channel];
               return (
-                <motion.div
+                <HomeNotificationCard
                   key={item.id}
-                  layout
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: 18 }}
-                  transition={{ duration: 0.16 }}
-                  className="relative rounded-2xl pl-3 pr-1.5 py-2 flex items-start gap-2.5 bg-white/85 hover:bg-white dark:bg-white/[0.06] dark:hover:bg-white/[0.11] border border-[#142C48]/10 dark:border-white/12 shadow-[0_2px_10px_-5px_rgba(13,29,48,0.14)] transition"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`absolute left-1 top-2.5 bottom-2.5 w-[3px] rounded-full ${style.accentBar}`}
-                  />
-
-                  <Link
-                    href={item.href}
-                    onClick={() => {
-                      if (item.can_dismiss) void persistSeenKeys([item.id]);
-                    }}
-                    className="flex-1 min-w-0 flex items-start gap-2.5 pl-1"
-                  >
-                    <HomeMiniAvatar
-                      src={item.actor_avatar}
-                      name={item.actor_name}
-                      sizeClass="w-6 h-6 text-[9px] mt-0.5"
-                    />
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className={`px-1.5 py-[1px] rounded-md text-[8.5px] font-bold uppercase tracking-[0.08em] truncate ${style.pill}`}>
-                            {item.source_badge}
-                          </span>
-                          {item.attention_label && (
-                            <span className="text-[9px] font-bold shrink-0 text-[#8E0B1A] dark:text-[#F49AA3]">
-                              · {item.attention_label}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[9.5px] text-[#142C48]/55 dark:text-[#E8E3DD]/55 tabular-nums shrink-0">
-                          {formatRelativeBrief(item.created_at)}
-                        </span>
-                      </div>
-
-                      <p className="text-xs font-semibold text-[#142C48] dark:text-[#F2ECE3] truncate mt-0.5">
-                        {item.title}
-                      </p>
-
-                      {item.preview && (
-                        <p className="text-[10.5px] text-[#142C48]/65 dark:text-[#E8E3DD]/65 truncate mt-0.5">
-                          {item.preview}
-                        </p>
-                      )}
-
-                      {item.meta_time && (
-                        <p className="text-[9.5px] text-[#142C48]/60 dark:text-[#E8E3DD]/60 inline-flex items-center gap-1 tabular-nums mt-0.5">
-                          <Calendar size={9.5} />
-                          <span>{formatShortDateTime(item.meta_time)}</span>
-                        </p>
-                      )}
-                    </div>
-                  </Link>
-
-                  {item.can_dismiss && (
-                    <button
-                      type="button"
-                      title="Marcar como visto"
-                      aria-label="Marcar notificação como vista"
-                      onClick={() => void persistSeenKeys([item.id], false)}
-                      className="shrink-0 mt-1 p-1.5 rounded-full text-[#142C48]/40 dark:text-[#E8E3DD]/45 hover:text-[#142C48] dark:hover:text-white hover:bg-[#142C48]/8 dark:hover:bg-white/10 transition cursor-pointer"
-                    >
-                      <Check size={12.5} />
-                    </button>
-                  )}
-                </motion.div>
+                  item={item}
+                  accentBar={style.accentBar}
+                  pillClass={style.pill}
+                  isManager={isManager}
+                  onDismiss={(id) => void persistSeenKeys([id], false)}
+                />
               );
             })}
           </AnimatePresence>

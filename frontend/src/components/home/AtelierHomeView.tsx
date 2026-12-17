@@ -116,6 +116,7 @@ export function AtelierHomeView() {
             <HomeNotificationCenter
               items={data.notifications.items}
               counts={data.notifications.counts}
+              isManager={data.viewer.is_manager}
               onMarkedSeen={() => loadOverview(true)}
             />
           </div>

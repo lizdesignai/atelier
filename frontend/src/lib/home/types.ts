@@ -39,12 +39,32 @@ export interface HomeSlideItem {
   reactions?: HomeSlideReactionSummary[];
 }
 
+export type HomeFormSourceKey =
+  | 'orc-insta'
+  | 'orc-idv'
+  | 'brief-idv'
+  | 'onb'
+  | 'cons'
+  | 'pesq-idv'
+  | 'pesq-insta'
+  | 'raiox';
+
+export interface HomeFormQuickActions {
+  source_key: HomeFormSourceKey;
+  record_id: string | null;
+  whatsapp: string | null;
+  can_download_pdf: boolean;
+}
+
 export interface HomeFormResponseItem {
   id: string;
   respondent_name: string;
   brand_or_context: string | null;
   form_label: string;
   category: 'orcamento' | 'briefing' | 'consultoria' | 'pesquisa' | 'mapa';
+  source_key?: HomeFormSourceKey;
+  record_id?: string | null;
+  whatsapp?: string | null;
   is_unread: boolean;
   created_at: string;
   href: string;
@@ -125,6 +145,7 @@ export interface HomeNotificationItem {
   created_at: string;
   meta_time: string | null;
   href: string;
+  form_actions?: HomeFormQuickActions | null;
 }
 
 export interface HomeNotificationCounts {

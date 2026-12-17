@@ -170,7 +170,7 @@ describe('home/homeDeckHelpers', () => {
     const res = normalizeFormResponses({
       ...empty,
       instaOrcamentos: [
-        { id: '1', Nome: 'Maria Clara', Empresa: 'Maison Clara', lido: false, created_at: '2026-12-16T11:00:00.000Z' },
+        { id: '1', Nome: 'Maria Clara', Empresa: 'Maison Clara', WhatsApp: '(11) 99999-8888', lido: false, created_at: '2026-12-16T11:00:00.000Z' },
         { id: '2', Nome: 'null', Email: 'null', lido: false, created_at: '2026-12-16T10:00:00.000Z' },
       ],
       briefingsIdv: [
@@ -184,6 +184,11 @@ describe('home/homeDeckHelpers', () => {
     expect(res.items.map((i) => i.respondent_name)).toEqual(['Beatriz', 'Maria Clara', 'João Pedro']);
     expect(res.unreadCount).toBe(2);
     expect(res.items[0].href).toBe('/admin');
+    expect(res.items[1]).toMatchObject({
+      source_key: 'orc-insta',
+      record_id: '1',
+      whatsapp: '(11) 99999-8888',
+    });
   });
 
   it('buildUpcomingDemands filtra ruido sintetico, mapeia review_decision/booking_id e prioriza live > urgente > bloqueio > atraso', () => {
@@ -217,7 +222,19 @@ describe('home/homeDeckHelpers', () => {
         { id: 'm-dismissed', channel_id: 'c1', channel_label: '#geral', channel_type: 'general', sender_name: 'Ana', sender_avatar: null, preview: 'Dispensada', has_attachment: false, is_unread: true, created_at: '2026-12-16T11:44:00.000Z', href: '/admin/fio?channel=c1' },
       ],
       forms: [
-        { id: 'f-unread', respondent_name: 'Maria', brand_or_context: 'Atelier M', form_label: 'Orçamento IDV', category: 'orcamento', is_unread: true, created_at: '2026-12-16T11:40:00.000Z', href: '/admin' },
+        {
+          id: 'f-unread',
+          respondent_name: 'Maria',
+          brand_or_context: 'Atelier M',
+          form_label: 'Orçamento IDV',
+          category: 'orcamento',
+          source_key: 'orc-idv',
+          record_id: '10',
+          whatsapp: '11999990000',
+          is_unread: true,
+          created_at: '2026-12-16T11:40:00.000Z',
+          href: '/admin',
+        },
         { id: 'f-read', respondent_name: 'Pedro', brand_or_context: 'Atelier P', form_label: 'Briefing IDV', category: 'briefing', is_unread: false, created_at: '2026-12-16T11:39:00.000Z', href: '/admin' },
       ],
       captures: [
@@ -243,6 +260,37 @@ describe('home/homeDeckHelpers', () => {
     ]);
     expect(out.items.find((i) => i.id === 'captures:cap-pending')?.can_dismiss).toBe(false);
     expect(out.items.find((i) => i.id === 'sintonia:m-unread')?.can_dismiss).toBe(true);
+    expect(out.items.find((i) => i.id === 'forms:f-unread')?.form_actions).toEqual({
+      source_key: 'orc-idv',
+      record_id: '10',
+      whatsapp: '11999990000',
+      can_download_pdf: true,
+    });
+
+    const outColab = buildUnifiedNotifications({
+      sintonia: [],
+      forms: [
+        {
+          id: 'f-unread',
+          respondent_name: 'Maria',
+          brand_or_context: 'Atelier M',
+          form_label: 'Orçamento IDV',
+          category: 'orcamento',
+          source_key: 'orc-idv',
+          record_id: '10',
+          whatsapp: '11999990000',
+          is_unread: true,
+          created_at: '2026-12-16T11:40:00.000Z',
+          href: '/admin',
+        },
+      ],
+      captures: [],
+      venetoRows: [],
+      viewerId: 'u2',
+      isManager: false,
+      now,
+    });
+    expect(outColab.items[0]?.form_actions).toBeUndefined();
     expect(out.counts).toEqual({
       total_attention: 4,
       sintonia: 1,

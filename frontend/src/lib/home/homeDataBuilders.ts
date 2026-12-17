@@ -5,6 +5,7 @@ import type {
   HomeCaptureRequestItem,
   HomeDemandItem,
   HomeFormResponseItem,
+  HomeFormSourceKey,
 } from './types';
 
 export type RawRow = Record<string, unknown>;
@@ -69,7 +70,7 @@ export function normalizeFormResponses(
   const pushRows = (
     rows: RawRow[],
     cfg: {
-      prefix: string;
+      prefix: HomeFormSourceKey;
       formLabel: string;
       category: HomeFormResponseItem['category'];
       hasLidoCol: boolean;
@@ -82,12 +83,24 @@ export function normalizeFormResponses(
       const email = pickField(row, ['Email', 'email']);
       if (!name && !email) continue;
 
-      const id = `${cfg.prefix}:${String(row.id ?? `${name}-${row.created_at}`)}`;
+      const recordId = row.id != null ? String(row.id) : null;
+      const id = `${cfg.prefix}:${recordId ?? `${name}-${row.created_at}`}`;
       if (seen.has(id)) continue;
       seen.add(id);
 
       const createdAt = toIsoSafe(row.created_at);
       const isUnread = cfg.hasLidoCol ? !Boolean(row.lido) : isRecent7d(createdAt, nowMs);
+      const whatsapp = pickField(row, [
+        'WhatsApp',
+        'whatsapp',
+        'Whatsapp',
+        'Telefone',
+        'telefone',
+        'Celular',
+        'celular',
+        'Contato',
+        'contato',
+      ]);
 
       all.push({
         id,
@@ -95,6 +108,9 @@ export function normalizeFormResponses(
         brand_or_context: pickField(row, cfg.brandKeys),
         form_label: cfg.formLabel,
         category: cfg.category,
+        source_key: cfg.prefix,
+        record_id: recordId,
+        whatsapp,
         is_unread: isUnread,
         created_at: createdAt,
         href: '/admin',
@@ -104,7 +120,7 @@ export function normalizeFormResponses(
 
   const formConfigs: Array<{
     rows: RawRow[];
-    prefix: string;
+    prefix: HomeFormSourceKey;
     formLabel: string;
     category: HomeFormResponseItem['category'];
     hasLidoCol: boolean;

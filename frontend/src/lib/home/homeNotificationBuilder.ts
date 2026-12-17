@@ -90,6 +90,16 @@ export function buildUnifiedNotifications(params: {
       created_at: form.created_at,
       meta_time: null,
       href: form.href,
+      ...(isManager && form.source_key
+        ? {
+            form_actions: {
+              source_key: form.source_key,
+              record_id: form.record_id ?? null,
+              whatsapp: form.whatsapp ?? null,
+              can_download_pdf: Boolean(form.record_id),
+            },
+          }
+        : {}),
     });
   }
 
