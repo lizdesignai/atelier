@@ -4,14 +4,20 @@ import type { OperationalDeskPayload } from '@/lib/tessera/operationalDesk';
 import type { OperationalForecastPayload } from '@/lib/tessera/operationalForecast';
 import type { OperationalGovernancePayload } from '@/lib/tessera/operationalGovernance';
 import { SIMPLE_HEALTH_LABELS } from '@/lib/tessera/simpleLexicon';
-import { formatHoursFromMinutes, formatShortDatePtBr, pdfText, type ExecutiveBriefSummary } from './tesseraPdfMetrics';
+import {
+  formatHoursFromMinutes,
+  formatShortDatePtBr,
+  formatStageLabel,
+  pdfText,
+  type ExecutiveBriefSummary,
+} from './tesseraPdfMetrics';
 import { TESSERA_PDF_COLORS, type TesseraPdfStyles } from './tesseraPdfTheme';
 import { HorizontalBarSvg, PageChrome } from './TesseraPdfVisuals';
 
-function healthColors(health: 'green' | 'yellow' | 'red') {
-  if (health === 'green') return { fg: TESSERA_PDF_COLORS.emerald, bg: TESSERA_PDF_COLORS.emeraldSoft };
-  if (health === 'yellow') return { fg: TESSERA_PDF_COLORS.amber, bg: TESSERA_PDF_COLORS.amberSoft };
-  return { fg: TESSERA_PDF_COLORS.crimson, bg: TESSERA_PDF_COLORS.crimsonSoft };
+function healthColor(health: 'green' | 'yellow' | 'red'): string {
+  if (health === 'green') return TESSERA_PDF_COLORS.emerald;
+  if (health === 'yellow') return TESSERA_PDF_COLORS.amber;
+  return TESSERA_PDF_COLORS.crimson;
 }
 
 function utilizationColor(pct: number): string {
@@ -35,53 +41,57 @@ export function TesseraPortfolioRiskPage({
   const orderedAlerts = [...payload.flow_alerts].sort((a, b) =>
     a.severity === b.severity ? 0 : a.severity === 'critical' ? -1 : 1,
   );
-  const visibleAlerts = orderedAlerts.slice(0, 8);
+  const visibleAlerts = orderedAlerts.slice(0, 7);
+  const hiddenAlerts = Math.max(0, orderedAlerts.length - visibleAlerts.length);
 
   return (
     <Page size="A4" style={styles.page}>
-      <PageChrome chapter="02 · PORTFÓLIO & RISCO OPERACIONAL" editionLabel={brief.monthYearLabel} styles={styles} />
+      <PageChrome chapter="02 · Auditoria de Carteira" editionLabel={brief.monthYearLabel} styles={styles} />
 
       <View style={styles.chapterHeader}>
-        <Text style={styles.eyebrow}>CAPÍTULO 02 · AUDITORIA DE CARTEIRA</Text>
-        <Text style={styles.chapterTitle}>Saúde dos Projetos &amp; Gargalos</Text>
-        <Text style={styles.chapterLead}>
-          Contas ordenadas por prioridade de risco operacional e pontos de intervenção imediata no fluxo.
-        </Text>
+        <Text style={styles.kicker}>Capítulo 02</Text>
+        <Text style={styles.chapterTitle}>Auditoria de Carteira e Intervenções</Text>
       </View>
 
+      {/* Swiss-style Portfolio Table */}
       <View style={styles.sectionBlock}>
         <View style={styles.sectionHeadingRow}>
-          <Text style={styles.sectionHeading}>Matriz de Saúde do Portfólio</Text>
-          <Text style={styles.sectionMeta}>{orderedProjects.length} projeto(s) ativo(s)</Text>
+          <Text style={styles.sectionHeading}>Saúde dos Projetos Ativos</Text>
+          <Text style={styles.sectionMeta}>{orderedProjects.length} projeto(s) ordenado(s) por risco</Text>
         </View>
 
         {visibleProjects.length === 0 ? (
-          <View style={styles.card}><Text style={styles.muted}>Nenhum projeto ativo registrado na operação atual.</Text></View>
+          <Text style={styles.muted}>Nenhum projeto ativo registrado na operação atual.</Text>
         ) : (
-          <View style={{ borderWidth: 0.6, borderColor: TESSERA_PDF_COLORS.hairline }}>
+          <View>
             <View style={styles.tableHeader}>
-              <Text style={[styles.tableHeaderCell, { width: '36%' }]}>Projeto / Cliente</Text>
-              <Text style={[styles.tableHeaderCell, { width: '18%' }]}>Etapa</Text>
-              <Text style={[styles.tableHeaderCell, { width: '20%' }]}>Demandas</Text>
-              <Text style={[styles.tableHeaderCell, { width: '26%' }]}>Saúde (0-100)</Text>
+              <Text style={[styles.tableHeaderCell, { width: '35%' }]}>Projeto</Text>
+              <Text style={[styles.tableHeaderCell, { width: '17%' }]}>Etapa</Text>
+              <Text style={[styles.tableHeaderCell, { width: '21%' }]}>Fluxo (Ab / Atr / Blq)</Text>
+              <Text style={[styles.tableHeaderCell, { width: '27%' }]}>Pontuação</Text>
             </View>
             {visibleProjects.map((proj, idx) => {
-              const tone = healthColors(proj.health);
+              const fg = healthColor(proj.health);
+              const titleNorm = proj.title.trim().toLowerCase();
+              const clientNorm = proj.client_name.trim().toLowerCase();
+              const showClientSub = Boolean(proj.client_name && clientNorm !== titleNorm);
               return (
                 <View key={proj.id} style={idx % 2 === 0 ? styles.tableRow : styles.tableRowAlt} wrap={false}>
-                  <View style={{ width: '36%', paddingRight: 6 }}>
-                    <Text style={styles.cardTitle}>{pdfText(proj.title)}</Text>
-                    <Text style={styles.muted}>{pdfText(proj.client_name)}</Text>
+                  <View style={{ width: '35%', paddingRight: 6 }}>
+                    <Text style={styles.strong}>{pdfText(proj.title)}</Text>
+                    {showClientSub && <Text style={styles.muted}>{pdfText(proj.client_name)}</Text>}
                   </View>
-                  <Text style={[styles.muted, { width: '18%', paddingRight: 4 }]}>{pdfText(proj.stage_label)}</Text>
-                  <Text style={[styles.muted, { width: '20%' }]}>{proj.open_items} ab. / {proj.overdue_items} atr. / {proj.blocked_items} blq.</Text>
-                  <View style={{ width: '26%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                    <HorizontalBarSvg pct={proj.health_score} fillColor={tone.fg} width={66} height={5} />
-                    <View style={{ backgroundColor: tone.bg, paddingHorizontal: 5, paddingVertical: 2 }}>
-                      <Text style={{ fontSize: 6.8, fontWeight: 700, color: tone.fg }}>
-                        {pdfText(`${SIMPLE_HEALTH_LABELS[proj.health]} ${proj.health_score}`)}
-                      </Text>
-                    </View>
+                  <Text style={[styles.muted, { width: '17%', paddingRight: 4 }]}>
+                    {formatStageLabel(proj.stage_label)}
+                  </Text>
+                  <Text style={[styles.muted, { width: '21%' }]}>
+                    {proj.open_items} / {proj.overdue_items} / {proj.blocked_items}
+                  </Text>
+                  <View style={{ width: '27%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                    <HorizontalBarSvg pct={proj.health_score} fillColor={fg} width={54} height={4} />
+                    <Text style={{ fontSize: 7.3, fontWeight: 700, color: fg }}>
+                      {pdfText(`${SIMPLE_HEALTH_LABELS[proj.health]} · ${proj.health_score}`)}
+                    </Text>
                   </View>
                 </View>
               );
@@ -89,43 +99,63 @@ export function TesseraPortfolioRiskPage({
           </View>
         )}
         {hiddenCount > 0 && (
-          <Text style={[styles.muted, { marginTop: 4 }]}>
-            + {hiddenCount} outro(s) projeto(s) em faixa saudavel nao exibidos nesta sintese.
+          <Text style={[styles.muted, { marginTop: 3 }]}>
+            + {hiddenCount} projeto(s) em faixa saudável omitidos nesta síntese.
           </Text>
         )}
       </View>
 
-      <View style={styles.sectionBlock}>
+      {/* Compact Intervention Table (fits cleanly on the same spread) */}
+      <View style={[styles.sectionBlock, { marginTop: 4 }]}>
         <View style={styles.sectionHeadingRow}>
           <Text style={styles.sectionHeading}>Pontos de Intervenção Imediata</Text>
-          <Text style={styles.sectionMeta}>{orderedAlerts.length} alerta(s) mapeado(s)</Text>
+          <Text style={styles.sectionMeta}>{orderedAlerts.length} alerta(s) ativo(s)</Text>
         </View>
         {visibleAlerts.length === 0 ? (
-          <View style={styles.card}><Text style={styles.muted}>Nenhum gargalo crítico detectado no fluxo atual.</Text></View>
+          <Text style={styles.muted}>Nenhum gargalo crítico detectado no fluxo atual.</Text>
         ) : (
-          visibleAlerts.map(alert => {
-            const isCrit = alert.severity === 'critical';
-            const borderColor = isCrit ? TESSERA_PDF_COLORS.crimson : TESSERA_PDF_COLORS.amber;
-            const pillBg = isCrit ? TESSERA_PDF_COLORS.crimsonSoft : TESSERA_PDF_COLORS.amberSoft;
-            return (
-              <View key={alert.id} style={[styles.card, { borderLeftWidth: 3, borderLeftColor: borderColor, paddingVertical: 8 }]} wrap={false}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                  <Text style={styles.cardTitle}>{pdfText(alert.title)}</Text>
-                  <View style={{ backgroundColor: pillBg, paddingHorizontal: 6, paddingVertical: 2 }}>
-                    <Text style={{ fontSize: 6.8, fontWeight: 700, color: borderColor, textTransform: 'uppercase' }}>
+          <View>
+            <View style={styles.tableHeader}>
+              <Text style={[styles.tableHeaderCell, { width: '36%' }]}>Demanda / Projeto</Text>
+              <Text style={[styles.tableHeaderCell, { width: '27%' }]}>Diagnóstico</Text>
+              <Text style={[styles.tableHeaderCell, { width: '17%' }]}>Responsável</Text>
+              <Text style={[styles.tableHeaderCell, { width: '20%' }]}>Ação</Text>
+            </View>
+            {visibleAlerts.map((alert, idx) => {
+              const isCrit = alert.severity === 'critical';
+              const tone = isCrit ? TESSERA_PDF_COLORS.crimson : TESSERA_PDF_COLORS.amber;
+              return (
+                <View
+                  key={alert.id}
+                  style={[
+                    idx % 2 === 0 ? styles.tableRow : styles.tableRowAlt,
+                    { borderLeftWidth: 2, borderLeftColor: tone, paddingLeft: 6 },
+                  ]}
+                  wrap={false}
+                >
+                  <View style={{ width: '36%', paddingRight: 6 }}>
+                    <Text style={styles.strong}>{pdfText(alert.title)}</Text>
+                    <Text style={{ fontSize: 6.8, fontWeight: 700, color: tone }}>
                       {isCrit ? 'Crítico' : 'Atenção'}
+                      {alert.project_title ? ` · ${pdfText(alert.project_title)}` : ''}
                     </Text>
                   </View>
-                </View>
-                <Text style={styles.muted}>{pdfText(alert.detail)}</Text>
-                {(alert.owner_name || alert.action_label) && (
-                  <Text style={{ fontSize: 7.2, color: TESSERA_PDF_COLORS.navy, marginTop: 3 }}>
-                    {pdfText(`${alert.owner_name ? `Responsável: ${alert.owner_name} · ` : ''}Ação recomendada: ${alert.action_label}`)}
+                  <Text style={[styles.muted, { width: '27%', paddingRight: 6 }]}>{pdfText(alert.detail)}</Text>
+                  <Text style={[styles.muted, { width: '17%', paddingRight: 4 }]}>
+                    {pdfText(alert.owner_name || 'Sem responsável')}
                   </Text>
-                )}
-              </View>
-            );
-          })
+                  <Text style={{ width: '20%', fontSize: 7.3, fontWeight: 700, color: TESSERA_PDF_COLORS.navy }}>
+                    {pdfText(alert.action_label)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
+        {hiddenAlerts > 0 && (
+          <Text style={[styles.muted, { marginTop: 3 }]}>
+            + {hiddenAlerts} alerta(s) adicionais disponíveis na Central de Operações.
+          </Text>
         )}
       </View>
     </Page>
@@ -145,81 +175,96 @@ export function TesseraCapacityGovernancePage({
   governance: OperationalGovernancePayload | null;
   styles: TesseraPdfStyles;
 }) {
+  const visibleRecs = payload.recommendations.slice(0, 6);
+
   return (
     <Page size="A4" style={styles.page}>
-      <PageChrome chapter="03 · CAPACIDADE, DECISÕES & GOVERNANÇA" editionLabel={brief.monthYearLabel} styles={styles} />
+      <PageChrome chapter="03 · Capacidade & Governança" editionLabel={brief.monthYearLabel} styles={styles} />
 
       <View style={styles.chapterHeader}>
-        <Text style={styles.eyebrow}>CAPÍTULO 03 · EQUILÍBRIO OPERACIONAL</Text>
-        <Text style={styles.chapterTitle}>Capacidade Semanal &amp; Governança</Text>
-        <Text style={styles.chapterLead}>
-          Distribuição de carga para proteção contra sobrecarga (não avaliativa), realocações pendentes e qualidade dos dados.
-        </Text>
+        <Text style={styles.kicker}>Capítulo 03</Text>
+        <Text style={styles.chapterTitle}>Capacidade Semanal, Realocações &amp; Governança</Text>
       </View>
 
+      {/* Weekly Capacity Map */}
       <View style={styles.sectionBlock}>
         <View style={styles.sectionHeadingRow}>
-          <Text style={styles.sectionHeading}>Mapa de Carga Semanal da Equipe</Text>
-          <Text style={styles.sectionMeta}>Referência saudável até 85%</Text>
+          <Text style={styles.sectionHeading}>Distribuição de Carga da Equipe</Text>
+          <Text style={styles.sectionMeta}>Alocação não avaliativa · limite saudável 85%</Text>
         </View>
-        <View style={{ borderWidth: 0.6, borderColor: TESSERA_PDF_COLORS.hairline }}>
+        <View>
           <View style={styles.tableHeader}>
-            <Text style={[styles.tableHeaderCell, { width: '25%' }]}>Colaborador</Text>
-            <Text style={[styles.tableHeaderCell, { width: '18%' }]}>Alocação</Text>
-            <Text style={[styles.tableHeaderCell, { width: '12%' }]}>WIP</Text>
-            <Text style={[styles.tableHeaderCell, { width: '23%' }]}>Utilização</Text>
-            <Text style={[styles.tableHeaderCell, { width: '22%' }]}>Carteira / Status</Text>
+            <Text style={[styles.tableHeaderCell, { width: '24%' }]}>Colaborador</Text>
+            <Text style={[styles.tableHeaderCell, { width: '17%' }]}>Alocação</Text>
+            <Text style={[styles.tableHeaderCell, { width: '10%' }]}>WIP</Text>
+            <Text style={[styles.tableHeaderCell, { width: '25%' }]}>Utilização</Text>
+            <Text style={[styles.tableHeaderCell, { width: '24%' }]}>Contexto / Carteira</Text>
           </View>
           {payload.team.map((member, idx) => {
             const barColor = utilizationColor(member.utilization_pct);
             const contextText = member.is_absent_today
-              ? `Ausencia: ${member.absence_label || 'ativa'}`
+              ? `Ausência: ${member.absence_label || 'ativa'}`
               : member.assigned_projects.length > 0
                 ? member.assigned_projects.slice(0, 2).map(p => p.title).join(', ')
                 : 'Demandas sob demanda';
             return (
               <View key={member.id} style={idx % 2 === 0 ? styles.tableRow : styles.tableRowAlt} wrap={false}>
-                <Text style={[styles.cardTitle, { width: '25%', paddingRight: 4 }]}>{pdfText(member.name)}</Text>
-                <Text style={[styles.muted, { width: '18%' }]}>{formatHoursFromMinutes(member.planned_minutes)} / {member.weekly_capacity_hours}h</Text>
-                <Text style={[styles.muted, { width: '12%' }]}>{member.active_wip}/{member.max_wip}</Text>
-                <View style={{ width: '23%', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <HorizontalBarSvg pct={member.utilization_pct} fillColor={barColor} width={64} height={5} targetMarkPct={85} />
-                  <Text style={{ fontSize: 7.5, fontWeight: 700, color: barColor }}>{Math.round(member.utilization_pct)}%</Text>
+                <Text style={[styles.strong, { width: '24%', paddingRight: 4 }]}>{pdfText(member.name)}</Text>
+                <Text style={[styles.muted, { width: '17%' }]}>
+                  {formatHoursFromMinutes(member.planned_minutes)} / {member.weekly_capacity_hours}h
+                </Text>
+                <Text style={[styles.muted, { width: '10%' }]}>{member.active_wip}/{member.max_wip}</Text>
+                <View style={{ width: '25%', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <HorizontalBarSvg pct={member.utilization_pct} fillColor={barColor} width={60} height={4.5} targetMarkPct={85} />
+                  <Text style={{ fontSize: 7.4, fontWeight: 700, color: barColor }}>{Math.round(member.utilization_pct)}%</Text>
                 </View>
-                <Text style={[styles.muted, { width: '22%' }]}>{pdfText(contextText)}</Text>
+                <Text style={[styles.muted, { width: '24%' }]}>{pdfText(contextText)}</Text>
               </View>
             );
           })}
         </View>
       </View>
 
+      {/* Reallocation Table */}
       <View style={styles.sectionBlock}>
         <View style={styles.sectionHeadingRow}>
           <Text style={styles.sectionHeading}>Recomendações de Apoio Operacional</Text>
-          <Text style={styles.sectionMeta}>{payload.recommendations.length} pendente(s)</Text>
+          <Text style={styles.sectionMeta}>{payload.recommendations.length} pendente(s) de aprovação</Text>
         </View>
-        {payload.recommendations.length === 0 ? (
-          <View style={styles.card}><Text style={styles.muted}>Nenhuma realocacao pendente no momento.</Text></View>
+        {visibleRecs.length === 0 ? (
+          <Text style={styles.muted}>Nenhuma realocação pendente no momento.</Text>
         ) : (
-          payload.recommendations.slice(0, 6).map(rec => (
-            <View key={rec.id} style={[styles.card, { borderLeftWidth: 2.5, borderLeftColor: TESSERA_PDF_COLORS.navy, paddingVertical: 7 }]} wrap={false}>
-              <Text style={styles.cardTitle}>{pdfText(`${rec.work_item_title} (${rec.project_title})`)}</Text>
-              <Text style={{ fontSize: 7.8, color: TESSERA_PDF_COLORS.navy, marginTop: 2 }}>
-                {pdfText(`${rec.kind === 'assign' ? 'Atribuir' : 'Realocar'} para ${rec.suggested_owner_name} (${rec.suggested_utilization_pct}% -> ${rec.suggested_utilization_after_pct}%)${
-                  rec.current_owner_name && rec.current_utilization_pct !== null
-                    ? ` | ${rec.current_owner_name}: ${rec.current_utilization_pct}% -> ${rec.current_utilization_after_pct}%`
-                    : ''
-                }`)}
-              </Text>
-              <Text style={[styles.muted, { marginTop: 2 }]}>{pdfText(rec.rationale)}</Text>
+          <View>
+            <View style={styles.tableHeader}>
+              <Text style={[styles.tableHeaderCell, { width: '34%' }]}>Demanda / Projeto</Text>
+              <Text style={[styles.tableHeaderCell, { width: '31%' }]}>Movimento sugerido</Text>
+              <Text style={[styles.tableHeaderCell, { width: '35%' }]}>Justificativa</Text>
             </View>
-          ))
+            {visibleRecs.map((rec, idx) => (
+              <View key={rec.id} style={idx % 2 === 0 ? styles.tableRow : styles.tableRowAlt} wrap={false}>
+                <View style={{ width: '34%', paddingRight: 6 }}>
+                  <Text style={styles.strong}>{pdfText(rec.work_item_title)}</Text>
+                  <Text style={styles.muted}>{pdfText(rec.project_title)}</Text>
+                </View>
+                <Text style={{ width: '31%', fontSize: 7.4, fontWeight: 700, color: TESSERA_PDF_COLORS.navy, paddingRight: 6 }}>
+                  {pdfText(
+                    `${rec.kind === 'assign' ? 'Atribuir' : 'Realocar'} -> ${rec.suggested_owner_name} (${rec.suggested_utilization_pct}% -> ${rec.suggested_utilization_after_pct}%)`,
+                  )}
+                </Text>
+                <Text style={[styles.muted, { width: '35%' }]}>{pdfText(rec.rationale)}</Text>
+              </View>
+            ))}
+          </View>
         )}
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 10 }} wrap={false}>
-        <View style={[styles.card, { flex: 1, marginBottom: 0 }]}>
-          <Text style={[styles.eyebrow, { marginBottom: 5 }]}>QUALIDADE DOS DADOS ({payload.readiness.score}/100)</Text>
+      {/* Unboxed 2-Column Data Readiness & Governance */}
+      <View style={{ flexDirection: 'row', gap: 16, marginTop: 4 }} wrap={false}>
+        <View style={{ flex: 1 }}>
+          <View style={styles.sectionHeadingRow}>
+            <Text style={styles.sectionHeading}>Qualidade dos Dados</Text>
+            <Text style={styles.sectionMeta}>{payload.readiness.score}/100</Text>
+          </View>
           {payload.readiness.checks.map(chk => (
             <View key={chk.id} style={{ marginBottom: 4 }}>
               <Text style={styles.strong}>{pdfText(chk.title)}</Text>
@@ -227,19 +272,24 @@ export function TesseraCapacityGovernancePage({
             </View>
           ))}
           {forecast && (
-            <View style={{ marginTop: 6, paddingTop: 6, borderTopWidth: 0.5, borderTopColor: TESSERA_PDF_COLORS.hairlineSoft }}>
-              <Text style={styles.strong}>Calibração Preditiva ({forecast.status === 'published' ? 'Publicado' : 'Em calibração'})</Text>
+            <View style={{ marginTop: 5, paddingTop: 5, borderTopWidth: 0.5, borderTopColor: TESSERA_PDF_COLORS.hairline }}>
+              <Text style={styles.strong}>
+                Calibração Preditiva ({forecast.status === 'published' ? 'Publicado' : 'Em calibração'})
+              </Text>
               <Text style={styles.muted}>{pdfText(forecast.status_message)}</Text>
             </View>
           )}
         </View>
 
-        <View style={[styles.card, { flex: 1, marginBottom: 0 }]}>
-          <Text style={[styles.eyebrow, { marginBottom: 5 }]}>GOVERNANÇA &amp; DECISÕES RECENTES</Text>
+        <View style={{ flex: 1, borderLeftWidth: 0.6, borderLeftColor: TESSERA_PDF_COLORS.hairline, paddingLeft: 14 }}>
+          <View style={styles.sectionHeadingRow}>
+            <Text style={styles.sectionHeading}>Governança &amp; Decisões</Text>
+            <Text style={styles.sectionMeta}>Janela {governance?.window_days ?? 60}d</Text>
+          </View>
           {governance && (
-            <View style={{ marginBottom: 6, paddingBottom: 6, borderBottomWidth: 0.5, borderBottomColor: TESSERA_PDF_COLORS.hairlineSoft }}>
+            <View style={{ marginBottom: 6, paddingBottom: 5, borderBottomWidth: 0.5, borderBottomColor: TESSERA_PDF_COLORS.hairlineSoft }}>
               <Text style={styles.strong}>
-                Aceitação ({governance.window_days}d): {governance.acceptance.acceptance_rate_pct !== null ? `${governance.acceptance.acceptance_rate_pct}%` : 'Sem decisões'}
+                Aceitação: {governance.acceptance.acceptance_rate_pct !== null ? `${governance.acceptance.acceptance_rate_pct}%` : 'Sem decisões'}
               </Text>
               <Text style={styles.muted}>
                 {pdfText(`${governance.acceptance.accepted_count} aceita(s), ${governance.acceptance.rejected_count} recusada(s) · ${governance.calibration_trend.trend_label}`)}
@@ -247,11 +297,11 @@ export function TesseraCapacityGovernancePage({
             </View>
           )}
           {payload.recent_decisions.length === 0 ? (
-            <Text style={styles.muted}>Nenhuma decisão registrada nos últimos 60 dias.</Text>
+            <Text style={styles.muted}>Nenhuma decisão operacional registrada nos últimos 60 dias.</Text>
           ) : (
             payload.recent_decisions.slice(0, 5).map(dec => (
               <View key={dec.id} style={{ marginBottom: 4 }}>
-                <Text style={{ fontSize: 7.6, color: TESSERA_PDF_COLORS.ink }}>{pdfText(dec.summary)}</Text>
+                <Text style={{ fontSize: 7.5, color: TESSERA_PDF_COLORS.ink }}>{pdfText(dec.summary)}</Text>
                 <Text style={styles.muted}>{formatShortDatePtBr(dec.created_at)} · {pdfText(dec.actor_name)}</Text>
               </View>
             ))

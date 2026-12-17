@@ -1,18 +1,45 @@
 import React from 'react';
 import { Page, Text, View } from '@react-pdf/renderer';
 import type { OperationalDeskPayload } from '@/lib/tessera/operationalDesk';
-import {
-  formatBrl,
-  pdfText,
-  type ExecutiveBriefSummary,
-} from './tesseraPdfMetrics';
+import { formatBrl, pdfText, type ExecutiveBriefSummary } from './tesseraPdfMetrics';
 import { TESSERA_PDF_COLORS, type TesseraPdfStyles } from './tesseraPdfTheme';
-import {
-  HealthDonutSvg,
-  PageChrome,
-  VeronnaEmblemSvg,
-  WeeklyFlowChartSvg,
-} from './TesseraPdfVisuals';
+import { PageChrome, PortfolioHealthBarSvg, VeronnaEmblemSvg, WeeklyFlowChartSvg } from './TesseraPdfVisuals';
+
+function LedgerRow({
+  label,
+  value,
+  valueColor,
+  isLast = false,
+}: {
+  label: string;
+  value: string;
+  valueColor?: string;
+  isLast?: boolean;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'baseline',
+        paddingVertical: 4,
+        borderBottomWidth: isLast ? 0 : 0.5,
+        borderBottomColor: TESSERA_PDF_COLORS.hairlineSoft,
+      }}
+    >
+      <Text style={{ fontSize: 7.8, color: TESSERA_PDF_COLORS.muted }}>{pdfText(label)}</Text>
+      <Text
+        style={{
+          fontSize: 8.2,
+          fontWeight: 700,
+          color: valueColor || TESSERA_PDF_COLORS.ink,
+        }}
+      >
+        {pdfText(value)}
+      </Text>
+    </View>
+  );
+}
 
 export function TesseraCoverPage({
   payload,
@@ -23,85 +50,58 @@ export function TesseraCoverPage({
   brief: ExecutiveBriefSummary;
   styles: TesseraPdfStyles;
 }) {
-  const fourthCard =
-    brief.completedMonth !== null
-      ? {
-          label: 'Entregas no Mês',
-          value: String(brief.completedMonth),
-          note: `${brief.onTimePct ?? 0}% dentro do prazo`,
-        }
-      : {
-          label: 'Qualidade dos Dados',
-          value: `${payload.readiness.score}/100`,
-          note: `${payload.readiness.checks.length} checagens ativas`,
-        };
-
   return (
     <Page size="A4" style={styles.coverPage}>
-      <View style={styles.coverFrame} />
+      <View style={styles.coverSpine} />
 
       <View style={styles.coverTopRow}>
-        <Text style={styles.coverBrandText}>STUDIO VERONNA</Text>
-        <Text style={styles.coverEditionText}>
-          {pdfText(`EDIÇÃO ${brief.editionCode}`)}
-        </Text>
+        <View style={styles.coverBrandRow}>
+          <VeronnaEmblemSvg size={22} color={TESSERA_PDF_COLORS.bordo} />
+          <Text style={styles.coverBrandText}>Studio Veronna · Tessera</Text>
+        </View>
+        <Text style={styles.coverEditionText}>{pdfText(`Edição ${brief.editionCode}`)}</Text>
       </View>
 
       <View style={styles.coverHero}>
-        <VeronnaEmblemSvg size={54} color={TESSERA_PDF_COLORS.gold} />
+        <Text style={styles.coverKicker}>Relatório Executivo Mensal</Text>
+        <Text style={styles.coverTitle}>{brief.monthYearLabel}</Text>
+        <Text style={styles.coverSubtitle}>Operação Criativa, Saúde de Portfólio &amp; Governança</Text>
         <View style={styles.coverRule} />
-        <Text style={styles.coverEyebrow}>TESSERA · INTELIGÊNCIA OPERACIONAL</Text>
-        <Text style={styles.coverTitle}>RELATÓRIO EXECUTIVO MENSAL</Text>
-        <Text style={styles.coverSubtitle}>
-          Diagnóstico de Saúde do Portfólio, Capacidade Criativa, Gargalos de Fluxo e Governança Operacional.
-        </Text>
-        <View style={styles.coverPeriodPill}>
-          <Text style={styles.coverPeriodText}>{brief.monthYearLabel}</Text>
-        </View>
+        <Text style={styles.coverThesis}>{pdfText(brief.coverThesis)}</Text>
       </View>
 
-      <View style={styles.coverBottomBlock}>
-        <View style={styles.coverKpiGrid}>
-          <View style={styles.coverKpiCell}>
-            <Text style={styles.coverKpiLabel}>Saúde Média</Text>
-            <Text style={styles.coverKpiValue}>
-              {brief.avgHealthScore !== null ? `${brief.avgHealthScore}/100` : 'N/A'}
-            </Text>
-            <Text style={styles.coverKpiNote}>
-              {brief.greenCount} saudáveis de {brief.totalProjects}
-            </Text>
+      <View style={styles.coverBottomSection}>
+        <View style={{ flexDirection: 'row', gap: 22 }}>
+          <View style={{ width: '52%' }}>
+            <Text style={[styles.kicker, { marginBottom: 6 }]}>Estrutura do documento</Text>
+            <LedgerRow label="01 · Síntese executiva e ritmo mensal" value="Pág. 02" />
+            <LedgerRow label="02 · Auditoria de carteira e intervenções" value="Pág. 03" />
+            <LedgerRow label="03 · Capacidade semanal e governança" value="Pág. 04" isLast />
           </View>
 
-          <View style={styles.coverKpiCell}>
-            <Text style={styles.coverKpiLabel}>Carteira Ativa</Text>
-            <Text style={styles.coverKpiValue}>{brief.totalProjects}</Text>
-            <Text style={styles.coverKpiNote}>
-              {brief.totalOpenItems} demandas em aberto
-            </Text>
-          </View>
-
-          <View style={styles.coverKpiCell}>
-            <Text style={styles.coverKpiLabel}>Alertas Críticos</Text>
-            <Text style={styles.coverKpiValue}>{brief.criticalAlertsCount}</Text>
-            <Text style={styles.coverKpiNote}>
-              {brief.warningAlertsCount} ponto(s) de atenção
-            </Text>
-          </View>
-
-          <View style={styles.coverKpiCell}>
-            <Text style={styles.coverKpiLabel}>{fourthCard.label}</Text>
-            <Text style={styles.coverKpiValue}>{fourthCard.value}</Text>
-            <Text style={styles.coverKpiNote}>{fourthCard.note}</Text>
+          <View style={{ width: '48%' }}>
+            <Text style={[styles.kicker, { marginBottom: 6 }]}>Indicadores de referência</Text>
+            <LedgerRow label="Projetos ativos" value={String(brief.totalProjects)} />
+            <LedgerRow
+              label="Saúde média da carteira"
+              value={brief.avgHealthScore !== null ? `${brief.avgHealthScore}/100` : 'N/A'}
+            />
+            <LedgerRow
+              label={brief.completedMonth !== null ? 'Entregas concluídas no mês' : 'Qualidade dos dados'}
+              value={brief.completedMonth !== null ? `${brief.completedMonth} (${brief.onTimePct ?? 0}% prazo)` : `${payload.readiness.score}/100`}
+            />
+            <LedgerRow
+              label="Alertas críticos ativos"
+              value={String(brief.criticalAlertsCount)}
+              valueColor={brief.criticalAlertsCount > 0 ? TESSERA_PDF_COLORS.crimson : TESSERA_PDF_COLORS.emerald}
+              isLast
+            />
           </View>
         </View>
 
         <View style={styles.coverFooter}>
-          <Text style={styles.coverFooterText}>
-            CONFIDENCIAL · USO INTERNO DA DIRETORIA
-          </Text>
-          <Text style={styles.coverFooterText}>
-            {pdfText(`EMITIDO EM ${brief.generatedAtLabel}`)}
-          </Text>
+          <Text style={styles.coverFooterText}>Uso interno da diretoria · Studio Veronna</Text>
+          <Text style={styles.coverFooterText}>{pdfText(`Emitido em ${brief.generatedAtLabel}`)}</Text>
         </View>
       </View>
     </Page>
@@ -121,183 +121,152 @@ export function TesseraExecutiveSummaryPage({
 
   return (
     <Page size="A4" style={styles.page}>
-      <PageChrome
-        chapter="01 · SUMÁRIO EXECUTIVO"
-        editionLabel={brief.monthYearLabel}
-        styles={styles}
-      />
+      <PageChrome chapter="01 · Síntese Executiva" editionLabel={brief.monthYearLabel} styles={styles} />
 
       <View style={styles.chapterHeader}>
-        <Text style={styles.eyebrow}>CAPÍTULO 01 · VISÃO DA DIRETORIA</Text>
-        <Text style={styles.chapterTitle}>Sumário Executivo da Operação</Text>
-        <Text style={styles.chapterLead}>
-          Fotografia consolidada de entrega, equilíbrio de capacidade e estabilidade dos projetos em {brief.monthYearLabel}.
-        </Text>
+        <Text style={styles.kicker}>Capítulo 01</Text>
+        <Text style={styles.chapterTitle}>Síntese Executiva da Operação</Text>
       </View>
 
-      {/* 4 Architectural KPI Cards */}
-      <View style={styles.kpiRow}>
-        <View style={[styles.kpiCard, { borderTopColor: TESSERA_PDF_COLORS.emerald }]}>
-          <Text style={styles.kpiLabel}>Saúde do Portfólio</Text>
-          <Text style={styles.kpiValue}>
+      {/* Unboxed hairline-separated KPI strip */}
+      <View style={styles.metricStrip}>
+        <View style={styles.metricCell}>
+          <Text style={styles.metricLabel}>Saúde do portfólio</Text>
+          <Text style={styles.metricNum}>
             {brief.avgHealthScore !== null ? `${brief.avgHealthScore}/100` : 'N/A'}
           </Text>
-          <Text style={styles.kpiSub}>
-            {brief.greenCount} saudável(eis) · {attentionTotal} em atenção
+          <Text style={styles.metricSub}>
+            {brief.greenCount} saudáveis · {attentionTotal} em atenção
           </Text>
         </View>
 
         {brief.completedMonth !== null ? (
-          <View style={[styles.kpiCard, { borderTopColor: TESSERA_PDF_COLORS.navy }]}>
-            <Text style={styles.kpiLabel}>Ritmo Mensal</Text>
-            <Text style={styles.kpiValue}>{brief.completedMonth}</Text>
-            <Text style={styles.kpiSub}>
+          <View style={styles.metricCellBordered}>
+            <Text style={styles.metricLabel}>Ritmo mensal</Text>
+            <Text style={styles.metricNum}>{brief.completedMonth}</Text>
+            <Text style={styles.metricSub}>
               {brief.onTimePct}% no prazo · {brief.reworkCount ?? 0} retrabalho(s)
             </Text>
           </View>
         ) : (
-          <View style={[styles.kpiCard, { borderTopColor: TESSERA_PDF_COLORS.amber }]}>
-            <Text style={styles.kpiLabel}>Backlog Vivo</Text>
-            <Text style={styles.kpiValue}>{brief.totalOpenItems}</Text>
-            <Text style={styles.kpiSub}>
-              {brief.totalOverdueItems} atrasada(s) · {brief.totalBlockedItems} bloq.
+          <View style={styles.metricCellBordered}>
+            <Text style={styles.metricLabel}>Demandas em aberto</Text>
+            <Text style={styles.metricNum}>{brief.totalOpenItems}</Text>
+            <Text style={styles.metricSub}>
+              {brief.totalOverdueItems} atrasadas · {brief.totalBlockedItems} bloq.
             </Text>
           </View>
         )}
 
-        <View style={[styles.kpiCard, { borderTopColor: TESSERA_PDF_COLORS.navy }]}>
-          <Text style={styles.kpiLabel}>Carga da Equipe</Text>
-          <Text style={styles.kpiValue}>{brief.avgUtilizationPct}%</Text>
-          <Text style={styles.kpiSub}>
+        <View style={styles.metricCellBordered}>
+          <Text style={styles.metricLabel}>Carga da equipe</Text>
+          <Text style={styles.metricNum}>{brief.avgUtilizationPct}%</Text>
+          <Text style={styles.metricSub}>
             {brief.totalPlannedHours}h de {brief.totalCapacityHours}h semanais
           </Text>
         </View>
 
-        <View style={[styles.kpiCard, { borderTopColor: TESSERA_PDF_COLORS.bordo }]}>
-          <Text style={styles.kpiLabel}>Risco &amp; Prontidão</Text>
-          <Text style={styles.kpiValue}>{payload.readiness.score}/100</Text>
-          <Text style={styles.kpiSub}>
-            {brief.criticalAlertsCount} alerta(s) crítico(s) hoje
+        <View style={styles.metricCellBordered}>
+          <Text style={styles.metricLabel}>Prontidão &amp; risco</Text>
+          <Text style={styles.metricNum}>{payload.readiness.score}/100</Text>
+          <Text style={styles.metricSub}>
+            {brief.criticalAlertsCount} alerta(s) crítico(s)
           </Text>
         </View>
       </View>
 
-      {/* Portfolio Donut + Board Callout */}
-      <View style={[styles.sectionBlock, { flexDirection: 'row', gap: 10 }]} wrap={false}>
-        <View style={[styles.card, { width: '38%', marginBottom: 0, justifyContent: 'space-between' }]}>
-          <Text style={styles.sectionMeta}>Distribuição de Saúde</Text>
-          <View style={{ alignItems: 'center', marginVertical: 8 }}>
-            <HealthDonutSvg
-              green={brief.greenCount}
-              yellow={brief.yellowCount}
-              red={brief.redCount}
-              avgScore={brief.avgHealthScore}
-            />
-          </View>
-          <View style={{ gap: 4 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: TESSERA_PDF_COLORS.emerald }} />
-                <Text style={styles.muted}>Saudável</Text>
-              </View>
-              <Text style={styles.strong}>{brief.greenCount}</Text>
+      {/* Asymmetric 2-column editorial spread directly on cotton paper */}
+      <View style={{ flexDirection: 'row', gap: 16 }}>
+        <View style={{ width: '61%', paddingRight: 10 }}>
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHeadingRow}>
+              <Text style={styles.sectionHeading}>Leitura da Diretoria</Text>
+              <Text style={styles.sectionMeta}>{brief.monthYearLabel}</Text>
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: TESSERA_PDF_COLORS.amber }} />
-                <Text style={styles.muted}>Atenção</Text>
-              </View>
-              <Text style={styles.strong}>{brief.yellowCount}</Text>
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: TESSERA_PDF_COLORS.crimson }} />
-                <Text style={styles.muted}>Risco</Text>
-              </View>
-              <Text style={styles.strong}>{brief.redCount}</Text>
+            <View style={{ gap: 7, paddingTop: 2 }}>
+              {brief.highlights.map((item, idx) => (
+                <View key={idx} style={{ flexDirection: 'row', gap: 7, alignItems: 'flex-start' }}>
+                  <Text style={{ fontSize: 8, fontWeight: 700, color: TESSERA_PDF_COLORS.bordo, width: 14 }}>
+                    0{idx + 1}
+                  </Text>
+                  <Text style={{ flex: 1, fontSize: 8.3, lineHeight: 1.45, color: TESSERA_PDF_COLORS.ink }}>
+                    {pdfText(item)}
+                  </Text>
+                </View>
+              ))}
             </View>
           </View>
+
+          {brief.weeklyFlow.length > 0 && (
+            <View style={[styles.sectionBlock, { marginTop: 6 }]} wrap={false}>
+              <View style={styles.sectionHeadingRow}>
+                <Text style={styles.sectionHeading}>Pulso semanal de entregas</Text>
+                <Text style={styles.sectionMeta}>
+                  Lead time P50 {brief.leadTimeP50Days ?? '-'}d · P85 {brief.leadTimeP85Days ?? '-'}d
+                </Text>
+              </View>
+              <View style={{ paddingTop: 6 }}>
+                <WeeklyFlowChartSvg points={brief.weeklyFlow} />
+              </View>
+            </View>
+          )}
         </View>
 
-        <View style={[styles.calloutCard, { width: '62%' }]}>
-          <Text style={[styles.eyebrow, { marginBottom: 6 }]}>SÍNTESE DA DIRETORIA</Text>
-          <View style={{ gap: 6 }}>
-            {brief.highlights.map((item, idx) => (
-              <View key={idx} style={{ flexDirection: 'row', gap: 6 }}>
-                <Text style={{ fontSize: 8.5, fontWeight: 700, color: TESSERA_PDF_COLORS.bordo }}>
-                  0{idx + 1}.
-                </Text>
-                <Text style={{ flex: 1, fontSize: 8.3, lineHeight: 1.42, color: TESSERA_PDF_COLORS.ink }}>
-                  {pdfText(item)}
-                </Text>
-              </View>
-            ))}
+        <View
+          style={{
+            width: '39%',
+            borderLeftWidth: 0.6,
+            borderLeftColor: TESSERA_PDF_COLORS.hairline,
+            paddingLeft: 14,
+            gap: 14,
+          }}
+        >
+          <View>
+            <View style={styles.sectionHeadingRow}>
+              <Text style={styles.sectionHeading}>Distribuição da carteira</Text>
+              <Text style={styles.sectionMeta}>{brief.totalProjects} ativos</Text>
+            </View>
+            <View style={{ paddingVertical: 5 }}>
+              <PortfolioHealthBarSvg green={brief.greenCount} yellow={brief.yellowCount} red={brief.redCount} />
+            </View>
+            <LedgerRow label="Saudável" value={String(brief.greenCount)} valueColor={TESSERA_PDF_COLORS.emerald} />
+            <LedgerRow label="Atenção" value={String(brief.yellowCount)} valueColor={TESSERA_PDF_COLORS.amber} />
+            <LedgerRow label="Risco / Apoio" value={String(brief.redCount)} valueColor={TESSERA_PDF_COLORS.crimson} isLast />
           </View>
+
+          <View>
+            <View style={styles.sectionHeadingRow}>
+              <Text style={styles.sectionHeading}>Pressão operacional</Text>
+            </View>
+            <LedgerRow label="Demandas em aberto" value={String(brief.totalOpenItems)} />
+            <LedgerRow label="Em atraso" value={String(brief.totalOverdueItems)} valueColor={brief.totalOverdueItems > 0 ? TESSERA_PDF_COLORS.crimson : undefined} />
+            <LedgerRow label="Bloqueadas" value={String(brief.totalBlockedItems)} />
+            <LedgerRow label="Recomendações pendentes" value={String(payload.recommendations.length)} isLast />
+          </View>
+
+          {brief.canShowFinancials && (
+            <View>
+              <View style={styles.sectionHeadingRow}>
+                <Text style={styles.sectionHeading}>Retainers (Liderança)</Text>
+              </View>
+              <LedgerRow label="Receita recorrente (MRR)" value={formatBrl(brief.mrrTotal)} />
+              <LedgerRow label="Custo operacional" value={formatBrl(brief.retainerCostTotal)} />
+              <LedgerRow
+                label="Margem combinada"
+                value={`${Math.round(brief.blendedMarginPct)}%`}
+                valueColor={
+                  brief.blendedMarginPct >= 45
+                    ? TESSERA_PDF_COLORS.emerald
+                    : brief.blendedMarginPct >= 25
+                      ? TESSERA_PDF_COLORS.amber
+                      : TESSERA_PDF_COLORS.crimson
+                }
+                isLast
+              />
+            </View>
+          )}
         </View>
       </View>
-
-      {/* Weekly Pulse Chart when Intelligence is loaded */}
-      {brief.weeklyFlow.length > 0 && (
-        <View style={styles.sectionBlock} wrap={false}>
-          <View style={styles.sectionHeadingRow}>
-            <Text style={styles.sectionHeading}>Pulso Semanal de Entregas &amp; Lead Time</Text>
-            <Text style={styles.sectionMeta}>Ultimas {brief.weeklyFlow.length} semanas</Text>
-          </View>
-          <View style={[styles.card, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }]}>
-            <WeeklyFlowChartSvg points={brief.weeklyFlow} />
-            <View style={{ flex: 1, borderLeftWidth: 0.6, borderLeftColor: TESSERA_PDF_COLORS.hairline, paddingLeft: 10, gap: 6 }}>
-              <View>
-                <Text style={styles.kpiLabel}>Lead Time Mediano (P50)</Text>
-                <Text style={{ fontSize: 12, fontWeight: 700, color: TESSERA_PDF_COLORS.navy }}>
-                  {brief.leadTimeP50Days !== null ? `${brief.leadTimeP50Days} dias` : 'Sem amostra'}
-                </Text>
-              </View>
-              <View>
-                <Text style={styles.kpiLabel}>Lead Time Seguro (P85)</Text>
-                <Text style={{ fontSize: 12, fontWeight: 700, color: TESSERA_PDF_COLORS.bordo }}>
-                  {brief.leadTimeP85Days !== null ? `${brief.leadTimeP85Days} dias` : 'Sem amostra'}
-                </Text>
-              </View>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* Retainers Economics (only when authorized & populated) */}
-      {brief.canShowFinancials && (
-        <View style={styles.sectionBlock} wrap={false}>
-          <View style={styles.sectionHeadingRow}>
-            <Text style={styles.sectionHeading}>Panorama Econômico de Retainers</Text>
-            <Text style={styles.sectionMeta}>Acesso Restrito · Liderança</Text>
-          </View>
-          <View style={styles.kpiRow}>
-            <View style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Receita Recorrente (MRR)</Text>
-              <Text style={styles.kpiValue}>{formatBrl(brief.mrrTotal)}</Text>
-            </View>
-            <View style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Custo Operacional</Text>
-              <Text style={styles.kpiValue}>{formatBrl(brief.retainerCostTotal)}</Text>
-            </View>
-            <View
-              style={[
-                styles.kpiCard,
-                {
-                  borderTopColor:
-                    brief.blendedMarginPct >= 45
-                      ? TESSERA_PDF_COLORS.emerald
-                      : brief.blendedMarginPct >= 25
-                        ? TESSERA_PDF_COLORS.amber
-                        : TESSERA_PDF_COLORS.crimson,
-                },
-              ]}
-            >
-              <Text style={styles.kpiLabel}>Margem Combinada</Text>
-              <Text style={styles.kpiValue}>{Math.round(brief.blendedMarginPct)}%</Text>
-            </View>
-          </View>
-        </View>
-      )}
     </Page>
   );
 }

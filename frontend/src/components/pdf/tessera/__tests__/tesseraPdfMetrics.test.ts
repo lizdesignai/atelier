@@ -6,7 +6,7 @@ import type { OperationalDeskPayload } from '@/lib/tessera/operationalDesk';
 import type { OperationalGovernancePayload } from '@/lib/tessera/operationalGovernance';
 import { DEFAULT_MEMBER_WORK_PROFILE } from '@/lib/tessera/workProfile';
 import OperationalReportPDF from '../../OperationalReportPDF';
-import { buildExecutiveBrief, pdfText } from '../tesseraPdfMetrics';
+import { buildExecutiveBrief, formatStageLabel, pdfText } from '../tesseraPdfMetrics';
 
 function makePayload(overrides: Partial<OperationalDeskPayload> = {}): OperationalDeskPayload {
   return {
@@ -246,9 +246,12 @@ function makeGovernance(): OperationalGovernancePayload {
 }
 
 describe('OperationalReportPDF & tesseraPdfMetrics', () => {
-  it('sanitiza emojis e simbolos Unicode preservando setas legiveis para fontkit', () => {
+  it('sanitiza emojis e simbolos Unicode e normaliza etapas de fluxo', () => {
     expect(pdfText('🚨 Gargalo → Revisão — Urgente…')).toBe('Gargalo -> Revisão - Urgente...');
     expect(pdfText(null, 'Vazio')).toBe('Vazio');
+    expect(formatStageLabel('deliver')).toBe('Entrega');
+    expect(formatStageLabel('develop')).toBe('Desenvolvimento');
+    expect(formatStageLabel('reuniao')).toBe('Reunião');
   });
 
   it('consolida metricas reais sem fabricar numeros quando carteira ou inteligencia estao ausentes', () => {

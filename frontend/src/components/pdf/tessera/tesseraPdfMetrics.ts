@@ -18,6 +18,29 @@ export function pdfText(value: unknown, fallback = ''): string {
   return clean || fallback;
 }
 
+const STAGE_LABEL_MAP: Record<string, string> = {
+  discover: 'Descoberta',
+  descobrir: 'Descoberta',
+  define: 'Direcionamento',
+  develop: 'Desenvolvimento',
+  present: 'Apresentação',
+  refine: 'Refinamento',
+  deliver: 'Entrega',
+  linkpage: 'Linkpage',
+  reuniao: 'Reunião',
+  'reunião': 'Reunião',
+  planning: 'Planejamento',
+  production: 'Produção',
+  review: 'Revisão',
+};
+
+export function formatStageLabel(raw: string | null | undefined): string {
+  const clean = pdfText(raw, '').trim();
+  if (!clean) return 'Fluxo';
+  const mapped = STAGE_LABEL_MAP[clean.toLowerCase()];
+  return mapped || clean;
+}
+
 export function formatMonthYearPtBr(date = new Date()): string {
   const formatted = new Intl.DateTimeFormat('pt-BR', {
     month: 'long',
@@ -112,6 +135,7 @@ export interface ExecutiveBriefSummary {
   mrrTotal: number;
   retainerCostTotal: number;
   blendedMarginPct: number;
+  coverThesis: string;
   highlights: string[];
 }
 
@@ -164,17 +188,25 @@ export function buildExecutiveBrief(
   const retainerCostTotal = intelligence?.retainers.total_cost ?? 0;
   const blendedMarginPct = intelligence?.retainers.blended_margin_pct ?? 0;
 
+  const monthYearLabel = formatMonthYearPtBr(now);
+  const coverThesis =
+    projects.length === 0
+      ? `Leitura operacional de ${monthYearLabel} sem projetos ativos consolidados até a data de emissão.`
+      : intelligence
+        ? `Acompanhamento de ${projects.length} projeto(s) ativo(s) em ${monthYearLabel}, com ${completedMonth} entrega(s) concluída(s) (${onTimePct}% no prazo) e ${criticalAlertsCount} alerta(s) crítico(s) em carteira.`
+        : `Acompanhamento de ${projects.length} projeto(s) ativo(s) em ${monthYearLabel}, com saúde média de ${avgHealthScore}/100, ${totalOpenItems} demanda(s) em aberto e ${criticalAlertsCount} alerta(s) crítico(s).`;
+
   const highlights: string[] = [];
 
   if (projects.length > 0) {
     const attention = yellowCount + redCount;
     highlights.push(
       attention === 0
-        ? `Carteira com ${greenCount} de ${projects.length} projetos em faixa saudavel (score medio ${avgHealthScore}/100).`
-        : `${greenCount} de ${projects.length} projetos operam em faixa saudavel; ${attention} demandam acompanhamento prioritario (score medio ${avgHealthScore}/100).`,
+        ? `Carteira com ${greenCount} de ${projects.length} projetos em faixa saudável (score médio ${avgHealthScore}/100).`
+        : `${greenCount} de ${projects.length} projetos operam em faixa saudável; ${attention} demandam acompanhamento prioritário (score médio ${avgHealthScore}/100).`,
     );
   } else {
-    highlights.push('Nenhum projeto ativo consolidado na carteira atual para pontuacao.');
+    highlights.push('Nenhum projeto ativo consolidado na carteira atual para pontuação.');
   }
 
   const topRisk = [...projects]
@@ -182,36 +214,40 @@ export function buildExecutiveBrief(
     .sort((a, b) => a.health_score - b.health_score)[0];
   if (topRisk) {
     highlights.push(
-      `Foco imediato em ${pdfText(topRisk.title)}: ${topRisk.overdue_items} atrasada(s) e ${topRisk.blocked_items} bloqueada(s) na etapa ${pdfText(topRisk.stage_label)}.`,
+      `Foco imediato em ${pdfText(topRisk.title)}: ${topRisk.overdue_items} atrasada(s) e ${topRisk.blocked_items} bloqueada(s) na etapa ${formatStageLabel(topRisk.stage_label)}.`,
     );
   }
 
   if (team.length > 0) {
     highlights.push(
       overloadedCount > 0
-        ? `Carga semanal media de ${avgUtilizationPct}% (${totalPlannedHours}h de ${totalCapacityHours}h), com ${overloadedCount} membro(s) igual ou acima de 90% da capacidade.`
-        : `Capacidade semanal equilibrada em ${avgUtilizationPct}% (${totalPlannedHours}h alocadas de ${totalCapacityHours}h disponiveis).`,
+        ? `Carga semanal média de ${avgUtilizationPct}% (${totalPlannedHours}h de ${totalCapacityHours}h), com ${overloadedCount} membro(s) igual ou acima de 90% da capacidade.`
+        : `Capacidade semanal equilibrada em ${avgUtilizationPct}% (${totalPlannedHours}h alocadas de ${totalCapacityHours}h disponíveis).`,
     );
   }
 
   if (intelligence) {
     highlights.push(
-      `Ritmo mensal de ${completedMonth} entrega(s) concluidas com ${onTimePct}% de cumprimento de prazo e ${reworkCount} ocorrencia(s) de retrabalho.`,
+      `Ritmo mensal de ${completedMonth} entrega(s) concluídas com ${onTimePct}% de cumprimento de prazo e ${reworkCount} ocorrência(s) de retrabalho.`,
     );
   }
 
   if (payload.recommendations.length > 0 || criticalAlertsCount > 0) {
     highlights.push(
-      `${criticalAlertsCount} alerta(s) critico(s) ativos e ${payload.recommendations.length} sugestao(oes) de realocacao aguardando validacao humana.`,
+      `${criticalAlertsCount} alerta(s) crítico(s) ativos e ${payload.recommendations.length} sugestão(ões) de realocação aguardando validação humana.`,
     );
-  } else if (forecast?.status === 'published' && governance?.acceptance.acceptance_rate_pct !== null && governance?.acceptance.acceptance_rate_pct !== undefined) {
+  } else if (
+    forecast?.status === 'published' &&
+    governance?.acceptance.acceptance_rate_pct !== null &&
+    governance?.acceptance.acceptance_rate_pct !== undefined
+  ) {
     highlights.push(
-      `Modelo preditivo publicado com taxa historica de aceitacao das recomendacoes em ${governance.acceptance.acceptance_rate_pct}%.`,
+      `Modelo preditivo publicado com taxa histórica de aceitação das recomendações em ${governance.acceptance.acceptance_rate_pct}%.`,
     );
   }
 
   return {
-    monthYearLabel: formatMonthYearPtBr(now),
+    monthYearLabel,
     generatedAtLabel: formatDateTimePtBr(now),
     editionCode: formatDocEditionCode(now),
     totalProjects: projects.length,
@@ -239,6 +275,7 @@ export function buildExecutiveBrief(
     mrrTotal,
     retainerCostTotal,
     blendedMarginPct,
+    coverThesis,
     highlights: highlights.slice(0, 5),
   };
 }
