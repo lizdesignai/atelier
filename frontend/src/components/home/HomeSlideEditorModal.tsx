@@ -1,15 +1,18 @@
 // src/components/home/HomeSlideEditorModal.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { HomeSlideItem } from '@/lib/home/types';
 import { HomeSlideListPanel } from './HomeSlideListPanel';
 import { HomeSlideFormFields, type SlideFormValues } from './HomeSlideFormFields';
+import { HomeSlideLivePreview } from './HomeSlideLivePreview';
 
 interface HomeSlideEditorModalProps {
   slides: HomeSlideItem[];
+  viewerName?: string;
+  viewerAvatar?: string | null;
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 }
@@ -19,7 +22,7 @@ const INITIAL_VALUES: SlideFormValues = {
   subtitle: '',
   eyebrow: 'Direção',
   mediaUrl: '',
-  mediaFit: 'contain',
+  mediaFit: 'cover',
   accentTone: 'navy',
   ctaLabel: '',
   ctaHref: '',
@@ -29,6 +32,8 @@ const INITIAL_VALUES: SlideFormValues = {
 
 export function HomeSlideEditorModal({
   slides,
+  viewerName = 'Direção Studio Veronna',
+  viewerAvatar = null,
   onClose,
   onSaved,
 }: HomeSlideEditorModalProps) {
@@ -37,6 +42,14 @@ export function HomeSlideEditorModal({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -75,7 +88,7 @@ export function HomeSlideEditorModal({
       if (!res.ok || !json?.data?.publicUrl) {
         throw new Error(json?.error?.message || 'Falha ao enviar imagem.');
       }
-      setValues(prev => ({ ...prev, mediaUrl: String(json.data.publicUrl) }));
+      setValues((prev) => ({ ...prev, mediaUrl: String(json.data.publicUrl) }));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Erro no upload.');
     } finally {
@@ -86,7 +99,7 @@ export function HomeSlideEditorModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!values.title.trim()) {
-      setErrorMsg('Informe um título para o card.');
+      setErrorMsg('Informe a manchete do aviso.');
       return;
     }
     setSaving(true);
@@ -112,7 +125,7 @@ export function HomeSlideEditorModal({
         body: JSON.stringify(payload),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json?.error || 'Falha ao salvar card.');
+      if (!res.ok) throw new Error(json?.error || 'Falha ao salvar aviso.');
       await onSaved();
       resetForm();
     } catch (err) {
@@ -142,23 +155,30 @@ export function HomeSlideEditorModal({
   if (typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[10000] bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="tess-solid w-full max-w-4xl max-h-[88vh] rounded-[1.75rem] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-atelier-grafite)]/10">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-[10000] bg-black/55 backdrop-blur-md flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="tess-solid w-full max-w-5xl max-h-[88vh] rounded-[2rem] flex flex-col overflow-hidden shadow-[0_32px_90px_rgba(6,13,24,0.45)] border border-[var(--color-atelier-grafite)]/15"
+      >
+        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--color-atelier-grafite)]/10">
           <div>
-            <h2 className="font-elegant text-xl text-[var(--color-atelier-grafite)]">
-              Curadoria do Deck Editorial
+            <h2 className="font-elegant text-2xl leading-none text-[var(--color-atelier-grafite)]">
+              Avisos da Direção
             </h2>
-            <p className="text-[11px] text-[var(--color-atelier-grafite)]/60">
-              Cards personalizados convivem com as últimas entregas de design aprovadas.
+            <p className="text-[11.5px] text-[var(--color-atelier-grafite)]/65 mt-1">
+              Publique comunicados ou artes verticais para toda a equipe acompanhar nos Stories.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-[var(--color-atelier-grafite)]/[0.08] cursor-pointer"
+            aria-label="Fechar"
+            className="p-2 rounded-full hover:bg-[var(--color-atelier-grafite)]/[0.08] transition cursor-pointer"
           >
-            <X size={16} />
+            <X size={17} />
           </button>
         </div>
 
@@ -172,37 +192,48 @@ export function HomeSlideEditorModal({
             onDelete={handleDelete}
           />
 
-          <form onSubmit={handleSubmit} className="md:col-span-7 p-5 overflow-y-auto custom-scrollbar space-y-3">
-            {errorMsg && (
-              <div className="text-xs px-3 py-2 rounded-xl bg-[var(--tess-danger)]/10 text-[var(--tess-danger)]">
-                {errorMsg}
-              </div>
-            )}
+          <form
+            onSubmit={handleSubmit}
+            className="md:col-span-8 lg:col-span-5 p-5 overflow-y-auto custom-scrollbar flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-3.5">
+              {errorMsg && (
+                <div className="text-xs px-3.5 py-2.5 rounded-2xl bg-[var(--tess-danger)]/10 text-[var(--tess-danger)] border border-[var(--tess-danger)]/20">
+                  {errorMsg}
+                </div>
+              )}
 
-            <HomeSlideFormFields
-              values={values}
-              uploading={uploading}
-              onChange={patch => setValues(prev => ({ ...prev, ...patch }))}
-              onUpload={handleUploadImage}
-            />
+              <HomeSlideFormFields
+                values={values}
+                uploading={uploading}
+                onChange={(patch) => setValues((prev) => ({ ...prev, ...patch }))}
+                onUpload={handleUploadImage}
+              />
+            </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--color-atelier-grafite)]/10">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--color-atelier-grafite)]/10">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-1.5 rounded-full text-xs font-medium hover:bg-[var(--color-atelier-grafite)]/[0.08] cursor-pointer"
+                className="px-4 py-2 rounded-full text-xs font-medium hover:bg-[var(--color-atelier-grafite)]/[0.08] transition cursor-pointer"
               >
-                Fechar
+                Cancelar
               </button>
               <button
                 type="submit"
-                disabled={saving}
-                className="px-5 py-1.5 rounded-full text-xs font-semibold bg-[var(--tess-accent)] text-[var(--tess-on-accent)] hover:bg-[var(--tess-accent-hover)] disabled:opacity-50 cursor-pointer"
+                disabled={saving || uploading}
+                className="px-5 py-2 rounded-full text-xs font-semibold bg-[var(--tess-accent)] text-[var(--tess-on-accent)] hover:bg-[var(--tess-accent-hover)] disabled:opacity-50 transition cursor-pointer"
               >
-                {saving ? 'Salvando...' : editingId ? 'Atualizar Card' : 'Publicar no Deck'}
+                {saving ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Publicar aviso'}
               </button>
             </div>
           </form>
+
+          <HomeSlideLivePreview
+            values={values}
+            viewerName={viewerName}
+            viewerAvatar={viewerAvatar}
+          />
         </div>
       </div>
     </div>,

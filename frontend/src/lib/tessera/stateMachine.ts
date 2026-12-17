@@ -27,14 +27,20 @@ export function validateTransition(
     hasDeliverable?: boolean;
     hasOwner?: boolean;
     isClientProduct?: boolean;
+    allowManagerDirectComplete?: boolean;
   } = {}
 ): TransitionValidation {
   if (currentStatus === targetStatus) {
     return { allowed: true };
   }
 
+  const isManagerDirectComplete =
+    Boolean(context.allowManagerDirectComplete) &&
+    targetStatus === 'done' &&
+    (currentStatus === 'inbox' || currentStatus === 'ready');
+
   const validTargets = ALLOWED_TRANSITIONS[currentStatus] || [];
-  if (!validTargets.includes(targetStatus)) {
+  if (!validTargets.includes(targetStatus) && !isManagerDirectComplete) {
     return {
       allowed: false,
       reason: `Transição inválida de '${currentStatus}' para '${targetStatus}'.`

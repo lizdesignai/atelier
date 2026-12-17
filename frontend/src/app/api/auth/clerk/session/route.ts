@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { generateToken, COOKIE_NAME, getSessionCookieOptions } from '@/lib/auth';
 import { isClerkClientAuthEnabled } from '@/lib/featureFlags';
+import { classifyAuthError } from '@/lib/identity/authDiagnostics';
+import {
+  checkJwtSecretReadiness,
+  logAuthEnvMisconfigurationOnce,
+} from '@/lib/identity/clerkOriginGuard';
 import { resolveClerkPrincipal } from '@/lib/identity/principal';
 import { resolvePostLoginDestination } from '@/lib/productHelper';
 import { getDb } from '@/lib/db';
@@ -15,9 +20,10 @@ export async function POST() {
     return await handlePost();
   } catch (error) {
     console.error('[auth/clerk/session] falha inesperada:', error);
+    const diag = classifyAuthError(error);
     return NextResponse.json(
-      { error: 'Erro interno ao preparar sua sessão. Tente novamente.' },
-      { status: 500 }
+      { error: diag.publicMessage, code: diag.code },
+      { status: diag.status }
     );
   }
 }
@@ -27,9 +33,44 @@ async function handlePost() {
     return NextResponse.json({ error: 'Acesso Clerk ainda não está habilitado.' }, { status: 404 });
   }
 
+  const jwtReadiness = checkJwtSecretReadiness();
+  if (!jwtReadiness.ready) {
+    logAuthEnvMisconfigurationOnce('api/auth/clerk/session', { reason: jwtReadiness.reason });
+    return NextResponse.json(
+      {
+        error: 'Serviço de autenticação temporariamente indisponível. Tente novamente em instantes.',
+        code: jwtReadiness.reason,
+      },
+      { status: 503 }
+    );
+  }
+
   const resolution = await resolveClerkPrincipal();
   if (!resolution) {
-    return NextResponse.json({ error: 'Sessão Clerk não encontrada.' }, { status: 401 });
+    return NextResponse.json(
+      { error: 'Sessão Clerk não encontrada.', code: 'clerk_session_missing' },
+      { status: 401 }
+    );
+  }
+  if (resolution.kind === 'misconfigured') {
+    return NextResponse.json(
+      {
+        error: 'Serviço de autenticação temporariamente indisponível. Tente novamente em instantes.',
+        code: resolution.reason,
+      },
+      { status: 503 }
+    );
+  }
+  if (resolution.kind === 'stale_session') {
+    const staleRes = NextResponse.json(
+      {
+        error: 'Sua sessão anterior expirou. Entre novamente.',
+        code: 'clerk_session_stale',
+      },
+      { status: 401 }
+    );
+    staleRes.cookies.set(COOKIE_NAME, '', { maxAge: 0, path: '/' });
+    return staleRes;
   }
   if (resolution.kind === 'link_required') {
     return NextResponse.json(

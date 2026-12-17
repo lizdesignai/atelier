@@ -2,24 +2,24 @@
 <!-- Teto rigoroso: 70 linhas | Sem elogios vazios; calibrado por @project-pulse -->
 
 ## 1. Coerencia Produto x Codigo
-- **Recuperacao estrutural de Auth e Sintonia:** os dois bloqueios mais graves da operacao (staff caindo como `client` por duplicacao de perfil entre instancias Clerk e `/admin/fio` quebrando em 500 por falta de indice unico em `channel_reads`) foram resolvidos na raiz com travas no banco (`020` e `021`), testes automatizados e build verde.
-- **Alinhamento de marca no comprovante e no Sintonia:** o comprovante PNG agora carrega a identidade real (`Studio Veronna` + simbolo oficial + foto do colaborador) e o Sintonia abandonou o visual generico light-only (`bg-white`/`gray-*`) para operar em triple-theme no-scroll.
+- **Salto real de identidade vs risco de entrega em lote:** Home v2, QG da Liziane v2, finalizacao de projetos no Analytics e blindagem Auth elevaram muito a coerencia editorial do Atelier, mas todo esse volume (~67 arquivos modificados + novos modulos + migration `022`) esta acumulado sem commit na working tree local — quanto maior o lote nao publicado, maior o risco de regressao no deploy.
+- **Pulso Instagram saneado e ocultado:** toda fabricacao de dados (`views = likes * 8.4`, insights prontos, handles de login) foi removida e a aba ocultada em `QgMasthead.tsx`; se reativada no futuro, lembrar que 52 posts antigos no Neon ainda tem URLs expiradas da CDN Meta e exigem 1 clique em "Sincronizar Apify" para gravacao permanente em `storage_objects`.
 
 ## 2. Hotspots, Pontos Cegos & Riscos Silenciosos
-- **Residuo silencioso do cliente Supabase no chrome global:** o badge do Sintonia em `InstagramClientNavPill` ja foi migrado para Neon, mas `DailyJamDropdown.tsx` (aberto pelo `AppHeader`) e `AppSidebar.tsx` ainda referenciam o cliente `supabase` legado — gerando dissonancia entre o Daily Jam do topo e o do `/admin/fio`.
-- **Validacao visual zero em navegador nesta sessao:** tanto o novo comprovante PNG quanto o layout completo do `/admin/fio` nos 3 temas (`Light | Dark | Veronna`) e no mobile foram validados por testes unitarios/build, nao por olho humano em `localhost:3001`.
-- **Lacuna funcional na Agenda de Captacao:** eventos de captacao coletiva ainda nao bloqueiam o intervalo para pedidos individuais, e os horarios individuais ainda consultam disponibilidade do estudio sem cruzar conflitos por colaborador especifico.
-- **Crescimento acima de 300L (ADR-01):** `lib/sintonia/server.ts` (419L), `SintoniaMessageList.tsx` (340L), `useSintoniaState.ts` (331L) e `api/sintonia/route.ts` (323L) passaram ligeiramente do teto alvo, somando-se aos 3 modulos do Tessera (`MemberWorkProfileModal`, `CommandCenterView`, `ProductivityTimesheetTab`).
-- **Ambiente Clerk ainda em chaves `dev` + Google Calendar pendente:** enquanto `pk_test`/`sk_test` estiverem em uso ou coexistirem com producao no mesmo banco Neon, o revinculo automatico (`020` + `principal.ts`) segura a `role`, mas o branding OAuth e a agenda central do Google continuam pendentes para producao real.
+- **Migration `022_booking_tessera_sync.sql` ainda pendente no banco de producao:** se o codigo subir para Vercel antes de rodar a migration `022` no Neon de producao, o sync Agenda <-> Tessera pode falhar nas colunas/indices novos.
+- **Confirmacao pendente das envs de producao na Vercel:** o codigo agora falha de forma explicita (`503` com codigo `key_mode_mismatch` / `jwt_secret_missing`) em vez de estourar `500` cego, mas o ambiente `atelier.studioveronna.com.br` ainda precisa ter `CLERK_SECRET_KEY` (`sk_live_`) e `JWT_SECRET` confirmados apos o deploy.
+- **Crescimento silencioso acima de 300L na Home e Sintonia:** `homeAggregator.ts` e `homeQueries.ts` cresceram durante as iteracoes rapidas da Home, somando-se aos 7 modulos >300L em Sintonia/Tessera.
+- **Lacuna de overbooking na Agenda + Supabase legado no chrome:** captacao coletiva ainda nao bloqueia horarios individuais nem conflitos por colaborador; `DailyJamDropdown.tsx` e `AppSidebar.tsx` ainda carregam referencia ao cliente `supabase` legado.
+- **Codigo preservado mas inativo do Pulso:** `useQgWorkspace.ts` ainda instancia `useQgInstagramPulse(activeView)` (que e lazy e nao faz fetch porque `activeView` nunca entra em `'instagram'`), o que e seguro hoje mas vira codigo morto se a aba ficar oculta permanentemente.
 
 ## 3. Trade-offs & Dissonancias Abertas
-- `Sintonia` usa polling leve de 6s (pausado quando a aba fica oculta) + `BroadcastChannel` em vez de WebSockets/SSE para evitar custo de infraestrutura extra no Vercel/Neon; suficiente para o tamanho atual da equipe, mas exigira SSE/realtime dedicado se a operacao escalar em concorrencia.
-- `resolveAvatarDataUri` em `receipt.tsx` embute fotos originais de `storage_objects` (ate ~2,3 MB em PNG) em base64 no Satori; funciona bem hoje, mas fotos muito pesadas aumentam latencia de renderizacao do comprovante (~500ms-1s).
+- Manter os arquivos de Pulso Instagram (`lib/instagram/studioPulse*`, `QgProductivityView.tsx`) no repositorio preserva reativacao rapida sem retrabalho, mas exige decisao explicita em 1-2 sprints: reativar com Apify rodando ou arquivar/remover.
+- `Sintonia` opera com polling leve de 6s (pausado em aba oculta) + `BroadcastChannel` para evitar custo de WebSockets/SSE; revisitar se concorrencia crescer.
 
 ## 4. Top 3 Alavancas 80/20
-1. **Validar em `localhost:3001` (`/admin/fio`, login staff e comprovante PNG) e fatiar os 3 commits atomicos (`auth`, `receipt`, `sintonia`) + `@release-audit` + `git push`:** garante que a operacao volte a rodar segura em producao.
-2. **Fechar as 2 lacunas reais da Agenda (bloqueio de horario da coletiva + conflito por colaborador + credenciais Google Calendar):** elimina risco de overbooking real quando clientes agendarem.
-3. **Desligar o `DailyJamDropdown` do Supabase legado (apontando para `/api/sintonia`) e checar se existem outras chamadas mortas a `supabase.` no chrome global.**
+1. **Fechar o release com disciplina (`@release-audit` -> migration `022` -> commit/push -> smoke test em producao):** destrava valor real imediatamente e reduz o risco de um diff gigante local.
+2. **Fechar anti-overbooking na Agenda + Google Calendar:** bloqueio de janelas coletivas vs individuais e disponibilidade real por colaborador antes de escalar captacoes.
+3. **Desligar `DailyJamDropdown.tsx` do Supabase legado (apontando para `/api/sintonia`) e fatiar `homeAggregator.ts` / `homeQueries.ts` para voltar ao teto de 300L.**
 
 ## 5. Pulso Atual
-- **Saude de Build/Testes:** `verify-fast` **VERDE (`123,9s`)**; Vitest focal (`sintonia` + `identity` + `bookings`) **7/7 arquivos / 40/40 testes PASS**; Neon sem duplicatas em `profiles` (`020`) nem `channel_reads` (`021`).
+- **Saude:** codigo local validado com Vitest **70/70 arquivos (392/392 testes PASS)** e `verify-fast` **VERDE (`78,6s`)**; **pendente commit/push, aplicacao da migration `022` e validacao de envs/login em producao**.

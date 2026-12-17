@@ -3,7 +3,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { broadcastOpsSync, useOpsRealtimeSync } from '@/lib/ops/opsBroadcast';
-import { buildUnifiedWallet, isIdvProject } from './analyticsGrouping';
+import { buildFinalizedWallet, buildUnifiedWallet, isIdvProject } from './analyticsGrouping';
+import {
+  buildWorkItemCreatePayload,
+  completeAnalyticsWorkItem,
+  finalizeProjectRequest,
+  reactivateProjectRequest,
+} from './projectLifecycleActions';
 import type {
   AnalyticsLiveDigest,
   AnalyticsOperationalPayload,
@@ -23,6 +29,7 @@ export function useAnalyticsHub() {
   const [selectedEntityKind, setSelectedEntityKind] = useState<'project' | 'agency'>('project');
   const [selectedSubclientId, setSelectedSubclientId] = useState<string>('');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [walletMode, setWalletMode] = useState<'active' | 'finalized'>('active');
 
   const [isBulkMode, setIsBulkMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -109,19 +116,26 @@ export function useAnalyticsHub() {
     return buildUnifiedWallet(payload.projects, payload.agencies, payload.workItems);
   }, [payload]);
 
+  const finalizedWallet: WalletEntity[] = useMemo(() => {
+    if (!payload?.finalizedProjects) return [];
+    return buildFinalizedWallet(payload.finalizedProjects);
+  }, [payload]);
+
+  const activeWallet = walletMode === 'finalized' ? finalizedWallet : wallet;
+
   useEffect(() => {
-    if (!wallet.length) return;
-    const exists = wallet.some(w => w.id === selectedEntityId && w.kind === selectedEntityKind);
+    if (!activeWallet.length) return;
+    const exists = activeWallet.some(w => w.id === selectedEntityId && w.kind === selectedEntityKind);
     if (!exists) {
-      setSelectedEntityId(wallet[0].id);
-      setSelectedEntityKind(wallet[0].kind);
+      setSelectedEntityId(activeWallet[0].id);
+      setSelectedEntityKind(activeWallet[0].kind);
       setSelectedSubclientId('');
     }
-  }, [wallet, selectedEntityId, selectedEntityKind]);
+  }, [activeWallet, selectedEntityId, selectedEntityKind]);
 
   const selectedEntity = useMemo(
-    () => wallet.find(w => w.id === selectedEntityId && w.kind === selectedEntityKind) || null,
-    [wallet, selectedEntityId, selectedEntityKind],
+    () => activeWallet.find(w => w.id === selectedEntityId && w.kind === selectedEntityKind) || null,
+    [activeWallet, selectedEntityId, selectedEntityKind],
   );
 
   const selectEntity = useCallback((id: string, kind: 'project' | 'agency') => {
@@ -137,49 +151,31 @@ export function useAnalyticsHub() {
   const completeWorkItem = useCallback(
     async (itemId: string) => {
       try {
-        const res = await fetch(`/api/tessera/work-items/${itemId}/transition`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ to_status: 'done', reason: 'Concluído via Analytics' }),
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Não foi possível concluir a demanda.');
-        notify('ok', 'Demanda marcada como entregue.');
+        const item = payload?.workItems.find(w => w.id === itemId);
+        const result = await completeAnalyticsWorkItem(itemId, item);
+        if ('error' in result) {
+          notify('err', result.error);
+          if (result.openDrawer) setSelectedItemId(itemId);
+          return;
+        }
+        notify('ok', result.message);
         broadcastOpsSync('analytics', 'item_complete');
         await loadOperational(true);
       } catch (err: any) {
-        notify('err', err.message);
+        notify('err', err?.message || 'Não foi possível concluir a demanda.');
       }
     },
-    [loadOperational, notify],
+    [loadOperational, notify, payload?.workItems],
   );
 
   const createWorkItem = useCallback(
     async (sub: ComposerSubmission) => {
       setIsMutating(true);
       try {
-        const meta: Record<string, string> = { source_origin: `analytics:${sub.mode}` };
-        if (sub.meetingLink?.trim()) meta.meeting_link = sub.meetingLink.trim();
-        if (sub.location?.trim()) meta.location = sub.location.trim();
-
         const res = await fetch('/api/tessera/work-items', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: sub.title.trim(),
-            type: sub.mode === 'meeting' ? 'reuniao' : sub.mode === 'shooting' ? 'captacao' : sub.type,
-            priority: sub.priority,
-            owner_id: sub.ownerId || null,
-            project_id: sub.targetKind === 'project' ? sub.projectId || null : null,
-            agency_id: sub.targetKind === 'agency' ? sub.agencyId || null : null,
-            subclient_id: sub.targetKind === 'agency' ? sub.subclientId || null : null,
-            due_at: sub.dueAt ? new Date(`${sub.dueAt}T18:00:00Z`).toISOString() : null,
-            estimate_minutes: sub.estimateMinutes || 60,
-            description: sub.description.trim() || null,
-            caption: sub.caption?.trim() || undefined,
-            deliverables: sub.deliverables,
-            metadata: meta,
-          }),
+          body: JSON.stringify(buildWorkItemCreatePayload(sub)),
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Erro ao criar demanda.');
@@ -277,32 +273,55 @@ export function useAnalyticsHub() {
     [loadOperational, notify],
   );
 
+  const finalizeProject = useCallback(
+    async (entity: WalletEntity) => {
+      if (entity.kind !== 'project') return false;
+      setIsMutating(true);
+      try {
+        await finalizeProjectRequest(entity.id);
+        notify('ok', `Projeto "${entity.name}" finalizado. O cliente permanece salvo na base.`);
+        broadcastOpsSync('analytics', 'project_closed');
+        await loadOperational(true);
+        return true;
+      } catch (err: any) {
+        notify('err', err.message || 'Não foi possível finalizar o projeto.');
+        return false;
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [loadOperational, notify],
+  );
+
+  const reactivateProject = useCallback(
+    async (entity: WalletEntity) => {
+      if (entity.kind !== 'project') return false;
+      setIsMutating(true);
+      try {
+        await reactivateProjectRequest(entity.id);
+        notify('ok', `Projeto "${entity.name}" reativado na carteira do Atelier.`);
+        broadcastOpsSync('analytics', 'project_reactivated');
+        setWalletMode('active');
+        await loadOperational(true);
+        return true;
+      } catch (err: any) {
+        notify('err', err.message || 'Não foi possível reativar o projeto.');
+        return false;
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [loadOperational, notify],
+  );
+
   return {
-    payload,
-    liveSessions,
-    wallet,
-    selectedEntity,
-    selectedEntityId,
-    selectedEntityKind,
-    selectedSubclientId,
-    setSelectedSubclientId,
-    selectEntity,
-    selectedItemId,
-    setSelectedItemId,
-    isLoading,
-    isMutating,
-    banner,
-    notify,
-    isBulkMode,
-    setIsBulkMode,
-    selectedIds,
-    setSelectedIds,
-    toggleSelectId,
-    loadOperational,
-    completeWorkItem,
-    createWorkItem,
-    runBulkAction,
-    runAutoDeploy,
-    runMetaMutation,
+    payload, liveSessions, wallet, finalizedWallet, activeWallet,
+    walletMode, setWalletMode, selectedEntity, selectedEntityId,
+    selectedEntityKind, selectedSubclientId, setSelectedSubclientId,
+    selectEntity, selectedItemId, setSelectedItemId, isLoading,
+    isMutating, banner, notify, isBulkMode, setIsBulkMode,
+    selectedIds, setSelectedIds, toggleSelectId, loadOperational,
+    completeWorkItem, createWorkItem, runBulkAction, runAutoDeploy,
+    runMetaMutation, finalizeProject, reactivateProject,
   };
 }

@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db';
+import { toIsoDateOnly, toSafeIsoTimestamp } from '@/lib/dateInput';
 import { listAdhocDemands } from './adhocDemandService';
 import { syncAutoClientTags } from './clientAutoTags';
 import {
@@ -399,7 +400,7 @@ export async function getClientDossier(clientId: string, period: CrmPeriod = 'mo
         ? String((projectsRows as any[]).find(p => p.contract_url)?.contract_url)
         : null,
       primaryProjectId: (projectsRows as any[])[0]?.id ? String((projectsRows as any[])[0].id) : null,
-      createdAt: new Date(profile.created_at).toISOString(),
+      createdAt: toSafeIsoTimestamp(profile.created_at) ?? new Date().toISOString(),
     },
     tags: tagsMap.get(clientId) || [],
     allTags,
@@ -430,8 +431,8 @@ export async function getClientDossier(clientId: string, period: CrmPeriod = 'mo
           id: String(cycleRow.id),
           projectId: String(cycleRow.project_id),
           cycleNumber: Number(cycleRow.cycle_number || 1),
-          periodStart: String(cycleRow.period_start).slice(0, 10),
-          periodEnd: String(cycleRow.period_end).slice(0, 10),
+          periodStart: toIsoDateOnly(cycleRow.period_start) ?? '',
+          periodEnd: toIsoDateOnly(cycleRow.period_end) ?? '',
           objective: cycleRow.objective ? String(cycleRow.objective) : null,
         }
       : null,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockAuth,
@@ -35,6 +35,7 @@ vi.mock('@/lib/auth', () => ({
 
 import { resolveClerkPrincipal } from '../principal';
 import { POST as clerkSessionPost } from '@/app/api/auth/clerk/session/route';
+import { GET as authMeGet } from '@/app/api/auth/me/route';
 
 interface SqlRecord {
   query: string;
@@ -78,10 +79,31 @@ function makeClerkUser(opts: {
 }
 
 describe('identity/principal + /api/auth/clerk/session', () => {
+  const originalEnv = {
+    JWT_SECRET: process.env.JWT_SECRET,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.JWT_SECRET = 'test-jwt-secret-atelier-2026';
+    delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+    delete process.env.CLERK_SECRET_KEY;
     mockGenerateToken.mockResolvedValue('jwt_atelier_test');
     mockCookies.mockResolvedValue({ get: () => undefined });
+  });
+
+  afterEach(() => {
+    if (originalEnv.JWT_SECRET === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = originalEnv.JWT_SECRET;
+    if (originalEnv.SUPABASE_SERVICE_ROLE_KEY === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = originalEnv.SUPABASE_SERVICE_ROLE_KEY;
+    if (originalEnv.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY === undefined) delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+    else process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = originalEnv.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+    if (originalEnv.CLERK_SECRET_KEY === undefined) delete process.env.CLERK_SECRET_KEY;
+    else process.env.CLERK_SECRET_KEY = originalEnv.CLERK_SECRET_KEY;
   });
 
   it('vincula conta existente (colaborador/gestor/admin/contador) preservando role e foto/nome do Atelier', async () => {
@@ -311,5 +333,144 @@ describe('identity/principal + /api/auth/clerk/session', () => {
     expect(json.productType).toBe(expectedType);
     expect(json.hasActiveProduct).toBe(hasProduct);
     expect(res.cookies.get('atelier_session')?.value).toBe('jwt_atelier_test');
+  });
+
+  it('recupera de race condition 23505 no INSERT INTO profiles paralelo via re-select idempotente', async () => {
+    mockAuth.mockResolvedValue({ userId: 'user_race_ins' });
+    mockCurrentUser.mockResolvedValue(
+      makeClerkUser({ id: 'user_race_ins', email: 'race@atelier.com' })
+    );
+
+    let insertAttempted = false;
+    const winner = {
+      id: 'prof_race_1',
+      email: 'race@atelier.com',
+      nome: 'Carla Silva',
+      avatar_url: 'https://img.clerk.com/avatar.jpg',
+      role: 'client',
+    };
+
+    const { fn } = makeSql((query) => {
+      if (query.includes('WHERE clerk_user_id =')) {
+        return insertAttempted ? [winner] : [];
+      }
+      if (query.includes('WHERE LOWER(TRIM(email)) = ANY')) return [];
+      if (query.includes('INSERT INTO profiles')) {
+        insertAttempted = true;
+        throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+      }
+      if (query.includes('FROM profiles WHERE id =')) return [winner];
+      return [];
+    });
+    mockGetDb.mockReturnValue(fn);
+
+    const res = await clerkSessionPost();
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.user.id).toBe('prof_race_1');
+  });
+
+  it('recupera de race condition 23505 no UPDATE profiles SET clerk_user_id paralelo', async () => {
+    mockAuth.mockResolvedValue({ userId: 'user_race_upd' });
+    mockCurrentUser.mockResolvedValue(
+      makeClerkUser({ id: 'user_race_upd', email: 'staff@atelier.com' })
+    );
+
+    let updateAttempted = false;
+    const legacy = {
+      id: 'prof_staff_race',
+      email: 'staff@atelier.com',
+      nome: 'Ana Staff',
+      avatar_url: '/a.png',
+      role: 'gestor',
+      clerk_user_id: null,
+    };
+
+    const { fn } = makeSql((query) => {
+      if (query.includes('WHERE clerk_user_id =')) {
+        return updateAttempted ? [legacy] : [];
+      }
+      if (query.includes('WHERE LOWER(TRIM(email)) = ANY')) return [legacy];
+      if (query.includes('UPDATE profiles SET clerk_user_id =')) {
+        updateAttempted = true;
+        throw Object.assign(new Error('duplicate key value'), { code: '23505' });
+      }
+      if (query.includes('FROM profiles WHERE id =')) return [legacy];
+      return [];
+    });
+    mockGetDb.mockReturnValue(fn);
+
+    const res = await clerkSessionPost();
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.user.role).toBe('gestor');
+  });
+
+  it('trata sessao Clerk obsoleta (404/null) sem 500 e limpa cookie com code clerk_session_stale', async () => {
+    mockAuth.mockResolvedValue({ userId: 'user_orphan' });
+    mockCurrentUser.mockResolvedValue(null);
+
+    const resNull = await clerkSessionPost();
+    expect(resNull.status).toBe(401);
+    expect((await resNull.json()).code).toBe('clerk_session_stale');
+    expect(resNull.cookies.get('atelier_session')?.value).toBe('');
+
+    mockCurrentUser.mockRejectedValue({
+      status: 404,
+      errors: [{ code: 'resource_not_found' }],
+    });
+    const resErr = await clerkSessionPost();
+    expect(resErr.status).toBe(401);
+    expect((await resErr.json()).code).toBe('clerk_session_stale');
+  });
+
+  it('retorna 503 key_mode_mismatch quando pk_live_ diverge de sk_test_', async () => {
+    const livePk = `pk_live_${Buffer.from('clerk.studioveronna.com.br$', 'utf8').toString('base64')}`;
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = livePk;
+    process.env.CLERK_SECRET_KEY = 'sk_test_wrong_env';
+
+    const res = await clerkSessionPost();
+    expect(res.status).toBe(503);
+    expect((await res.json()).code).toBe('key_mode_mismatch');
+    expect(mockAuth).not.toHaveBeenCalled();
+  });
+
+  it('retorna 503 jwt_secret_missing quando JWT_SECRET esta ausente', async () => {
+    delete process.env.JWT_SECRET;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    const res = await clerkSessionPost();
+    expect(res.status).toBe(503);
+    expect((await res.json()).code).toBe('jwt_secret_missing');
+  });
+
+  it('GET /api/auth/me trata stale_session como 200 authenticated=false, protege JWT_SECRET (503) e oculta erro SQL no 500', async () => {
+    mockAuth.mockResolvedValue({ userId: 'user_orphan' });
+    mockCurrentUser.mockResolvedValue(null);
+    const staleMe = await authMeGet();
+    expect(staleMe.status).toBe(200);
+    expect(await staleMe.json()).toMatchObject({
+      authenticated: false,
+      code: 'clerk_session_stale',
+    });
+
+    delete process.env.JWT_SECRET;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    mockCookies.mockResolvedValue({ get: () => ({ value: 'some.jwt.token' }) });
+    const noJwtMe = await authMeGet();
+    expect(noJwtMe.status).toBe(503);
+    expect((await noJwtMe.json()).code).toBe('jwt_secret_missing');
+
+    process.env.JWT_SECRET = 'test-jwt-secret-atelier-2026';
+    mockCookies.mockResolvedValue({ get: () => ({ value: 'valid.jwt' }) });
+    mockVerifyToken.mockResolvedValue({ type: 'session', sub: 'p1', role: 'admin', email: 'a@b.com' });
+    mockGetDb.mockImplementation(() => {
+      throw new Error('relation "secret_table" does not exist');
+    });
+    const errMe = await authMeGet();
+    expect(errMe.status).toBe(500);
+    const errBody = await errMe.json();
+    expect(errBody.code).toBe('auth_internal_error');
+    expect(errBody.error).not.toContain('secret_table');
   });
 });

@@ -3,11 +3,13 @@
 
 import React, { createContext, useContext } from 'react';
 import { ClerkProvider, useClerk } from '@clerk/nextjs';
+import type { ClerkServerReadinessReason } from '@/lib/identity/clerkOriginGuard';
 
 export interface SafeClerkContextValue {
   enabled: boolean;
   expectedDomain: string | null;
   actualHost: string | null;
+  disabledReason: ClerkServerReadinessReason | null;
   signOut: () => Promise<void>;
 }
 
@@ -15,6 +17,7 @@ const SafeClerkContext = createContext<SafeClerkContextValue>({
   enabled: false,
   expectedDomain: null,
   actualHost: null,
+  disabledReason: null,
   signOut: async () => {},
 });
 
@@ -25,10 +28,12 @@ export function useSafeClerk(): SafeClerkContextValue {
 function ClerkSignOutBridge({
   expectedDomain,
   actualHost,
+  disabledReason,
   children,
 }: {
   expectedDomain: string | null;
   actualHost: string | null;
+  disabledReason: ClerkServerReadinessReason | null;
   children: React.ReactNode;
 }) {
   const clerk = useClerk();
@@ -39,6 +44,7 @@ function ClerkSignOutBridge({
         enabled: true,
         expectedDomain,
         actualHost,
+        disabledReason,
         signOut: async () => {
           await clerk.signOut();
         },
@@ -53,6 +59,7 @@ interface SafeClerkProviderProps {
   enabled: boolean;
   expectedDomain: string | null;
   actualHost: string | null;
+  disabledReason?: ClerkServerReadinessReason | null;
   clerkJSUrl?: string;
   children: React.ReactNode;
 }
@@ -61,6 +68,7 @@ export function SafeClerkProvider({
   enabled,
   expectedDomain,
   actualHost,
+  disabledReason = null,
   clerkJSUrl,
   children,
 }: SafeClerkProviderProps) {
@@ -71,6 +79,7 @@ export function SafeClerkProvider({
           enabled: false,
           expectedDomain,
           actualHost,
+          disabledReason,
           signOut: async () => {},
         }}
       >
@@ -85,7 +94,11 @@ export function SafeClerkProvider({
       signUpUrl="/login"
       clerkJSUrl={clerkJSUrl}
     >
-      <ClerkSignOutBridge expectedDomain={expectedDomain} actualHost={actualHost}>
+      <ClerkSignOutBridge
+        expectedDomain={expectedDomain}
+        actualHost={actualHost}
+        disabledReason={disabledReason}
+      >
         {children}
       </ClerkSignOutBridge>
     </ClerkProvider>

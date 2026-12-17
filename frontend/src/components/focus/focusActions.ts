@@ -162,6 +162,7 @@ export async function executeColumnMove(params: {
       const check = validateTransition(item.status_id, 'done', {
         hasOwner: Boolean(item.owner_id),
         hasChecklistPending: (item.checklist_total || 0) > (item.checklist_completed || 0),
+        allowManagerDirectComplete: isManager,
       });
       if (!check.allowed) {
         params.onError(check.reason || 'Transição não permitida.');

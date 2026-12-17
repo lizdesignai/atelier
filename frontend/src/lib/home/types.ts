@@ -1,14 +1,20 @@
 // src/lib/home/types.ts
 // Contratos tipados para a Home Editorial do Atelier (/home).
 
-import type { ClientTagSummary } from '@/lib/tessera/types';
-
 export type SlideAccentTone = 'navy' | 'bordo' | 'pedra' | 'midnight';
 export type SlideMediaFit = 'cover' | 'contain';
-export type HomeSlideSource = 'custom' | 'approved_delivery';
+export type HomeSlideSource = 'custom' | 'approved_delivery' | 'attachment';
+
+export interface HomeSlideReactionSummary {
+  emoji: string;
+  count: number;
+  reacted: boolean;
+  recent_names: string[];
+}
 
 export interface HomeSlideItem {
   id: string;
+  slide_key?: string;
   source: HomeSlideSource;
   title: string;
   subtitle: string | null;
@@ -20,110 +26,171 @@ export interface HomeSlideItem {
   cta_href: string | null;
   client_name: string | null;
   client_avatar: string | null;
+  author_id?: string | null;
   author_name: string | null;
+  author_avatar?: string | null;
+  source_label?: string | null;
   approved_at: string | null;
   is_pinned: boolean;
   display_order: number;
   is_active: boolean;
   starts_at: string | null;
   ends_at: string | null;
+  reactions?: HomeSlideReactionSummary[];
 }
 
-export interface HomeDeliveryTimelineItem {
+export interface HomeFormResponseItem {
   id: string;
-  source_kind: 'tessera' | 'presenca' | 'idv';
-  title: string;
-  client_name: string;
-  client_avatar: string | null;
-  client_tags: ClientTagSummary[];
-  service_type: string | null;
-  deliverable_type: string;
-  preview_url: string | null;
-  author_name: string | null;
-  author_avatar: string | null;
-  delivered_at: string;
-  href: string;
-}
-
-export interface HomeAgendaBookingItem {
-  id: string;
-  booking_code: string;
-  service_code: string;
-  status: string;
-  starts_at: string;
-  ends_at: string;
-  location_kind: string | null;
-  location_name: string | null;
-  client_name: string;
-}
-
-export interface HomeFocusTaskItem {
-  id: string;
-  title: string;
-  status_id: string;
-  priority: string;
-  due_at: string | null;
-  client_name: string | null;
-  is_live: boolean;
-}
-
-export interface HomeRadarMetric {
-  id: string;
-  label: string;
-  value: number;
-  tone: 'neutral' | 'warn' | 'danger' | 'success';
-  href: string;
-}
-
-export interface HomeRadarAlert {
-  id: string;
-  title: string;
-  subtitle: string;
-  badge: string;
-  tone: 'neutral' | 'warn' | 'danger';
-  href: string;
-}
-
-export interface HomeStudioRadarData {
-  mode: 'manager' | 'collaborator';
-  metrics: HomeRadarMetric[];
-  alerts: HomeRadarAlert[];
-}
-
-export interface HomeCommunityPostItem {
-  id: string;
-  title: string;
-  excerpt: string;
-  author_name: string;
-  author_avatar: string | null;
-  is_pinned: boolean;
-  comments_count: number;
+  respondent_name: string;
+  brand_or_context: string | null;
+  form_label: string;
+  category: 'orcamento' | 'briefing' | 'consultoria' | 'pesquisa' | 'mapa';
+  is_unread: boolean;
   created_at: string;
   href: string;
 }
 
-export interface HomeWeeklyScoreboard {
-  approved_7d: number;
-  active_projects: number;
-  on_time_pct: number | null;
-  on_time_sample: number;
+export interface HomeSintoniaMessageItem {
+  id: string;
+  channel_id: string;
+  channel_label: string;
+  channel_type: string;
+  sender_name: string;
+  sender_avatar: string | null;
+  preview: string;
+  has_attachment: boolean;
+  is_unread: boolean;
+  created_at: string;
+  href: string;
+}
+
+export interface HomeCaptureRequestItem {
+  id: string;
+  booking_code: string;
+  client_name: string;
+  client_avatar: string | null;
+  service_label: string;
+  modality_label: string | null;
+  booking_kind?: string | null;
+  status: string;
+  starts_at: string;
+  ends_at?: string | null;
+  created_at: string;
+  staff_name: string | null;
+  staff_avatar: string | null;
+  location_label: string | null;
+  location_address?: string | null;
+  client_notes?: string | null;
+  work_item_id: string | null;
+  href: string;
+}
+
+export interface HomeDemandItem {
+  id: string;
+  title: string;
+  status_id: string;
+  type: string | null;
+  priority: string;
+  review_status: string | null;
+  due_at: string | null;
+  estimated_minutes: number | null;
+  client_name: string;
+  client_avatar: string | null;
+  owner_id: string | null;
+  owner_name: string | null;
+  owner_avatar: string | null;
+  booking_id: string | null;
+  is_mine: boolean;
+  is_live: boolean;
+  is_urgent: boolean;
+  is_blocked: boolean;
+  is_overdue: boolean;
+  is_due_today: boolean;
+  href: string;
+}
+
+export type HomeNotificationChannel = 'sintonia' | 'forms' | 'captures' | 'veneto';
+
+export interface HomeNotificationItem {
+  id: string;
+  channel: HomeNotificationChannel;
+  source_badge: string;
+  title: string;
+  preview: string | null;
+  actor_name: string;
+  actor_avatar: string | null;
+  is_attention: boolean;
+  attention_label: string | null;
+  can_dismiss: boolean;
+  created_at: string;
+  meta_time: string | null;
+  href: string;
+}
+
+export interface HomeNotificationCounts {
+  total_attention: number;
+  sintonia: number;
+  forms: number;
+  captures: number;
+  veneto: number;
+}
+
+export interface HomeQuickCounts {
+  my_demands: number;
+  studio_demands: number;
+  live_demands: number;
+  notifications_attention: number;
+}
+
+export interface HomeLiveSessionItem {
+  id: string;
+  work_item_id: string;
+  user_id: string;
+  user_name: string;
+  user_avatar: string | null;
+  user_cargo: string | null;
+  work_item_title: string;
+  client_name: string;
+  started_at: string;
+}
+
+export interface HomeStudioMemberStatus {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  cargo: string | null;
+  is_live: boolean;
+  open_count: number;
+}
+
+export interface HomeStudioPulse {
+  live_sessions: HomeLiveSessionItem[];
+  team_members: HomeStudioMemberStatus[];
+  completed_today: number;
+  minutes_today: number;
 }
 
 export interface HomeOverviewPayload {
   viewer: {
     id: string;
     name: string;
+    avatar_url: string | null;
     role: string;
     is_manager: boolean;
   };
+  counts: HomeQuickCounts;
   deck: HomeSlideItem[];
   manageable_slides?: HomeSlideItem[];
-  timeline: HomeDeliveryTimelineItem[];
-  agenda: HomeAgendaBookingItem[];
-  focus_tasks: HomeFocusTaskItem[];
-  radar: HomeStudioRadarData;
-  veneto_highlights: HomeCommunityPostItem[];
-  scoreboard: HomeWeeklyScoreboard;
+  demands: {
+    mine: HomeDemandItem[];
+    studio: HomeDemandItem[];
+  };
+  captures: HomeCaptureRequestItem[];
+  studio_pulse: HomeStudioPulse;
+  notifications: {
+    items: HomeNotificationItem[];
+    counts: HomeNotificationCounts;
+  };
   generated_at: string;
 }
 

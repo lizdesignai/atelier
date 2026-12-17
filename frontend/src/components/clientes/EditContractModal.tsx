@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckCircle2, CreditCard, Loader2, X } from "lucide-react";
+import { toIsoDateOnly } from "@/lib/dateInput";
 import { dbUpdate } from "@/lib/dbClient";
 import { NotificationEngine } from "@/lib/NotificationEngine";
 
@@ -28,7 +29,7 @@ export function EditContractModal({
     setFinancialValue(String(project.financial_value || ""));
     setPaymentMethod(project.payment_method || "Transferência Bancária");
     setPaymentSplit(project.payment_split || "50% Entrada / 50% Entrega");
-    setBillingDate(project.billing_date ? String(project.billing_date).slice(0, 10) : "");
+    setBillingDate(toIsoDateOnly(project.billing_date) ?? "");
     setPkg("");
   }, [project]);
 

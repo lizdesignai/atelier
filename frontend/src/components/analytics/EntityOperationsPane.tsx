@@ -3,7 +3,7 @@
 
 import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Building2, Calendar, Loader2, Plus, Sparkles, Trello } from 'lucide-react';
+import { Archive, ArrowUpRight, Building2, Calendar, Loader2, Plus, RotateCcw, Sparkles, Trello } from 'lucide-react';
 import { ClientAvatar } from '@/components/clientes/ClientAvatar';
 import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import type { TesseraWorkItem } from '@/lib/tessera/types';
@@ -28,6 +28,8 @@ interface EntityOperationsPaneProps {
   onUpdateReleaseDay: (projectId: string, day: string) => void;
   onOpenComposerForEntity: () => void;
   onOpenAgencyDrawer: () => void;
+  onRequestFinalizeProject: (entity: WalletEntity) => void;
+  onReactivateProject: (entity: WalletEntity) => void;
 }
 
 export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
@@ -47,6 +49,8 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
   onUpdateReleaseDay,
   onOpenComposerForEntity,
   onOpenAgencyDrawer,
+  onRequestFinalizeProject,
+  onReactivateProject,
 }) => {
   const entitySubclients = useMemo(
     () => (entity?.kind === 'agency' ? subclients.filter(s => s.agency_id === entity.id) : []),
@@ -108,6 +112,11 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                 <span className="text-[10px] font-bold uppercase tracking-[0.18em] px-2.5 py-0.5 rounded-full bg-[var(--color-atelier-terracota)]/12 text-[var(--color-atelier-terracota)]">
                   {entity.label}
                 </span>
+                {entity.isFinalized && (
+                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] px-2.5 py-0.5 rounded-full bg-[var(--color-veronna-bordo)]/12 text-[var(--color-veronna-bordo)] dark:bg-rose-500/20 dark:text-rose-200">
+                    Finalizado
+                  </span>
+                )}
                 {entity.project?.fase && (
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-atelier-grafite)]/55">
                     Fase: {entity.project.fase}
@@ -156,7 +165,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                   </Link>
                 )}
 
-                {isManager && (
+                {isManager && !entity.isFinalized && (
                   <button
                     type="button"
                     disabled={isMutating}
@@ -165,6 +174,30 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                   >
                     {isMutating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
                     {entity.isIdv ? 'Sincronizar Trilha' : 'Sincronizar Ciclo'}
+                  </button>
+                )}
+
+                {isManager && !entity.isFinalized && (
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() => onRequestFinalizeProject(entity)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-bordo)]/10 border border-[var(--color-veronna-bordo)]/30 text-[var(--color-veronna-bordo)] dark:bg-rose-500/15 dark:border-rose-400/30 dark:text-rose-200 text-[11px] font-semibold hover:bg-[var(--color-veronna-bordo)]/20 disabled:opacity-50 transition cursor-pointer"
+                  >
+                    <Archive className="w-3 h-3" />
+                    Finalizar
+                  </button>
+                )}
+
+                {isManager && entity.isFinalized && (
+                  <button
+                    type="button"
+                    disabled={isMutating}
+                    onClick={() => void onReactivateProject(entity)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                  >
+                    {isMutating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+                    Reativar Projeto
                   </button>
                 )}
               </>
@@ -181,13 +214,15 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onOpenComposerForEntity}
-              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90"
-            >
-              <Plus className="w-3 h-3" /> Demanda
-            </button>
+            {!entity.isFinalized && (
+              <button
+                type="button"
+                onClick={onOpenComposerForEntity}
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90"
+              >
+                <Plus className="w-3 h-3" /> Demanda
+              </button>
+            )}
           </div>
         </div>
 

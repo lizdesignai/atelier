@@ -6,7 +6,10 @@ import { NextResponse } from 'next/server';
 import type { NextFetchEvent, NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 import { clerkMiddleware } from '@clerk/nextjs/server';
-import { checkClerkHostCompatibility } from '@/lib/identity/clerkOriginGuard';
+import {
+  checkClerkServerReadiness,
+  logAuthEnvMisconfigurationOnce,
+} from '@/lib/identity/clerkOriginGuard';
 import { LEGAL_PUBLIC_ROUTES } from '@/lib/legal/publicLegalRoutes';
 
 const COOKIE_NAME = 'atelier_session';
@@ -219,11 +222,24 @@ export const config = {
 const clerkProxy = clerkMiddleware(async (_auth, request) => legacyProxy(request as NextRequest));
 
 export function proxy(request: NextRequest, event: NextFetchEvent) {
-  const compat = checkClerkHostCompatibility(
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
-    request.headers.get('x-forwarded-host') || request.headers.get('host'),
-  );
-  if (!compat.enabled) {
+  const readiness = checkClerkServerReadiness({
+    publishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    secretKey: process.env.CLERK_SECRET_KEY,
+    hostHeader: request.headers.get('x-forwarded-host') || request.headers.get('host'),
+  });
+  if (!readiness.enabled) {
+    if (
+      readiness.reason === 'missing_secret_key' ||
+      readiness.reason === 'invalid_secret_key' ||
+      readiness.reason === 'key_mode_mismatch'
+    ) {
+      logAuthEnvMisconfigurationOnce('proxy', {
+        reason: readiness.reason,
+        publishableMode: readiness.publishableMode,
+        secretMode: readiness.secretMode,
+        actualHost: readiness.actualHost,
+      });
+    }
     return legacyProxy(request);
   }
   return clerkProxy(request, event);

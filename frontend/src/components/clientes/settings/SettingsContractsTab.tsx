@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, FileText, Link2, Loader2, Save, Trello } from "lucide-react";
+import { toIsoDateOnly } from "@/lib/dateInput";
 import type { ProjectEconomicsDetail } from "@/lib/clients/types";
 import type { ManagedServiceType } from "@/lib/clients/clientAccountMutations";
 
@@ -87,7 +88,8 @@ export function SettingsContractsTab({
           },
         }),
       });
-      if (!res.ok) throw new Error("Erro ao alterar serviço.");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || "Erro ao alterar serviço.");
       setShowTrafficPrompt(false);
       toast(
         !currentlyActive
@@ -117,9 +119,9 @@ export function SettingsContractsTab({
             status: getField(p, "status", p.status),
             payment_recurrence: getField(p, "recurrence", p.paymentRecurrence || "Único"),
             payment_method: getField(p, "method", p.paymentMethod || "Transferência Bancária"),
-            billing_date: getField(p, "billingDate", p.billingDate || ""),
-            contract_start: getField(p, "contractStart", p.contractStart || ""),
-            contract_end: getField(p, "contractEnd", p.contractEnd || ""),
+            billing_date: toIsoDateOnly(getField(p, "billingDate", toIsoDateOnly(p.billingDate) ?? "")) ?? "",
+            contract_start: toIsoDateOnly(getField(p, "contractStart", toIsoDateOnly(p.contractStart) ?? "")) ?? "",
+            contract_end: toIsoDateOnly(getField(p, "contractEnd", toIsoDateOnly(p.contractEnd) ?? "")) ?? "",
             posts_quantity: getField(p, "posts", String(p.postsQuantity ?? 0)),
             videos_quantity: getField(p, "videos", String(p.videosQuantity ?? 0)),
             trello_url: getField(p, "trelloUrl", p.trelloUrl || ""),
@@ -127,7 +129,8 @@ export function SettingsContractsTab({
           },
         }),
       });
-      if (!res.ok) throw new Error("Erro ao salvar contrato.");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || "Erro ao salvar contrato.");
       toast(`Contrato "${p.serviceType}" atualizado!`);
       onReload();
     } catch (e: any) {
@@ -297,15 +300,15 @@ export function SettingsContractsTab({
                 </label>
                 <label className="space-y-1">
                   <span className="text-[10px] font-bold uppercase text-gray-500">Início Contrato</span>
-                  <input type="date" value={getField(p, "contractStart", p.contractStart || "")} onChange={(e) => setField(p.projectId, "contractStart", e.target.value)} className="w-full bg-white border border-gray-200 rounded-xl px-2.5 py-2" />
+                  <input type="date" value={getField(p, "contractStart", toIsoDateOnly(p.contractStart) ?? "")} onChange={(e) => setField(p.projectId, "contractStart", e.target.value)} className="w-full bg-white border border-gray-200 rounded-xl px-2.5 py-2" />
                 </label>
                 <label className="space-y-1">
                   <span className="text-[10px] font-bold uppercase text-gray-500">Fim Contrato</span>
-                  <input type="date" value={getField(p, "contractEnd", p.contractEnd || "")} onChange={(e) => setField(p.projectId, "contractEnd", e.target.value)} className="w-full bg-white border border-gray-200 rounded-xl px-2.5 py-2" />
+                  <input type="date" value={getField(p, "contractEnd", toIsoDateOnly(p.contractEnd) ?? "")} onChange={(e) => setField(p.projectId, "contractEnd", e.target.value)} className="w-full bg-white border border-gray-200 rounded-xl px-2.5 py-2" />
                 </label>
                 <label className="space-y-1">
                   <span className="text-[10px] font-bold uppercase text-gray-500">Dia Cobrança</span>
-                  <input type="date" value={getField(p, "billingDate", p.billingDate || "")} onChange={(e) => setField(p.projectId, "billingDate", e.target.value)} className="w-full bg-white border border-gray-200 rounded-xl px-2.5 py-2" />
+                  <input type="date" value={getField(p, "billingDate", toIsoDateOnly(p.billingDate) ?? "")} onChange={(e) => setField(p.projectId, "billingDate", e.target.value)} className="w-full bg-white border border-gray-200 rounded-xl px-2.5 py-2" />
                 </label>
                 <label className="space-y-1">
                   <span className="text-[10px] font-bold uppercase text-gray-500">Forma de Pagto</span>

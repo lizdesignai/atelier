@@ -106,6 +106,32 @@ export function buildUnifiedWallet(
   return wallet.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export function buildFinalizedWallet(projects: AnalyticsProject[]): WalletEntity[] {
+  const finalized: WalletEntity[] = [];
+
+  for (const p of projects) {
+    if (p.status !== 'completed' && p.status !== 'delivered') continue;
+    if (isMapaProject(p)) continue;
+    const idv = isIdvProject(p);
+    const name = (p.client_empresa || p.client_name || p.service_type || 'Cliente').trim();
+    finalized.push({
+      id: p.id,
+      kind: 'project',
+      name,
+      label: idv ? 'IDV' : 'Gestão de Marca',
+      isIdv: idv,
+      isFinalized: true,
+      avatar_url: p.client_avatar || null,
+      client_id: p.client_id,
+      openCount: 0,
+      overdueCount: 0,
+      project: p,
+    });
+  }
+
+  return finalized;
+}
+
 const PRESENCA_STAGE_ORDER = [
   'Planejamento & Copy',
   'Captação & Mídia',

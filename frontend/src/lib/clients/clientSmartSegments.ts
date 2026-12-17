@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db';
+import { toIsoDateOnly } from '@/lib/dateInput';
 import { isValidRealEmail } from '@/lib/resend';
 import { ensureCrmSchema } from './crmSchema';
 import { loadBriefingSignals } from './clientDossierQueries';
@@ -170,8 +171,9 @@ async function buildSegmentContext(): Promise<SegmentEvalContext> {
       return s.includes('instagram') || s.includes('gestão') || s.includes('pacote');
     });
     const hasExpiring30d = activeProjs.some((pr) => {
-      if (!pr.contract_end) return false;
-      const ms = Date.parse(String(pr.contract_end).slice(0, 10));
+      const endIso = toIsoDateOnly(pr.contract_end);
+      if (!endIso) return false;
+      const ms = Date.parse(endIso);
       return !Number.isNaN(ms) && ms >= nowMs && ms <= in30dMs;
     });
     const totalMonthlyOrContractValue = activeProjs.reduce((sum, pr) => sum + Math.max(0, Number(pr.financial_value || 0)), 0);

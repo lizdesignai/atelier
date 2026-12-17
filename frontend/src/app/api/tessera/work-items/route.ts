@@ -4,11 +4,14 @@ import { requireTessera, authError } from '@/lib/tessera/authHelper';
 import { toResponse, readJson } from '@/lib/tessera/errors';
 import { createItem, getBoard, listItems } from '@/lib/tessera/tesseraItems';
 import { listOrgMembers, listOrgProjects } from '@/lib/tessera/itemQueries';
+import { syncActiveBookingsToTessera } from '@/lib/bookings/tesseraSync';
 
 export async function GET(request: NextRequest) {
   try {
     const auth = await requireTessera('team');
     if (!auth.ok) return authError(auth);
+
+    await syncActiveBookingsToTessera().catch((err) => console.warn('[work-items:booking-sync]', err));
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status') || undefined;

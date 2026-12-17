@@ -5,8 +5,45 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { getDb } from '@/lib/db';
 import { verifyToken, generateToken, COOKIE_NAME, getSessionCookieOptions } from '@/lib/auth';
-import { resolveClerkPrincipal } from '@/lib/identity/principal';
+import { classifyAuthError } from '@/lib/identity/authDiagnostics';
+import {
+  checkJwtSecretReadiness,
+  logAuthEnvMisconfigurationOnce,
+} from '@/lib/identity/clerkOriginGuard';
+import { resolveClerkPrincipal, type ClerkProfileResolution } from '@/lib/identity/principal';
 import { resolvePostLoginDestination } from '@/lib/productHelper';
+
+function buildAuthGuardResponse(
+  resolution: ClerkProfileResolution | null,
+  hasCookie: boolean,
+): NextResponse | null {
+  if (!resolution) return null;
+  if (resolution.kind === 'misconfigured') {
+    return NextResponse.json(
+      {
+        authenticated: false,
+        error: 'Serviço de autenticação temporariamente indisponível.',
+        code: resolution.reason,
+      },
+      { status: 503 }
+    );
+  }
+  if (resolution.kind === 'stale_session') {
+    const res = NextResponse.json(
+      {
+        authenticated: false,
+        error: 'Sessão anterior expirada.',
+        code: 'clerk_session_stale',
+      },
+      { status: 200 }
+    );
+    if (hasCookie) {
+      res.cookies.set(COOKIE_NAME, '', { maxAge: 0, path: '/' });
+    }
+    return res;
+  }
+  return null;
+}
 
 export async function GET() {
   try {
@@ -18,6 +55,19 @@ export async function GET() {
     let mintedToken: string | null = null;
 
     if (token) {
+      const jwtReadiness = checkJwtSecretReadiness();
+      if (!jwtReadiness.ready) {
+        logAuthEnvMisconfigurationOnce('api/auth/me', { reason: jwtReadiness.reason });
+        return NextResponse.json(
+          {
+            authenticated: false,
+            error: 'Serviço de autenticação temporariamente indisponível.',
+            code: jwtReadiness.reason,
+          },
+          { status: 503 }
+        );
+      }
+
       try {
         const payload = await verifyToken(token);
         if (payload.type === 'session' && payload.sub) {
@@ -32,7 +82,23 @@ export async function GET() {
     // Auto-bridge: se sessão Clerk estiver ativa no servidor sem cookie válido, sincroniza e emite o cookie.
     if (!profileId) {
       const resolution = await resolveClerkPrincipal();
+      const guardRes = buildAuthGuardResponse(resolution, Boolean(token));
+      if (guardRes) return guardRes;
+
       if (resolution?.kind === 'resolved') {
+        const jwtReadiness = checkJwtSecretReadiness();
+        if (!jwtReadiness.ready) {
+          logAuthEnvMisconfigurationOnce('api/auth/me', { reason: jwtReadiness.reason });
+          return NextResponse.json(
+            {
+              authenticated: false,
+              error: 'Serviço de autenticação temporariamente indisponível.',
+              code: jwtReadiness.reason,
+            },
+            { status: 503 }
+          );
+        }
+
         profileId = resolution.principal.profileId;
         mintedToken = await generateToken({
           sub: resolution.principal.profileId,
@@ -61,7 +127,23 @@ export async function GET() {
 
     if (users.length === 0) {
       const resolution = await resolveClerkPrincipal();
+      const guardRes = buildAuthGuardResponse(resolution, Boolean(token));
+      if (guardRes) return guardRes;
+
       if (resolution?.kind === 'resolved') {
+        const jwtReadiness = checkJwtSecretReadiness();
+        if (!jwtReadiness.ready) {
+          logAuthEnvMisconfigurationOnce('api/auth/me', { reason: jwtReadiness.reason });
+          return NextResponse.json(
+            {
+              authenticated: false,
+              error: 'Serviço de autenticação temporariamente indisponível.',
+              code: jwtReadiness.reason,
+            },
+            { status: 503 }
+          );
+        }
+
         profileId = resolution.principal.profileId;
         mintedToken = await generateToken({
           sub: resolution.principal.profileId,
@@ -141,11 +223,12 @@ export async function GET() {
     }
 
     return response;
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Auth Me] Erro:', error);
+    const diag = classifyAuthError(error);
     return NextResponse.json(
-      { error: error?.message || 'Erro interno do servidor.' },
-      { status: 500 }
+      { authenticated: false, error: diag.publicMessage, code: diag.code },
+      { status: diag.status }
     );
   }
 }

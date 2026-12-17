@@ -1,6 +1,7 @@
 // Server-side SQL loaders for CRM 360° (reads exclusively from canonical Atelier tables).
 import { getDb } from '@/lib/db';
 import { getRawSupabase } from '@/lib/supabase-raw';
+import { toIsoDateOnly, toSafeIsoTimestamp } from '@/lib/dateInput';
 import { buildMemberRateMap, type MemberRateInfo } from '@/lib/tessera/intelligenceEconomics';
 import { loadOrgTeamSnapshot } from '@/lib/tessera/operationalSnapshot';
 import { resolvePeriodStartIso, type RawProjectInput, type RawSessionInput, type RawWorkItemInput } from './clientEconomics';
@@ -143,10 +144,10 @@ export async function loadWorkItemsAndSessions(period: CrmPeriod, projectIds: st
       ownerAvatar: r.owner_avatar ? String(r.owner_avatar) : null,
       estimateMinutes: Number(r.estimate_minutes || 0),
       actualMinutes: Number(r.actual_minutes || 0),
-      dueAt: r.due_at ? new Date(r.due_at).toISOString() : null,
-      internalDueAt: r.internal_due_at ? new Date(r.internal_due_at).toISOString() : null,
-      completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null,
-      blockedAt: r.blocked_at ? new Date(r.blocked_at).toISOString() : null,
+      dueAt: toSafeIsoTimestamp(r.due_at),
+      internalDueAt: toSafeIsoTimestamp(r.internal_due_at),
+      completedAt: toSafeIsoTimestamp(r.completed_at),
+      blockedAt: toSafeIsoTimestamp(r.blocked_at),
       isAdhoc: Boolean(r.is_adhoc),
     });
     workItemsByProject.set(pid, list);
@@ -165,7 +166,7 @@ export async function loadWorkItemsAndSessions(period: CrmPeriod, projectIds: st
       userAvatar: s.user_avatar ? String(s.user_avatar) : null,
       userRole: String(s.user_role || 'colaborador'),
       minutes: Number(s.minutes || 0),
-      startedAt: new Date(s.started_at).toISOString(),
+      startedAt: toSafeIsoTimestamp(s.started_at) ?? new Date().toISOString(),
     });
     sessionsByProject.set(pid, list);
   }
@@ -269,9 +270,9 @@ export async function loadClientFinancialEntries(period: CrmPeriod, clientId?: s
     amount: Number(r.amount || 0),
     amountPaid: Number(r.amount_paid || 0),
     status: String(r.status),
-    dueDate: String(r.due_date).slice(0, 10),
-    competenceDate: String(r.competence_date).slice(0, 10),
-    paidDate: r.paid_date ? String(r.paid_date).slice(0, 10) : null,
+    dueDate: toIsoDateOnly(r.due_date) ?? '',
+    competenceDate: toIsoDateOnly(r.competence_date) ?? '',
+    paidDate: toIsoDateOnly(r.paid_date),
     projectId: r.project_id ? String(r.project_id) : null,
     clientId: r.client_id ? String(r.client_id) : null,
   }));
@@ -289,9 +290,9 @@ export function mapRawProject(p: any, clientEmpresaOrNome?: string): RawProjectI
     status: String(p.status || 'active'),
     paymentRecurrence: p.payment_recurrence ? String(p.payment_recurrence) : null,
     paymentMethod: p.payment_method ? String(p.payment_method) : null,
-    billingDate: p.billing_date ? String(p.billing_date).slice(0, 10) : null,
-    contractStart: p.contract_start ? String(p.contract_start).slice(0, 10) : null,
-    contractEnd: p.contract_end ? String(p.contract_end).slice(0, 10) : null,
+    billingDate: toIsoDateOnly(p.billing_date),
+    contractStart: toIsoDateOnly(p.contract_start),
+    contractEnd: toIsoDateOnly(p.contract_end),
     postsQuantity: Number(p.posts_quantity || 0),
     videosQuantity: Number(p.videos_quantity || 0),
     financialValue: Math.max(0, Number(p.financial_value || 0)),
@@ -339,7 +340,7 @@ export async function loadBriefingSignals(): Promise<BriefingSignal[]> {
       email,
       nome,
       serviceType: 'Identidade Visual',
-      submittedAt: b.created_at ? new Date(b.created_at).toISOString() : null,
+      submittedAt: toSafeIsoTimestamp(b.created_at),
     });
   }
 
@@ -353,7 +354,7 @@ export async function loadBriefingSignals(): Promise<BriefingSignal[]> {
       email,
       nome,
       serviceType: 'Gestão de Instagram',
-      submittedAt: b.created_at ? new Date(b.created_at).toISOString() : null,
+      submittedAt: toSafeIsoTimestamp(b.created_at),
     });
   }
   return out;

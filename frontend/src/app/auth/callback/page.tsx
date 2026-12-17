@@ -3,9 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth, useClerk } from '@clerk/nextjs';
 import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { Loader2, LogOut, RefreshCw } from 'lucide-react';
 import { LoginLogoMosaic } from '@/components/auth/LoginLogoMosaic';
 import { useSafeClerk } from '@/components/auth/SafeClerkProvider';
+import {
+  formatBridgeFailureMessage,
+  readClerkErrorMessage,
+  resolveBridgeFailureAction,
+} from '@/components/auth/clerkRecoveryState';
 import { queryClient } from '@/lib/queryClient';
 
 interface InternalClerkProtectBridge {
@@ -16,35 +21,30 @@ interface InternalClerkProtectBridge {
   ) => Promise<void>;
 }
 
-function extractErrorText(err: unknown, fallback: string): string {
-  if (err && typeof err === 'object') {
-    const rec = err as {
-      longMessage?: string;
-      message?: string;
-      errors?: Array<{ longMessage?: string; message?: string }>;
-    };
-    const first = rec.errors?.[0];
-    if (first?.longMessage) return first.longMessage;
-    if (first?.message) return first.message;
-    if (typeof rec.longMessage === 'string' && rec.longMessage) return rec.longMessage;
-    if (typeof rec.message === 'string' && rec.message) return rec.message;
-  }
-  return fallback;
-}
-
 function ClerkCallbackInner() {
   const clerk = useClerk();
   const { isLoaded, isSignedIn } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [statusText, setStatusText] = useState('Estamos sincronizando seu perfil e acesso ao Atelier.');
   const [isDone, setIsDone] = useState(false);
   const bridgedRef = useRef(false);
   const callbackHandledRef = useRef(false);
   const protectAttemptsRef = useRef(0);
+  const autoClearedStaleRef = useRef(false);
+
+  const handleSignOutToLogin = useCallback(async () => {
+    setSigningOut(true);
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+    await clerk.signOut().catch(() => {});
+    window.location.replace('/login');
+  }, [clerk]);
 
   const bridgeToAtelier = useCallback(async () => {
     if (bridgedRef.current) return;
     bridgedRef.current = true;
+    setError(null);
     try {
       const response = await fetch('/api/auth/clerk/session', {
         method: 'POST',
@@ -52,7 +52,22 @@ function ClerkCallbackInner() {
       });
       const body = await response.json().catch(() => ({} as Record<string, any>));
       if (!response.ok) {
-        throw new Error(body.error || 'Não foi possível preparar seu acesso.');
+        const code = typeof body.code === 'string' ? body.code : null;
+        const message = formatBridgeFailureMessage(
+          code,
+          body.error || 'Não foi possível preparar seu acesso.'
+        );
+        if (
+          resolveBridgeFailureAction({
+            code,
+            alreadyAutoCleared: autoClearedStaleRef.current,
+          }) === 'auto_sign_out'
+        ) {
+          autoClearedStaleRef.current = true;
+          await handleSignOutToLogin();
+          return;
+        }
+        throw new Error(message);
       }
       if (body.user) queryClient.setQueryData(['session'], body);
       queryClient.invalidateQueries();
@@ -62,9 +77,10 @@ function ClerkCallbackInner() {
       }, 650);
     } catch (cause) {
       bridgedRef.current = false;
+      setRetrying(false);
       setError(cause instanceof Error ? cause.message : 'Erro ao vincular sua conta.');
     }
-  }, []);
+  }, [handleSignOutToLogin]);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return;
@@ -181,7 +197,7 @@ function ClerkCallbackInner() {
         await completeIfReady();
       } catch (cause) {
         setError(
-          extractErrorText(
+          readClerkErrorMessage(
             cause,
             'Não foi possível concluir a autenticação social. Tente entrar com seu e-mail.'
           )
@@ -217,12 +233,38 @@ function ClerkCallbackInner() {
         )}
 
         {error && (
-          <a
-            className="mt-6 inline-flex items-center justify-center rounded-2xl bg-[var(--color-veronna-navy)] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[#FAF7F2]"
-            href="/login"
-          >
-            Voltar ao login
-          </a>
+          isSignedIn ? (
+            <div className="mt-6 flex flex-col gap-2.5">
+              <button
+                type="button"
+                disabled={retrying || signingOut}
+                onClick={() => {
+                  setRetrying(true);
+                  void bridgeToAtelier();
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--color-veronna-navy)] px-5 py-3 text-xs font-bold uppercase tracking-[0.18em] text-[#FAF7F2] hover:opacity-90 transition disabled:opacity-50 cursor-pointer"
+              >
+                {retrying ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                <span>{retrying ? 'Sincronizando...' : 'Tentar sincronizar novamente'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={retrying || signingOut}
+                onClick={() => void handleSignOutToLogin()}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--color-atelier-grafite)]/15 bg-white/75 px-5 py-2.5 text-xs font-semibold text-[var(--color-atelier-grafite)] hover:bg-white transition disabled:opacity-50 cursor-pointer"
+              >
+                {signingOut ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />}
+                <span>{signingOut ? 'Saindo...' : 'Sair e trocar de conta'}</span>
+              </button>
+            </div>
+          ) : (
+            <a
+              className="mt-6 inline-flex items-center justify-center rounded-2xl bg-[var(--color-veronna-navy)] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[#FAF7F2]"
+              href="/login"
+            >
+              Voltar ao login
+            </a>
+          )
         )}
       </motion.div>
     </main>

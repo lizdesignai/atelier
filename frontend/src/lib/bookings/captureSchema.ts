@@ -41,6 +41,11 @@ async function runMigration(sql: Sql) {
   await sql`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS booking_kind VARCHAR(20) NOT NULL DEFAULT 'individual'`;
   await sql`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS collective_session_id UUID`;
   await sql`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS slot_index SMALLINT`;
+  await sql`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS work_item_id UUID REFERENCES public.tessera_work_items(id) ON DELETE SET NULL`;
+  await sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_work_item_unique
+      ON public.bookings (work_item_id) WHERE work_item_id IS NOT NULL
+  `;
 
   await sql`
     CREATE TABLE IF NOT EXISTS public.capture_collective_sessions (

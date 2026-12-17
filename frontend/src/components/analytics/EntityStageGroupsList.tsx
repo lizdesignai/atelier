@@ -134,7 +134,7 @@ export const EntityStageGroupsList: React.FC<EntityStageGroupsListProps> = ({
                           firstNameOnly
                           nameClassName="text-[11px] font-medium max-w-[90px]"
                         />
-                        {isManager && item.status_id !== 'done' && (
+                        {isManager && item.status_id !== 'done' && item.status_id !== 'canceled' && (
                           <button
                             type="button"
                             onClick={() => onCompleteItem(item.id)}

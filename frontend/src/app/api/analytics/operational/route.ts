@@ -3,12 +3,15 @@ import { NextResponse } from 'next/server';
 import { authError, requireTessera } from '@/lib/tessera/authHelper';
 import { toResponse } from '@/lib/tessera/errors';
 import { attachClientTagsToItems, ITEM_SELECT, sqlClient } from '@/lib/tessera/itemQueries';
+import { syncActiveBookingsToTessera } from '@/lib/bookings/tesseraSync';
 import type { TesseraWorkItem } from '@/lib/tessera/types';
 
 export async function GET() {
   try {
     const auth = await requireTessera('team');
     if (!auth.ok) return authError(auth);
+
+    await syncActiveBookingsToTessera().catch((err) => console.warn('[analytics:booking-sync]', err));
 
     const sql = sqlClient();
     const orgId = auth.organization.id;
@@ -17,6 +20,7 @@ export async function GET() {
       rawWorkItems,
       activeSessions,
       projects,
+      finalizedProjects,
       team,
       routingRules,
       agencies,
@@ -26,6 +30,7 @@ export async function GET() {
         `${ITEM_SELECT}
          WHERE w.organization_id = $1::uuid
            AND w.archived_at IS NULL
+           AND (pr.id IS NULL OR COALESCE(pr.status, 'active') NOT IN ('completed', 'archived', 'canceled', 'cancelled'))
            AND NOT (
              w.title ILIKE '%Gargalo Eminente%'
              OR w.title ILIKE '%Desvio de EVM%'
@@ -92,8 +97,33 @@ export async function GET() {
                 pr.avatar_url AS client_avatar
            FROM public.projects p
            LEFT JOIN public.profiles pr ON pr.id = p.client_id
-          WHERE p.status IN ('active', 'delivered')
+          WHERE p.status = 'active'
           ORDER BY COALESCE(NULLIF(TRIM(pr.empresa), ''), pr.nome) ASC NULLS LAST;`,
+      ),
+      sql.query(
+        `SELECT p.id,
+                p.client_id,
+                p.type,
+                p.service_type,
+                p.status,
+                p.fase,
+                p.idv_phase,
+                p.data_limite,
+                p.delivery_target_date,
+                p.deadline,
+                p.contract_end,
+                p.delivered_at,
+                p.content_release_day,
+                p.idv_product,
+                p.idv_complexity,
+                pr.nome AS client_name,
+                pr.empresa AS client_empresa,
+                pr.avatar_url AS client_avatar
+           FROM public.projects p
+           LEFT JOIN public.profiles pr ON pr.id = p.client_id
+          WHERE p.status IN ('completed', 'delivered')
+          ORDER BY COALESCE(p.delivered_at, p.created_at) DESC
+          LIMIT 80;`,
       ),
       sql.query(
         `SELECT p.id,
@@ -135,6 +165,7 @@ export async function GET() {
         workItems,
         activeSessions: activeSessions || [],
         projects: projects || [],
+        finalizedProjects: finalizedProjects || [],
         team: team || [],
         routingRules: routingRules || [],
         agencies: agencies || [],

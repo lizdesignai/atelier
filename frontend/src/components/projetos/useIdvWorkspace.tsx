@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { updateProjectAction } from '@/app/actions/projects';
+import { toIsoDateOnly } from '@/lib/dateInput';
 import { useGlobalStore } from '@/contexts/GlobalStore';
 import { NotificationEngine } from '@/lib/NotificationEngine';
 import { supabase } from '@/lib/supabase';
@@ -21,10 +22,7 @@ import {
 export { showIdvToast };
 
 function extractDateInputValue(val: unknown): string {
-  if (!val) return '';
-  if (typeof val === 'string') return val.slice(0, 10);
-  if (val instanceof Date && !Number.isNaN(val.getTime())) return val.toISOString().slice(0, 10);
-  return '';
+  return toIsoDateOnly(val) ?? '';
 }
 
 function isUtcDateReached(dateStr: string): boolean {

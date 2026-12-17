@@ -1,7 +1,26 @@
 import { getDb } from '@/lib/db';
+import { toIsoDateOnly } from '@/lib/dateInput';
 import { CycleEngine } from '@/lib/presenca/CycleEngine';
 import { ensureMonthlyTrafficDemands } from '@/lib/traffic/trafficDemandsService';
 import { isUuid } from '@/lib/tessera/errors';
+
+export class ClientInputError extends Error {
+  readonly status = 400;
+  constructor(message: string) {
+    super(message);
+    this.name = 'ClientInputError';
+  }
+}
+
+function parseOptionalDateField(raw: unknown, label: string): string | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'string' && !raw.trim()) return null;
+  const normalized = toIsoDateOnly(raw);
+  if (!normalized) {
+    throw new ClientInputError(`Data inválida em ${label}. Use o formato AAAA-MM-DD.`);
+  }
+  return normalized;
+}
 
 export type ManagedServiceType =
   | 'Identidade Visual'
@@ -48,6 +67,9 @@ export async function updateProjectContractFields(clientId: string, pr: Record<s
     : null;
   const postsQty = pr.posts_quantity !== undefined ? Math.max(0, parseInt(String(pr.posts_quantity), 10) || 0) : null;
   const videosQty = pr.videos_quantity !== undefined ? Math.max(0, parseInt(String(pr.videos_quantity), 10) || 0) : null;
+  const billingDate = parseOptionalDateField(pr.billing_date, 'Dia de Cobrança');
+  const contractStart = parseOptionalDateField(pr.contract_start, 'Início do Contrato');
+  const contractEnd = parseOptionalDateField(pr.contract_end, 'Fim do Contrato');
 
   await sql`
     UPDATE public.projects
@@ -55,9 +77,9 @@ export async function updateProjectContractFields(clientId: string, pr: Record<s
            status = COALESCE(${nextStatus}, status),
            payment_recurrence = COALESCE(NULLIF(${typeof pr.payment_recurrence === 'string' ? pr.payment_recurrence.trim() : ''}, ''), payment_recurrence),
            payment_method = COALESCE(NULLIF(${typeof pr.payment_method === 'string' ? pr.payment_method.trim() : ''}, ''), payment_method),
-           billing_date = ${typeof pr.billing_date === 'string' && pr.billing_date.trim() ? pr.billing_date.slice(0, 10) : null},
-           contract_start = ${typeof pr.contract_start === 'string' && pr.contract_start.trim() ? pr.contract_start.slice(0, 10) : null},
-           contract_end = ${typeof pr.contract_end === 'string' && pr.contract_end.trim() ? pr.contract_end.slice(0, 10) : null},
+           billing_date = ${billingDate},
+           contract_start = ${contractStart},
+           contract_end = ${contractEnd},
            posts_quantity = COALESCE(${postsQty}, posts_quantity),
            videos_quantity = COALESCE(${videosQty}, videos_quantity),
            trello_url = ${typeof pr.trello_url === 'string' ? pr.trello_url.trim() || null : null},

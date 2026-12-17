@@ -8,12 +8,13 @@ import { AnalyticsHeader } from '@/components/analytics/AnalyticsHeader';
 import { AgencyTrelloDrawer } from '@/components/analytics/AgencyTrelloDrawer';
 import { BulkActionDock } from '@/components/analytics/BulkActionDock';
 import { EntityOperationsPane } from '@/components/analytics/EntityOperationsPane';
+import { FinalizeProjectModal } from '@/components/analytics/FinalizeProjectModal';
 import { LiveExecutionStrip } from '@/components/analytics/LiveExecutionStrip';
 import { LiveQueueSidebar } from '@/components/analytics/LiveQueueSidebar';
 import { RoutingAndSkillsModal } from '@/components/analytics/RoutingAndSkillsModal';
 import { UnifiedWalletRail } from '@/components/analytics/UnifiedWalletRail';
 import { UnifiedWorkComposerModal } from '@/components/analytics/UnifiedWorkComposerModal';
-import type { ComposerMode } from '@/components/analytics/analyticsTypes';
+import type { ComposerMode, WalletEntity } from '@/components/analytics/analyticsTypes';
 import { isItemOpen } from '@/components/analytics/analyticsGrouping';
 import { useAnalyticsHub } from '@/components/analytics/useAnalyticsHub';
 import { broadcastOpsSync } from '@/lib/ops/opsBroadcast';
@@ -27,6 +28,7 @@ export default function AnalyticsPage() {
   const [composerMode, setComposerMode] = useState<ComposerMode>('demand');
   const [routingModalOpen, setRoutingModalOpen] = useState(false);
   const [agencyDrawerOpen, setAgencyDrawerOpen] = useState(false);
+  const [projectToFinalize, setProjectToFinalize] = useState<WalletEntity | null>(null);
 
   if (hub.isLoading && !hub.payload) {
     return (
@@ -120,7 +122,10 @@ export default function AnalyticsPage() {
       <div className="flex-1 min-h-0 flex gap-3.5 overflow-hidden">
         <div className={`${mobilePane === 'wallet' ? 'flex w-full' : 'hidden'} lg:flex lg:w-auto min-h-0`}>
           <UnifiedWalletRail
-            wallet={hub.wallet}
+            wallet={hub.activeWallet}
+            finalizedCount={hub.finalizedWallet.length}
+            walletMode={hub.walletMode}
+            onChangeWalletMode={hub.setWalletMode}
             selectedId={hub.selectedEntityId}
             selectedKind={hub.selectedEntityKind}
             onSelect={(id, kind) => {
@@ -153,6 +158,8 @@ export default function AnalyticsPage() {
             }
             onOpenComposerForEntity={() => openComposer('demand')}
             onOpenAgencyDrawer={() => setAgencyDrawerOpen(true)}
+            onRequestFinalizeProject={setProjectToFinalize}
+            onReactivateProject={hub.reactivateProject}
           />
         </div>
 
@@ -223,6 +230,17 @@ export default function AnalyticsPage() {
         onClear={() => {
           hub.setSelectedIds([]);
           hub.setIsBulkMode(false);
+        }}
+      />
+
+      <FinalizeProjectModal
+        entity={projectToFinalize}
+        isSubmitting={hub.isMutating}
+        onClose={() => setProjectToFinalize(null)}
+        onConfirm={async (entity) => {
+          const ok = await hub.finalizeProject(entity);
+          if (ok) setProjectToFinalize(null);
+          return ok;
         }}
       />
     </div>

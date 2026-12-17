@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { getAuthUser } from '@/lib/auth-server';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function POST(
   _request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const user = await getAuthUser();
@@ -13,17 +15,17 @@ export async function POST(
     }
 
     const { id: projectId } = await params;
-    if (!projectId) {
-      return NextResponse.json({ error: 'ID do projeto não fornecido' }, { status: 400 });
+    if (!projectId || !UUID_REGEX.test(projectId)) {
+      return NextResponse.json({ error: 'ID do projeto inválido.' }, { status: 400 });
     }
 
     const sql = getDb();
 
     // Reativar projeto: status = 'active', delivered_at = null
     const updatedProjects = await sql`
-      UPDATE projects 
-      SET status = 'active', delivered_at = NULL 
-      WHERE id = ${projectId} 
+      UPDATE projects
+      SET status = 'active', delivered_at = NULL
+      WHERE id = ${projectId}::uuid
       RETURNING id, client_id, status, service_type, type
     `;
 
@@ -41,15 +43,14 @@ export async function POST(
       success: true,
       message: 'Projeto reativado com sucesso.',
       data: {
-        project: updatedProjects[0]
-      }
+        project: updatedProjects[0],
+      },
     });
-
   } catch (error: any) {
     console.error('[api/projects/reactivate] Erro:', error);
     return NextResponse.json(
       { error: error.message || 'Erro ao reativar projeto' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

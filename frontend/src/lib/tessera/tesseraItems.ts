@@ -643,6 +643,7 @@ export async function transitionItem(
     hasOwner: Boolean(item.owner_id),
     hasChecklistPending: Number((pending[0] as any).n) > 0,
     hasDeliverable: CREATIVE_DELIVERABLE_TYPES.has(item.type) ? deliverablesOf(item).length > 0 : undefined,
+    allowManagerDirectComplete: actor.isManager,
   });
   if (!v.allowed) throw unprocessable(v.reason || 'Transição não permitida.', 'invalid_transition');
 

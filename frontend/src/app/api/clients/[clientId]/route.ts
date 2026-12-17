@@ -4,6 +4,7 @@ import { loadActiveStaffTeam, loadProjectRoutingRules } from '@/lib/clients/clie
 import { setClientTags } from '@/lib/clients/clientCampaignService';
 import { invalidateAutoTagsCooldown, syncAutoClientTags } from '@/lib/clients/clientAutoTags';
 import {
+  ClientInputError,
   assignClientWorkResponsible,
   saveProjectRoutingRules,
   toggleClientServiceProduct,
@@ -119,6 +120,9 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, ...(updatedTags !== null ? { tags: updatedTags } : {}) });
   } catch (error: any) {
+    if (error instanceof ClientInputError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('[api/clients/[clientId] PATCH]', error);
     return NextResponse.json({ error: error?.message || 'Erro ao atualizar conta.' }, { status: 500 });
   }

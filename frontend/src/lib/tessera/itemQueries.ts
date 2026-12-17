@@ -22,10 +22,11 @@ export const ITEM_SELECT = `
       WHEN asb.id IS NOT NULL THEN asb.name
       WHEN ag.id IS NOT NULL THEN ag.name
       WHEN pr.id IS NOT NULL THEN COALESCE(NULLIF(TRIM(pc.empresa), ''), pc.nome, pr.service_type, pr.type, 'Projeto')
+      WHEN NULLIF(TRIM(w.metadata->>'client_name'), '') IS NOT NULL THEN w.metadata->>'client_name'
       ELSE NULL
     END AS project_title,
     pr.client_id AS client_id,
-    COALESCE(pc.nome, asb.name, ag.name) AS client_name,
+    COALESCE(pc.nome, asb.name, ag.name, NULLIF(TRIM(w.metadata->>'client_name'), '')) AS client_name,
     pc.avatar_url AS client_avatar,
     pr.service_type AS project_service_type,
     ag.name AS agency_name,

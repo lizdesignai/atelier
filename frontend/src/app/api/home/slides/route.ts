@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       auth.isManager && req.nextUrl.searchParams.get('includeInactive') === '1';
 
     const rows = await sql.query(
-      `SELECT s.*, p.nome AS author_name
+      `SELECT s.*, p.nome AS author_name, p.avatar_url AS author_avatar
          FROM public.atelier_home_slides s
          LEFT JOIN public.profiles p ON p.id = s.created_by
         ${includeInactive ? '' : 'WHERE s.is_active = TRUE'}
@@ -81,9 +81,15 @@ export async function POST(req: NextRequest) {
       ],
     );
 
+    const authorRows = (await sql.query(
+      `SELECT nome, avatar_url FROM public.profiles WHERE id = $1::uuid LIMIT 1;`,
+      [auth.user.id],
+    )) as Array<{ nome?: string | null; avatar_url?: string | null }>;
+
     const slide = mapRowToHomeSlide({
       ...(inserted[0] as Record<string, unknown>),
-      author_name: auth.user.nome,
+      author_name: authorRows[0]?.nome || auth.user.nome,
+      author_avatar: authorRows[0]?.avatar_url || null,
     });
     return NextResponse.json({ slide }, { status: 201 });
   } catch (err) {

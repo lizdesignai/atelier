@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db';
+import { toIsoDateOnly } from '@/lib/dateInput';
 import { ensureCrmSchema } from './crmSchema';
 
 export const AUTO_TAG_RULES: Record<string, { label: string }> = {
@@ -95,8 +96,9 @@ export function evaluateAutoTagSlugsForClient(
   if ((hasIdv || hasMapa) && !hasActivePresenca) slugs.push('upsell');
 
   const hasExpiringContract = activeProjects.some((p) => {
-    if (!p.contract_end) return false;
-    const ms = Date.parse(String(p.contract_end).slice(0, 10));
+    const endIso = toIsoDateOnly(p.contract_end);
+    if (!endIso) return false;
+    const ms = Date.parse(endIso);
     return !Number.isNaN(ms) && ms >= minEndMs && ms <= maxEndMs;
   });
   if (hasExpiringContract || input.hasExpiringCycle7d) {

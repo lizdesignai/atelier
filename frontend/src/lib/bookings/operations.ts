@@ -3,6 +3,7 @@ import 'server-only';
 import { getDb } from '@/lib/db';
 import { NotificationEngine } from '@/lib/NotificationEngine';
 import { removeBookingFromCalendars, syncConfirmedBookingToCalendars } from '@/lib/calendar/service';
+import { syncBookingToTessera } from './tesseraSync';
 
 type BookingRow = {
   id: string; booking_code: string; profile_id: string; project_id: string | null;
@@ -70,6 +71,7 @@ export async function projectBooking(id: string): Promise<BookingRow | null> {
     ` as Array<{ id: string }>;
     await sql`UPDATE bookings SET prospect_meeting_id = ${meeting[0].id}, projected_at = NOW(), updated_at = NOW() WHERE id = ${id} AND prospect_meeting_id IS NULL`;
   }
+  await syncBookingToTessera(id).catch((err) => console.error('[booking:tesseraSync] projectBooking', err));
   return readBooking(id);
 }
 
@@ -112,6 +114,7 @@ export async function decideBooking(id: string, action: 'confirm' | 'decline', a
   if (booking.prospect_meeting_id) {
     await sql`UPDATE prospect_meetings SET status = ${status}, notes = COALESCE(notes, '') || ${note ? `\nDecisão: ${note}` : ''} WHERE id = ${booking.prospect_meeting_id}`;
   }
+  await syncBookingToTessera(id).catch((err) => console.error('[booking:tesseraSync] decideBooking', err));
   const label = serviceLabel[booking.service_code] || 'Reserva';
   const when = new Date(booking.starts_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'medium', timeStyle: 'short' });
   await NotificationEngine.notifyUser(
@@ -148,6 +151,7 @@ export async function cancelBookingByClient(id: string, profileId: string, reaso
   if (booking.prospect_meeting_id) {
     await sql`UPDATE prospect_meetings SET status = 'cancelled' WHERE id = ${booking.prospect_meeting_id}`;
   }
+  await syncBookingToTessera(id).catch((err) => console.error('[booking:tesseraSync] cancelBooking', err));
   await NotificationEngine.notifyManagement(
     `Reserva cancelada: ${serviceLabel[booking.service_code] || 'Agenda'}`,
     `${booking.client_name || 'Cliente'} cancelou a reserva ${booking.booking_code}.${reason ? ` Motivo: ${reason}` : ''}`,
@@ -169,5 +173,10 @@ export async function reassignBookingStaff(id: string, assignedStaffId: string, 
     INSERT INTO public.booking_events (booking_id, event_type, actor_profile_id, payload)
     VALUES (${id}::uuid, 'reassigned', ${actorId}::uuid, ${JSON.stringify({ assignedStaffId })}::jsonb)
   `;
-  return readBooking(id);
+  const updated = await readBooking(id);
+  if (updated?.task_id) {
+    await sql`UPDATE public.tasks SET assigned_to = ${assignedStaffId}::uuid, updated_at = NOW() WHERE id = ${updated.task_id}::uuid`;
+  }
+  await syncBookingToTessera(id).catch((err) => console.error('[booking:tesseraSync] reassignBooking', err));
+  return updated;
 }

@@ -13,6 +13,7 @@ export interface AnalyticsProject {
   delivery_target_date?: string | null;
   deadline?: string | null;
   contract_end?: string | null;
+  delivered_at?: string | null;
   content_release_day?: number | null;
   idv_product?: string | null;
   idv_complexity?: string | null;
@@ -81,6 +82,7 @@ export interface AnalyticsOperationalPayload {
   workItems: TesseraWorkItem[];
   activeSessions: LiveSessionItem[];
   projects: AnalyticsProject[];
+  finalizedProjects?: AnalyticsProject[];
   team: AnalyticsTeamMember[];
   routingRules: AnalyticsRoutingRule[];
   agencies: AnalyticsAgency[];
@@ -95,6 +97,7 @@ export interface WalletEntity {
   name: string;
   label: 'IDV' | 'Gestão de Marca' | 'Agência';
   isIdv: boolean;
+  isFinalized?: boolean;
   avatar_url?: string | null;
   client_id?: string | null;
   openCount: number;

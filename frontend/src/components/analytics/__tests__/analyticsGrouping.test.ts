@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildUnifiedWallet, groupWorkItemsForEntity } from '../analyticsGrouping';
+import { buildFinalizedWallet, buildUnifiedWallet, groupWorkItemsForEntity } from '../analyticsGrouping';
 import type { AnalyticsAgency, AnalyticsProject } from '../analyticsTypes';
 import type { TesseraWorkItem } from '@/lib/tessera/types';
 
@@ -93,5 +93,22 @@ describe('analyticsGrouping — Carteira Unificada & Etapas Canônicas', () => {
       'Design & Produção',
       'Reuniões',
     ]);
+  });
+
+  it('separa projetos finalizados da carteira ativa mantendo client_id intacto em buildFinalizedWallet', () => {
+    const projects: AnalyticsProject[] = [
+      makeProject({ id: 'p-active', client_id: 'c-1', client_empresa: 'Marca Ativa', status: 'active' }),
+      makeProject({ id: 'p-done-idv', client_id: 'c-2', client_empresa: 'Marca Entregue', status: 'completed', service_type: 'Identidade Visual' }),
+      makeProject({ id: 'p-done-ig', client_id: 'c-3', client_empresa: 'Marca Gestão', status: 'delivered', service_type: 'Gestão de Instagram', type: 'Instagram' }),
+      makeProject({ id: 'p-done-mapa', client_id: 'c-4', client_empresa: 'Mapa Done', status: 'completed', service_type: 'MAPA Estratégico' }),
+    ];
+
+    const active = buildUnifiedWallet(projects, [], [], '2026-12-11');
+    expect(active.map(w => w.id)).toEqual(['p-active']);
+
+    const finalized = buildFinalizedWallet(projects);
+    expect(finalized.map(w => w.id)).toEqual(['p-done-idv', 'p-done-ig']);
+    expect(finalized[0]).toMatchObject({ client_id: 'c-2', isFinalized: true, label: 'IDV' });
+    expect(finalized[1]).toMatchObject({ client_id: 'c-3', isFinalized: true, label: 'Gestão de Marca' });
   });
 });

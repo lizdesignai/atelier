@@ -155,7 +155,10 @@ export function mapRowToHomeSlide(row: Record<string, unknown>): HomeSlideItem {
     cta_href: row.cta_href ? String(row.cta_href) : null,
     client_name: null,
     client_avatar: null,
+    author_id: row.created_by ? String(row.created_by) : null,
     author_name: row.author_name ? String(row.author_name) : null,
+    author_avatar: row.author_avatar ? String(row.author_avatar) : null,
+    source_label: row.eyebrow ? String(row.eyebrow) : 'Aviso da Direção',
     approved_at: row.created_at ? new Date(String(row.created_at)).toISOString() : null,
     is_pinned: Boolean(row.is_pinned),
     display_order: Number(row.display_order || 0),
@@ -223,4 +226,13 @@ export function composeHomeDeck(
   }
 
   return combined;
+}
+
+export function formatSlideDateTime(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const datePart = d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
+  const timePart = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `${datePart} · ${timePart}`;
 }

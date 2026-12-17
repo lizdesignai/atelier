@@ -8,9 +8,17 @@ import type { AccessPopupPayload } from "./AccessCredentialsModal";
 
 const toast = (msg: string) => window.dispatchEvent(new CustomEvent("showToast", { detail: msg }));
 
+export interface InitialNewClientPrefill {
+  nome?: string;
+  email?: string;
+  empresa?: string;
+  instagram?: string;
+}
+
 export function NewProjectModal({
   isOpen,
   initialClientId,
+  initialNewClient,
   initialServiceType,
   availableClients,
   onClose,
@@ -18,6 +26,7 @@ export function NewProjectModal({
 }: {
   isOpen: boolean;
   initialClientId?: string;
+  initialNewClient?: InitialNewClientPrefill;
   initialServiceType?: "Identidade Visual" | "Gestão de Instagram" | "O Mapa" | "Gestão de Tráfego";
   availableClients: any[];
   onClose: () => void;
@@ -45,14 +54,22 @@ export function NewProjectModal({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!isOpen) return;
     if (initialClientId) {
       setIsCreatingNew(false);
       setSelectedClientId(initialClientId);
+    } else if (initialNewClient) {
+      setIsCreatingNew(true);
+      setSelectedClientId("");
+      setNome(initialNewClient.nome || "");
+      setEmail(initialNewClient.email || "");
+      setEmpresa(initialNewClient.empresa || "");
+      setInstagram(initialNewClient.instagram || "");
     }
     if (initialServiceType) {
       setServiceType(initialServiceType);
     }
-  }, [initialClientId, initialServiceType, isOpen]);
+  }, [initialClientId, initialNewClient, initialServiceType, isOpen]);
 
   useEffect(() => {
     if (serviceType === "Identidade Visual") {

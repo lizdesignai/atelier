@@ -4,6 +4,7 @@ import { requireTessera, authError } from '@/lib/tessera/authHelper';
 import { assertUuid, forbidden, toResponse } from '@/lib/tessera/errors';
 import { getFocusBoard } from '@/lib/tessera/tesseraSessions';
 import { listOrgMembers, listOrgProjects } from '@/lib/tessera/itemQueries';
+import { syncActiveBookingsToTessera } from '@/lib/bookings/tesseraSync';
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,6 +21,8 @@ export async function GET(request: NextRequest) {
       }
       targetOwnerId = assertUuid(requestedOwner, 'owner_id');
     }
+
+    await syncActiveBookingsToTessera().catch((err) => console.warn('[focus:booking-sync]', err));
 
     const [board, members, projects] = await Promise.all([
       getFocusBoard(auth.organization.id, targetOwnerId),

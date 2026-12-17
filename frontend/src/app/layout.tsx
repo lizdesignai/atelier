@@ -1,7 +1,10 @@
 // src/app/layout.tsx
 import { headers } from "next/headers";
 import localFont from "next/font/local";
-import { checkClerkHostCompatibility } from "@/lib/identity/clerkOriginGuard";
+import {
+  checkClerkServerReadiness,
+  logAuthEnvMisconfigurationOnce,
+} from "@/lib/identity/clerkOriginGuard";
 import { SafeClerkProvider } from "@/components/auth/SafeClerkProvider";
 import "./globals.css";
 import ClientShell from "./ClientShell";
@@ -34,10 +37,24 @@ export const metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const reqHeaders = await headers();
   const hostHeader = reqHeaders.get("x-forwarded-host") || reqHeaders.get("host");
-  const clerkCompat = checkClerkHostCompatibility(
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+  const clerkCompat = checkClerkServerReadiness({
+    publishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    secretKey: process.env.CLERK_SECRET_KEY,
     hostHeader,
-  );
+  });
+  if (
+    !clerkCompat.enabled &&
+    (clerkCompat.reason === "missing_secret_key" ||
+      clerkCompat.reason === "invalid_secret_key" ||
+      clerkCompat.reason === "key_mode_mismatch")
+  ) {
+    logAuthEnvMisconfigurationOnce("layout", {
+      reason: clerkCompat.reason,
+      publishableMode: clerkCompat.publishableMode,
+      secretMode: clerkCompat.secretMode,
+      actualHost: clerkCompat.actualHost,
+    });
+  }
 
   return (
     <html lang="pt-BR" className={`${roboto.variable} light`} data-theme="light" suppressHydrationWarning>
@@ -79,6 +96,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           enabled={clerkCompat.enabled}
           expectedDomain={clerkCompat.expectedDomain}
           actualHost={clerkCompat.actualHost}
+          disabledReason={clerkCompat.enabled ? null : clerkCompat.reason}
           clerkJSUrl={process.env.NEXT_PUBLIC_CLERK_JS_URL || undefined}
         >
           <ClientShell>

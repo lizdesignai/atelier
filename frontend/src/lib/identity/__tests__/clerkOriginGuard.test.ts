@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkClerkHostCompatibility,
+  checkClerkServerReadiness,
+  checkJwtSecretReadiness,
   decodeClerkPublishableHost,
   extractRootDomainFromClerkHost,
 } from '../clerkOriginGuard';
@@ -51,5 +53,68 @@ describe('identity/clerkOriginGuard', () => {
     const missingRes = checkClerkHostCompatibility('', 'localhost:3001');
     expect(missingRes.enabled).toBe(false);
     expect(missingRes.reason).toBe('missing_key');
+  });
+
+  it('valida paridade entre publishableKey e secretKey no servidor', () => {
+    const liveReady = checkClerkServerReadiness({
+      publishableKey: liveStudioKey,
+      secretKey: 'sk_live_fake_secret_for_test',
+      hostHeader: 'atelier.studioveronna.com.br',
+    });
+    expect(liveReady.enabled).toBe(true);
+    expect(liveReady.reason).toBe('domain_match');
+
+    const mismatchLiveTest = checkClerkServerReadiness({
+      publishableKey: liveStudioKey,
+      secretKey: 'sk_test_fake_secret_for_test',
+      hostHeader: 'atelier.studioveronna.com.br',
+    });
+    expect(mismatchLiveTest.enabled).toBe(false);
+    expect(mismatchLiveTest.reason).toBe('key_mode_mismatch');
+
+    const mismatchTestLive = checkClerkServerReadiness({
+      publishableKey: testDevKey,
+      secretKey: 'sk_live_fake_secret_for_test',
+      hostHeader: 'localhost:3001',
+    });
+    expect(mismatchTestLive.enabled).toBe(false);
+    expect(mismatchTestLive.reason).toBe('key_mode_mismatch');
+
+    const missingSk = checkClerkServerReadiness({
+      publishableKey: liveStudioKey,
+      secretKey: '',
+      hostHeader: 'atelier.studioveronna.com.br',
+    });
+    expect(missingSk.enabled).toBe(false);
+    expect(missingSk.reason).toBe('missing_secret_key');
+
+    const invalidSk = checkClerkServerReadiness({
+      publishableKey: liveStudioKey,
+      secretKey: 'invalid_key',
+      hostHeader: 'atelier.studioveronna.com.br',
+    });
+    expect(invalidSk.enabled).toBe(false);
+    expect(invalidSk.reason).toBe('invalid_secret_key');
+  });
+
+  it('valida prontidao de JWT_SECRET sem expor o valor', () => {
+    expect(checkJwtSecretReadiness({})).toEqual({
+      ready: false,
+      reason: 'jwt_secret_missing',
+    });
+    expect(checkJwtSecretReadiness({ JWT_SECRET: 'curto' })).toEqual({
+      ready: false,
+      reason: 'jwt_secret_too_short',
+    });
+    expect(checkJwtSecretReadiness({ JWT_SECRET: 'segredo-jwt-valido-2026' })).toEqual({
+      ready: true,
+      reason: 'ok',
+    });
+    expect(
+      checkJwtSecretReadiness({ SUPABASE_SERVICE_ROLE_KEY: 'fallback-service-key-2026' })
+    ).toEqual({
+      ready: true,
+      reason: 'ok',
+    });
   });
 });

@@ -38,6 +38,7 @@
    */
   --font-awesome: "Awesome", "Elegant", serif;
   --font-analog: "Analog", serif;
+  --font-handwritten: "HomemadeApple", "Analog", cursive;
   --font-elegant: "Awesome", "Elegant", serif;
   --font-roboto: var(--font-roboto), "RobotoLocal", sans-serif;
   
@@ -90,6 +91,15 @@
     font-style: normal;
     font-display: swap;
     size-adjust: 122%;
+  }
+
+  /* Fonte Manuscrita Artesanal: Homemade Apple */
+  @font-face {
+    font-family: 'HomemadeApple';
+    src: url('/fonts/HomemadeApple-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
   }
 
   /* Fallback local Roboto da pasta /fonts */
@@ -221,6 +231,16 @@
     background: rgba(20, 44, 72, 0.45);
   }
 
+  .no-scrollbar {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
   /* Estados de Interação do Cursor: Gradiente Navy (#142C48) / Bordô Veronna (#640606) com Glow Reativo */
   a, button, select, input, label, [role="button"] {
     cursor: url("data:image/svg+xml,%3Csvg width='32' height='32' viewBox='0 0 32 32' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3ClinearGradient id='gradHover' x1='0' y1='0' x2='100%25' y2='100%25'%3E%3Cstop stop-color='%23142C48' /%3E%3Cstop offset='1' stop-color='%23640606' /%3E%3C/linearGradient%3E%3Cfilter id='glow' x='-2' y='-2' width='36' height='36'%3E%3CfeDropShadow dx='0' dy='2' stdDeviation='3' flood-color='%23142C48' flood-opacity='0.45' /%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M5.5 3.5 L24.5 11 L14.5 14.5 L11 24.5 Z' fill='url(%23gradHover)' stroke='url(%23gradHover)' stroke-width='3' stroke-linejoin='round' stroke-linecap='round' filter='url(%23glow)' /%3E%3C/svg%3E") 4 3, pointer !important;
@@ -246,6 +266,44 @@
     --theme-ambient-1: rgba(185, 209, 227, 0.45);
     --theme-ambient-2: rgba(20, 44, 72, 0.12);
     --theme-ambient-3: rgba(100, 6, 6, 0.08);
+    --agenda-paper-top: #FBF8F2;
+    --agenda-paper-bottom: #F3ECE0;
+    --agenda-ink: #182334;
+    --agenda-ink-muted: rgba(24, 35, 52, 0.58);
+    --agenda-spine-from: #0D1D30;
+    --agenda-spine-to: #1B3B60;
+    --agenda-spine-rib: rgba(255, 255, 255, 0.16);
+    --agenda-ribbon-bg: linear-gradient(180deg, #8B111C 0%, #5F0710 100%);
+    --agenda-rule-line: rgba(20, 44, 72, 0.075);
+    --agenda-margin-line: rgba(122, 11, 22, 0.22);
+    --agenda-page-edge: #E5DDD0;
+    --agenda-border: rgba(20, 44, 72, 0.16);
+    --diary-paper-1: #FDFBF5;
+    --diary-paper-2: #F5EEE0;
+    --diary-ink-pen: #1B3152;
+    --diary-ink-pencil: rgba(52, 48, 42, 0.62);
+    --diary-ink-bordo: #8E1A26;
+    --diary-rule-line: rgba(105, 130, 160, 0.17);
+    --diary-margin-rose: rgba(185, 84, 96, 0.34);
+    --diary-hole-fill: #DFD5C3;
+    --diary-hole-shadow: rgba(20, 44, 72, 0.28);
+    --diary-wire-stroke: #8A7968;
+    --diary-tape-bg: rgba(224, 198, 162, 0.56);
+    --diary-border: rgba(130, 108, 84, 0.24);
+    --diary-stack-1: #F1E9D9;
+    --diary-stack-2: #E6DCC9;
+    --dossier-folder-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(244, 239, 230, 0.78) 100%);
+    --dossier-tab-inactive: rgba(232, 227, 221, 0.72);
+    --dossier-strip-bg: rgba(255, 255, 255, 0.78);
+    --dossier-strip-hover: rgba(255, 255, 255, 0.96);
+    --dossier-border: rgba(20, 44, 72, 0.14);
+    --dossier-ink: #172334;
+    --dossier-ink-muted: rgba(23, 35, 52, 0.62);
+    --dossier-brass: #B5894B;
+    --dossier-notch-bg: #F3EFE7;
+    --dossier-ticket-from: #0C1B2D;
+    --dossier-ticket-to: #152D49;
+    --dossier-stub-bg: rgba(7, 15, 26, 0.42);
     color-scheme: light;
   }
 
@@ -264,6 +322,44 @@
     --theme-ambient-1: rgba(35, 78, 128, 0.38);
     --theme-ambient-2: rgba(100, 6, 6, 0.22);
     --theme-ambient-3: rgba(112, 191, 255, 0.15);
+    --agenda-paper-top: #12243B;
+    --agenda-paper-bottom: #0B1829;
+    --agenda-ink: #EDE7DD;
+    --agenda-ink-muted: rgba(237, 231, 221, 0.62);
+    --agenda-spine-from: #060E18;
+    --agenda-spine-to: #142C48;
+    --agenda-spine-rib: rgba(185, 209, 227, 0.16);
+    --agenda-ribbon-bg: linear-gradient(180deg, #9B1622 0%, #640606 100%);
+    --agenda-rule-line: rgba(185, 209, 227, 0.08);
+    --agenda-margin-line: rgba(174, 10, 10, 0.35);
+    --agenda-page-edge: #1A3352;
+    --agenda-border: rgba(185, 209, 227, 0.18);
+    --diary-paper-1: #131C2B;
+    --diary-paper-2: #0D1521;
+    --diary-ink-pen: #EFE7D8;
+    --diary-ink-pencil: rgba(215, 223, 234, 0.58);
+    --diary-ink-bordo: #F08A95;
+    --diary-rule-line: rgba(185, 209, 227, 0.11);
+    --diary-margin-rose: rgba(214, 106, 118, 0.32);
+    --diary-hole-fill: #080E18;
+    --diary-hole-shadow: rgba(0, 0, 0, 0.65);
+    --diary-wire-stroke: #8FA3B8;
+    --diary-tape-bg: rgba(185, 209, 227, 0.22);
+    --diary-border: rgba(185, 209, 227, 0.2);
+    --diary-stack-1: #182538;
+    --diary-stack-2: #1E2E44;
+    --dossier-folder-bg: linear-gradient(180deg, rgba(19, 39, 64, 0.68) 0%, rgba(12, 27, 46, 0.76) 100%);
+    --dossier-tab-inactive: rgba(15, 33, 56, 0.56);
+    --dossier-strip-bg: rgba(20, 44, 72, 0.52);
+    --dossier-strip-hover: rgba(28, 58, 94, 0.76);
+    --dossier-border: rgba(185, 209, 227, 0.18);
+    --dossier-ink: #EFE8DC;
+    --dossier-ink-muted: rgba(239, 232, 220, 0.64);
+    --dossier-brass: #8AB2D0;
+    --dossier-notch-bg: #10243C;
+    --dossier-ticket-from: #071321;
+    --dossier-ticket-to: #132C4A;
+    --dossier-stub-bg: rgba(5, 11, 19, 0.55);
     color-scheme: dark;
   }
 
@@ -294,6 +390,44 @@
     --theme-ambient-1: rgba(100, 6, 6, 0.35);
     --theme-ambient-2: rgba(35, 78, 128, 0.38);
     --theme-ambient-3: rgba(185, 209, 227, 0.18);
+    --agenda-paper-top: #112236;
+    --agenda-paper-bottom: #18101C;
+    --agenda-ink: #EDE7DD;
+    --agenda-ink-muted: rgba(237, 231, 221, 0.64);
+    --agenda-spine-from: #430404;
+    --agenda-spine-to: #6E0A0A;
+    --agenda-spine-rib: rgba(232, 227, 221, 0.18);
+    --agenda-ribbon-bg: linear-gradient(180deg, #234E80 0%, #10243C 100%);
+    --agenda-rule-line: rgba(232, 227, 221, 0.08);
+    --agenda-margin-line: rgba(174, 10, 10, 0.4);
+    --agenda-page-edge: #242130;
+    --agenda-border: rgba(232, 227, 221, 0.2);
+    --diary-paper-1: #19131C;
+    --diary-paper-2: #120E16;
+    --diary-ink-pen: #F2E9DB;
+    --diary-ink-pencil: rgba(232, 221, 212, 0.6);
+    --diary-ink-bordo: #F08A95;
+    --diary-rule-line: rgba(232, 227, 221, 0.1);
+    --diary-margin-rose: rgba(206, 78, 92, 0.38);
+    --diary-hole-fill: #0B080E;
+    --diary-hole-shadow: rgba(0, 0, 0, 0.72);
+    --diary-wire-stroke: #B89D82;
+    --diary-tape-bg: rgba(174, 10, 10, 0.34);
+    --diary-border: rgba(232, 227, 221, 0.2);
+    --diary-stack-1: #231926;
+    --diary-stack-2: #2B1F2E;
+    --dossier-folder-bg: linear-gradient(180deg, rgba(20, 38, 62, 0.78) 0%, rgba(28, 16, 24, 0.84) 100%);
+    --dossier-tab-inactive: rgba(16, 28, 46, 0.62);
+    --dossier-strip-bg: rgba(24, 42, 66, 0.58);
+    --dossier-strip-hover: rgba(42, 24, 34, 0.78);
+    --dossier-border: rgba(232, 227, 221, 0.2);
+    --dossier-ink: #EFE8DC;
+    --dossier-ink-muted: rgba(239, 232, 220, 0.66);
+    --dossier-brass: #D49B6A;
+    --dossier-notch-bg: #181B2C;
+    --dossier-ticket-from: #0D1B2D;
+    --dossier-ticket-to: #3C0910;
+    --dossier-stub-bg: rgba(10, 8, 16, 0.52);
     color-scheme: dark;
   }
 
@@ -373,6 +507,15 @@
     font-weight: normal;
     font-size: 1.08em;
     font-variant-ligatures: common-ligatures discretionary-ligatures;
+  }
+
+  /* Tipografia Manuscrita Caseira: Homemade Apple */
+  .font-handwritten {
+    font-family: var(--font-handwritten);
+    font-style: normal;
+    text-transform: none;
+    letter-spacing: 0.01em;
+    font-weight: 400;
   }
 
   /* Spans de Detalhe dentro de Títulos Principais recebem a fonte Analog e o Bordô Veronna (#640606) */
@@ -732,5 +875,103 @@
     .focus-active-card::before {
       animation: none;
     }
+  }
+
+  @keyframes vitrineProgressFill {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  /* Agenda Física Editorial — Studio Veronna */
+  .atelier-agenda-shell {
+    position: relative;
+    border: 1px solid var(--agenda-border);
+    box-shadow:
+      0 20px 38px -18px rgba(13, 29, 48, 0.32),
+      3px 3px 0 -1px var(--agenda-page-edge),
+      5px 5px 0 -1px var(--agenda-border);
+  }
+
+  .atelier-agenda-spine {
+    background: linear-gradient(180deg, var(--agenda-spine-from) 0%, var(--agenda-spine-to) 50%, var(--agenda-spine-from) 100%);
+    box-shadow: inset -2px 0 6px rgba(0, 0, 0, 0.28);
+  }
+
+  .atelier-agenda-paper {
+    background-image:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 27px,
+        var(--agenda-rule-line) 27px,
+        var(--agenda-rule-line) 28px
+      ),
+      linear-gradient(180deg, var(--agenda-paper-top) 0%, var(--agenda-paper-bottom) 100%);
+    box-shadow: inset 12px 0 18px -12px rgba(13, 29, 48, 0.24);
+  }
+
+  .atelier-agenda-ribbon {
+    background: var(--agenda-ribbon-bg);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+    box-shadow: 0 6px 12px -4px rgba(0, 0, 0, 0.38);
+  }
+
+  /* Agenda Física Artesanal (Manuscrita e Caseira) */
+  .atelier-diary-shell {
+    position: relative;
+    border: 1px solid var(--diary-border);
+    box-shadow:
+      0 18px 34px -16px rgba(24, 18, 12, 0.26),
+      3px 3px 0 -1px var(--diary-stack-1),
+      5px 5px 0 -1px var(--diary-stack-2),
+      6px 6px 0 -1px var(--diary-border);
+  }
+
+  .atelier-diary-paper {
+    background-image:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 27px,
+        var(--diary-rule-line) 27px,
+        var(--diary-rule-line) 28px
+      ),
+      linear-gradient(180deg, var(--diary-paper-1) 0%, var(--diary-paper-2) 100%);
+    box-shadow: inset 10px 0 16px -12px rgba(20, 44, 72, 0.16);
+  }
+
+  .atelier-diary-washi {
+    background: var(--diary-tape-bg);
+    backdrop-filter: blur(2px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    transform: rotate(-2.5deg);
+  }
+
+  /* Fichário de Produção — Studio Veronna */
+  .atelier-dossier-body {
+    background: var(--dossier-folder-bg);
+    backdrop-filter: blur(18px) saturate(135%);
+    border: 1px solid var(--dossier-border);
+    box-shadow:
+      0 18px 34px -18px rgba(13, 29, 48, 0.24),
+      0 2px 0 -1px var(--dossier-border);
+  }
+
+  .atelier-dossier-ticket {
+    background: linear-gradient(135deg, var(--dossier-ticket-from) 0%, var(--dossier-ticket-to) 100%);
+    box-shadow:
+      0 14px 30px -14px rgba(8, 18, 30, 0.52),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .atelier-dossier-strip {
+    background: var(--dossier-strip-bg);
+    border: 1px solid var(--dossier-border);
+    transition: transform 0.16s var(--ease-fluid), background-color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .atelier-dossier-strip:hover {
+    background: var(--dossier-strip-hover);
+    transform: translateY(-1px);
   }
 }

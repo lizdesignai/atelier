@@ -3,12 +3,15 @@
 
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Building2, Search, X } from 'lucide-react';
+import { Archive, ArrowLeft, Building2, Search, X } from 'lucide-react';
 import { ClientEdgePhoto } from '@/components/clientes/ClientAvatar';
 import type { WalletEntity } from './analyticsTypes';
 
 interface UnifiedWalletRailProps {
   wallet: WalletEntity[];
+  finalizedCount: number;
+  walletMode: 'active' | 'finalized';
+  onChangeWalletMode: (mode: 'active' | 'finalized') => void;
   selectedId: string;
   selectedKind: 'project' | 'agency';
   onSelect: (id: string, kind: 'project' | 'agency') => void;
@@ -18,6 +21,9 @@ type WalletFilter = 'all' | 'project' | 'agency';
 
 export const UnifiedWalletRail: React.FC<UnifiedWalletRailProps> = ({
   wallet,
+  finalizedCount,
+  walletMode,
+  onChangeWalletMode,
   selectedId,
   selectedKind,
   onSelect,
@@ -39,14 +45,15 @@ export const UnifiedWalletRail: React.FC<UnifiedWalletRailProps> = ({
       <div className="shrink-0 p-3.5 border-b border-[var(--color-atelier-grafite)]/10 space-y-2.5">
         <div className="flex items-center justify-between">
           <h2 className="font-elegant text-lg tracking-wide text-[var(--color-atelier-grafite)]">
-            Carteira
+            {walletMode === 'finalized' ? 'Finalizados' : 'Carteira'}
           </h2>
           <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[var(--color-atelier-grafite)]/[0.07] text-[var(--color-atelier-grafite)]/80 tabular-nums">
             {filtered.length}
           </span>
         </div>
 
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] border border-[var(--color-atelier-grafite)]/10">
+        {walletMode === 'active' && (
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.05] border border-[var(--color-atelier-grafite)]/10">
           {([
             { id: 'all', label: 'Todos' },
             { id: 'project', label: 'Clientes' },
@@ -73,7 +80,8 @@ export const UnifiedWalletRail: React.FC<UnifiedWalletRailProps> = ({
               </button>
             );
           })}
-        </div>
+          </div>
+        )}
 
         <div className="relative flex items-center">
           <Search className="w-3.5 h-3.5 text-[var(--color-atelier-grafite)]/45 absolute left-3 pointer-events-none" />
@@ -136,20 +144,34 @@ export const UnifiedWalletRail: React.FC<UnifiedWalletRailProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0 tabular-nums">
-                    {item.overdueCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--color-veronna-bordo)] text-[#FAF7F2]">
-                        {item.overdueCount}
+                    {item.isFinalized ? (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold ${
+                          active
+                            ? 'bg-white/20 text-[#FAF7F2]'
+                            : 'bg-[var(--color-atelier-grafite)]/[0.08] text-[var(--color-atelier-grafite)]/70'
+                        }`}
+                      >
+                        Encerrado
                       </span>
+                    ) : (
+                      <>
+                        {item.overdueCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--color-veronna-bordo)] text-[#FAF7F2]">
+                            {item.overdueCount}
+                          </span>
+                        )}
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            active
+                              ? 'bg-white/20 text-[#FAF7F2]'
+                              : 'bg-[var(--color-atelier-grafite)]/[0.08] text-[var(--color-atelier-grafite)]/80'
+                          }`}
+                        >
+                          {item.openCount}
+                        </span>
+                      </>
                     )}
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        active
-                          ? 'bg-white/20 text-[#FAF7F2]'
-                          : 'bg-[var(--color-atelier-grafite)]/[0.08] text-[var(--color-atelier-grafite)]/80'
-                      }`}
-                    >
-                      {item.openCount}
-                    </span>
                   </div>
                 </div>
               </button>
@@ -157,6 +179,31 @@ export const UnifiedWalletRail: React.FC<UnifiedWalletRailProps> = ({
           })
         )}
       </div>
+
+      {(finalizedCount > 0 || walletMode === 'finalized') && (
+        <div className="shrink-0 p-2.5 border-t border-[var(--color-atelier-grafite)]/10">
+          <button
+            type="button"
+            onClick={() => onChangeWalletMode(walletMode === 'active' ? 'finalized' : 'active')}
+            className="w-full py-1.5 px-3 rounded-xl text-[11px] font-semibold flex items-center justify-between bg-[var(--color-atelier-grafite)]/[0.05] hover:bg-[var(--color-atelier-grafite)]/[0.1] text-[var(--color-atelier-grafite)]/80 transition cursor-pointer"
+          >
+            {walletMode === 'finalized' ? (
+              <span className="inline-flex items-center gap-1.5">
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Voltar aos ativos
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5">
+                <Archive className="w-3.5 h-3.5 opacity-70" />
+                Finalizados
+              </span>
+            )}
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums bg-[var(--color-atelier-grafite)]/10">
+              {walletMode === 'finalized' ? 'Ativos' : finalizedCount}
+            </span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 };
