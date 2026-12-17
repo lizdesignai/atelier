@@ -25,10 +25,7 @@ export function CaptureAgendaWeekStrip({
   onSelectDate,
 }: CaptureAgendaWeekStripProps) {
   return (
-    <div
-      className="shrink-0 flex items-center gap-1 pb-2 mb-1.5 border-b"
-      style={{ borderColor: 'var(--agenda-border)' }}
-    >
+    <div className="shrink-0 flex items-center gap-1 pb-2 mb-1">
       <button
         type="button"
         aria-label="Semana anterior"

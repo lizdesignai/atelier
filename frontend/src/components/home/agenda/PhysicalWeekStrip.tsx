@@ -2,7 +2,6 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { HomeCaptureRequestItem } from '@/lib/home/types';
 import type { AgendaDayCell } from './captureAgendaHelpers';
@@ -25,10 +24,7 @@ export function PhysicalWeekStrip({
   onSelectDate,
 }: PhysicalWeekStripProps) {
   return (
-    <div
-      className="shrink-0 flex items-center gap-0.5 pb-1.5 border-b"
-      style={{ borderColor: 'var(--diary-border)' }}
-    >
+    <div className="shrink-0 flex items-center gap-0.5 pb-2 mb-1">
       <button
         type="button"
         aria-label="Semana anterior"
@@ -62,40 +58,19 @@ export function PhysicalWeekStrip({
                 {day.weekdayShort.toLowerCase()}
               </span>
 
-              <span className="relative flex items-center justify-center w-6 h-6">
-                {selected && (
-                  <svg
-                    viewBox="0 0 34 30"
-                    fill="none"
-                    aria-hidden="true"
-                    className="absolute inset-0 w-full h-full pointer-events-none"
-                  >
-                    <motion.path
-                      d="M17.4 2.8C9.8 2.2 3.2 7.5 3.1 14.9C3 22.3 9.7 27.3 17.7 27.1C25.8 26.9 31.3 21.4 30.8 14.2C30.4 7.7 24.4 3.6 15.9 3.6"
-                      stroke="var(--diary-ink-bordo)"
-                      strokeWidth="1.65"
-                      strokeLinecap="round"
-                      initial={{ pathLength: 0, opacity: 0.4 }}
-                      animate={{ pathLength: 1, opacity: 0.92 }}
-                      transition={{ duration: 0.38, ease: 'easeOut' }}
-                    />
-                  </svg>
-                )}
-
+              <span
+                className={`relative flex items-center justify-center w-6 h-6 rounded-full transition-colors ${
+                  selected
+                    ? 'bg-[var(--diary-ink-bordo)]/12 ring-1 ring-[var(--diary-ink-bordo)]/40'
+                    : ''
+                }`}
+              >
                 <span
                   className={`relative z-10 text-[11.5px] tabular-nums leading-none transition-transform group-hover:scale-105 ${
-                    selected
-                      ? 'font-bold'
-                      : day.isToday
-                        ? 'font-bold underline decoration-wavy underline-offset-2'
-                        : 'font-medium'
+                    selected || day.isToday ? 'font-bold' : 'font-medium'
                   }`}
                   style={{
-                    color: selected
-                      ? 'var(--diary-ink-bordo)'
-                      : day.isToday
-                        ? 'var(--diary-ink-bordo)'
-                        : 'var(--diary-ink-pen)',
+                    color: selected || day.isToday ? 'var(--diary-ink-bordo)' : 'var(--diary-ink-pen)',
                   }}
                 >
                   {day.dayNumber}

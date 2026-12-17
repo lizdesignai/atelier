@@ -4,10 +4,9 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowUpRight, Calendar, Monitor } from 'lucide-react';
+import { ArrowUpRight, Monitor } from 'lucide-react';
 import type { HomeCaptureRequestItem } from '@/lib/home/types';
 import { PhysicalAgendaEntryRow } from './PhysicalAgendaEntryRow';
-import { PhysicalSpiralSpine } from './PhysicalSpiralSpine';
 import { PhysicalWeekStrip } from './PhysicalWeekStrip';
 import {
   addDaysToDateKey,
@@ -66,28 +65,11 @@ export function PhysicalCaptureAgenda({
   return (
     <section
       aria-label="Agenda física artesanal de captações"
-      className="atelier-diary-shell rounded-r-[1.25rem] rounded-l-[0.45rem] flex flex-1 min-h-0 overflow-hidden"
+      className="atelier-diary-shell rounded-[1.25rem] flex flex-1 min-h-0 overflow-hidden"
     >
-      <PhysicalSpiralSpine />
-
-      {/* Folha de papel algodão pautada */}
-      <div className="atelier-diary-paper relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden px-3 sm:px-4 pt-2.5 pb-2">
-        <Link
-          href="/admin/agenda"
-          title="Abrir Agenda Completa de Captações"
-          className="atelier-diary-washi absolute top-2 right-3 z-20 px-2.5 py-1 rounded-[2px] flex items-center gap-1 text-[9.5px] font-semibold hover:scale-105 transition-transform"
-          style={{ color: 'var(--diary-ink-pen)' }}
-        >
-          {pendingCount > 0 ? (
-            <span style={{ color: 'var(--diary-ink-bordo)' }}>
-              {pendingCount} {pendingCount === 1 ? 'pend.' : 'pends.'}
-            </span>
-          ) : (
-            <><Calendar size={10} /><span>agenda</span></>
-          )}
-        </Link>
-
-        <div className="shrink-0 pr-16 flex items-end justify-between gap-2 pb-1.5">
+      {/* Folha limpa e minimalista */}
+      <div className="atelier-diary-paper relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden px-4 sm:px-5 pt-3.5 pb-2.5">
+        <div className="shrink-0 flex items-end justify-between gap-2 pb-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <img src="/images/Ativo%205-1.svg" alt="" aria-hidden="true" className="w-2.5 h-2.5 object-contain opacity-65 invert dark:invert-0" />
@@ -107,6 +89,16 @@ export function PhysicalCaptureAgenda({
           </div>
 
           <div className="flex items-center gap-2 text-[10px] shrink-0 pb-0.5">
+            {pendingCount > 0 && (
+              <Link
+                href="/admin/agenda"
+                title="Abrir pendências na Agenda Completa"
+                className="px-2 py-0.5 rounded-full text-[9px] font-semibold tabular-nums bg-[var(--diary-ink-bordo)]/10 hover:bg-[var(--diary-ink-bordo)]/15 transition"
+                style={{ color: 'var(--diary-ink-bordo)' }}
+              >
+                {pendingCount} {pendingCount === 1 ? 'pend.' : 'pends.'}
+              </Link>
+            )}
             {(['day', 'upcoming'] as const).map((m) => {
               const active = mode === m;
               return (
@@ -147,7 +139,7 @@ export function PhysicalCaptureAgenda({
                 transition={{ duration: 0.18 }}
                 className="flex flex-col"
               >
-                <div className="flex items-baseline justify-between gap-2 py-1 border-b" style={{ borderColor: 'var(--diary-border)' }}>
+                <div className="flex items-baseline justify-between gap-2 py-1.5">
                   <div className="flex items-baseline gap-2 min-w-0">
                     <span className="font-elegant text-xl leading-none tabular-nums" style={{ color: 'var(--diary-ink-pen)' }}>
                       {dayHeader.dayNumber}
@@ -186,7 +178,7 @@ export function PhysicalCaptureAgenda({
                       <button
                         type="button"
                         onClick={() => selectDate(nextCaptureKey)}
-                        className="mt-1 text-[10.5px] font-semibold underline decoration-wavy underline-offset-4 cursor-pointer hover:opacity-80"
+                        className="mt-1 text-[10.5px] font-semibold underline underline-offset-4 cursor-pointer hover:opacity-80"
                         style={{ color: 'var(--diary-ink-bordo)' }}
                       >
                         folhear até {formatAgendaDayHeader(nextCaptureKey).shortBanner}
@@ -194,7 +186,7 @@ export function PhysicalCaptureAgenda({
                     )}
                   </div>
                 ) : (
-                  <div className="divide-y" style={{ borderColor: 'var(--diary-rule-line)' }}>
+                  <div className="flex flex-col gap-1">
                     {dayCaptures.map((cap) => <PhysicalAgendaEntryRow key={cap.id} capture={cap} />)}
                   </div>
                 )}
@@ -225,9 +217,8 @@ export function PhysicalCaptureAgenda({
                         <button
                           type="button"
                           onClick={() => selectDate(dateKey)}
-                          className="sticky top-0 z-10 py-1 px-1 flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-[0.15em] border-b cursor-pointer hover:opacity-80"
+                          className="sticky top-0 z-10 py-1 px-1 flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-[0.15em] cursor-pointer hover:opacity-80"
                           style={{
-                            borderColor: 'var(--diary-border)',
                             color: dateKey === todayKey ? 'var(--diary-ink-bordo)' : 'var(--diary-ink-pencil)',
                             background: 'var(--diary-paper-1)',
                           }}
@@ -235,7 +226,7 @@ export function PhysicalCaptureAgenda({
                           <span>{hdr.shortBanner}{dateKey === todayKey ? ' · hoje' : ''}</span>
                           <span>{items.length}</span>
                         </button>
-                        <div className="divide-y" style={{ borderColor: 'var(--diary-rule-line)' }}>
+                        <div className="flex flex-col gap-1">
                           {items.map((cap) => <PhysicalAgendaEntryRow key={cap.id} capture={cap} />)}
                         </div>
                       </div>
@@ -249,8 +240,8 @@ export function PhysicalCaptureAgenda({
 
         {/* Rodapé discreto + alternador para a versão digital preservada */}
         <div
-          className="shrink-0 pt-1.5 mt-1 border-t flex items-center justify-between gap-2 text-[10px]"
-          style={{ borderColor: 'var(--diary-border)', color: 'var(--diary-ink-pencil)' }}
+          className="shrink-0 pt-2 mt-1.5 flex items-center justify-between gap-2 text-[10px]"
+          style={{ color: 'var(--diary-ink-pencil)' }}
         >
           <span className="tabular-nums truncate">
             {captures.length > 0

@@ -29,13 +29,10 @@ export function CaptureAgendaEntryRow({ capture }: CaptureAgendaEntryRowProps) {
   return (
     <Link
       href={capture.href}
-      className="group grid grid-cols-[54px_1fr] items-stretch hover:bg-[var(--color-atelier-grafite)]/[0.045] transition-colors"
+      className="group grid grid-cols-[48px_1fr] gap-2 items-stretch px-2 py-1.5 rounded-xl hover:bg-[var(--color-atelier-grafite)]/[0.045] transition-colors"
     >
-      {/* Calha horária à esquerda da linha de margem */}
-      <div
-        className="py-2 pr-2 flex flex-col items-end justify-start text-right tabular-nums select-none border-r"
-        style={{ borderColor: 'var(--agenda-margin-line)' }}
-      >
+      {/* Calha horária limpa */}
+      <div className="py-0.5 flex flex-col items-end justify-start text-right tabular-nums select-none">
         <span className="text-[12px] font-bold leading-tight text-[var(--agenda-ink)]">
           {span.start}
         </span>
@@ -50,11 +47,11 @@ export function CaptureAgendaEntryRow({ capture }: CaptureAgendaEntryRowProps) {
         ) : null}
       </div>
 
-      {/* Entrada pautada do compromisso */}
-      <div className="relative py-2 pl-2.5 pr-1.5 min-w-0">
+      {/* Entrada minimalista do compromisso */}
+      <div className="relative py-0.5 pl-2.5 min-w-0">
         <span
           aria-hidden="true"
-          className={`absolute left-1 top-2 bottom-2 w-[2.5px] rounded-full ${inkStripe}`}
+          className={`absolute left-0 top-1 bottom-1 w-[2.5px] rounded-full ${inkStripe}`}
         />
 
         <div className="pl-2 flex items-start gap-2 min-w-0">

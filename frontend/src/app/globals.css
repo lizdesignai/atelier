@@ -886,10 +886,7 @@
   .atelier-agenda-shell {
     position: relative;
     border: 1px solid var(--agenda-border);
-    box-shadow:
-      0 20px 38px -18px rgba(13, 29, 48, 0.32),
-      3px 3px 0 -1px var(--agenda-page-edge),
-      5px 5px 0 -1px var(--agenda-border);
+    box-shadow: 0 12px 28px -18px rgba(13, 29, 48, 0.2);
   }
 
   .atelier-agenda-spine {
@@ -898,16 +895,7 @@
   }
 
   .atelier-agenda-paper {
-    background-image:
-      repeating-linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 27px,
-        var(--agenda-rule-line) 27px,
-        var(--agenda-rule-line) 28px
-      ),
-      linear-gradient(180deg, var(--agenda-paper-top) 0%, var(--agenda-paper-bottom) 100%);
-    box-shadow: inset 12px 0 18px -12px rgba(13, 29, 48, 0.24);
+    background: var(--agenda-paper-top);
   }
 
   .atelier-agenda-ribbon {
@@ -920,24 +908,11 @@
   .atelier-diary-shell {
     position: relative;
     border: 1px solid var(--diary-border);
-    box-shadow:
-      0 18px 34px -16px rgba(24, 18, 12, 0.26),
-      3px 3px 0 -1px var(--diary-stack-1),
-      5px 5px 0 -1px var(--diary-stack-2),
-      6px 6px 0 -1px var(--diary-border);
+    box-shadow: 0 12px 28px -18px rgba(24, 18, 12, 0.18);
   }
 
   .atelier-diary-paper {
-    background-image:
-      repeating-linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 27px,
-        var(--diary-rule-line) 27px,
-        var(--diary-rule-line) 28px
-      ),
-      linear-gradient(180deg, var(--diary-paper-1) 0%, var(--diary-paper-2) 100%);
-    box-shadow: inset 10px 0 16px -12px rgba(20, 44, 72, 0.16);
+    background: var(--diary-paper-1);
   }
 
   .atelier-diary-washi {

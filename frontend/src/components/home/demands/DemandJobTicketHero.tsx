@@ -43,10 +43,10 @@ export function DemandJobTicketHero({
 
   return (
     <div
-      className={`relative rounded-[1.05rem] overflow-hidden border text-[#FAF7F2] ${
+      className={`relative rounded-[1.05rem] overflow-hidden border text-[#FAF7F2] bg-[#142C48] shadow-[0_12px_26px_-16px_rgba(8,18,30,0.4)] ${
         item.is_live
-          ? 'focus-active-card border-white/25'
-          : 'bg-gradient-to-br from-[#0B192B] via-[#132B47] to-[#08121E] border-white/15 shadow-[0_14px_30px_-14px_rgba(8,18,30,0.45)]'
+          ? 'border-emerald-300/45 ring-1 ring-emerald-400/20'
+          : 'border-white/12'
       }`}
     >
       <div className="relative z-10 flex items-stretch min-h-[120px]">

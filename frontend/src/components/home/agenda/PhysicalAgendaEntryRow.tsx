@@ -21,13 +21,10 @@ export function PhysicalAgendaEntryRow({ capture }: PhysicalAgendaEntryRowProps)
   return (
     <Link
       href={capture.href}
-      className="group grid grid-cols-[48px_1fr] items-stretch hover:bg-[var(--color-atelier-grafite)]/[0.03] transition-colors"
+      className="group grid grid-cols-[44px_1fr] gap-2.5 items-start px-2 py-1.5 rounded-xl hover:bg-[var(--color-atelier-grafite)]/[0.04] transition-colors"
     >
-      {/* Calha de horários em grafite suave antes da linha dupla rosada */}
-      <div
-        className="py-2 pr-2 flex flex-col items-end justify-start text-right tabular-nums select-none border-r-[3px] border-double"
-        style={{ borderColor: 'var(--diary-margin-rose)' }}
-      >
+      {/* Calha limpa de horários */}
+      <div className="pt-0.5 flex flex-col items-end justify-start text-right tabular-nums select-none">
         <span
           className="text-[11px] font-semibold leading-tight"
           style={{ color: 'var(--diary-ink-pen)' }}
@@ -44,8 +41,8 @@ export function PhysicalAgendaEntryRow({ capture }: PhysicalAgendaEntryRowProps)
         )}
       </div>
 
-      {/* Anotação manuscrita na pauta */}
-      <div className="py-1.5 pl-2.5 pr-1 min-w-0 flex items-start gap-2">
+      {/* Anotação minimalista */}
+      <div className="min-w-0 flex items-start gap-2">
         <HomeMiniAvatar
           src={capture.client_avatar}
           name={capture.client_name}
@@ -63,18 +60,14 @@ export function PhysicalAgendaEntryRow({ capture }: PhysicalAgendaEntryRowProps)
 
             {isPending ? (
               <span
-                className="shrink-0 relative inline-flex flex-col items-end text-[9px] font-semibold italic tracking-wide"
+                className="shrink-0 inline-flex items-center gap-1 text-[9px] font-medium tracking-wide"
                 style={{ color: 'var(--diary-ink-bordo)' }}
               >
+                <span
+                  className="w-1 h-1 rounded-full"
+                  style={{ background: 'var(--diary-ink-bordo)' }}
+                />
                 <span>confirmar</span>
-                <svg viewBox="0 0 46 5" fill="none" className="w-10 h-1 -mt-0.5">
-                  <path
-                    d="M1 3.2C11 1.2 21 4.4 31 2.2C37 1 42 3 45 2.4"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                    strokeLinecap="round"
-                  />
-                </svg>
               </span>
             ) : (
               <span className="shrink-0 inline-flex items-center gap-0.5 text-[9px] font-medium text-emerald-700 dark:text-emerald-300">
