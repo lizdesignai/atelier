@@ -96,8 +96,9 @@ export interface WalletEntity {
   id: string;
   kind: 'project' | 'agency';
   name: string;
-  label: 'IDV' | 'Gestão de Marca' | 'Agência';
+  label: 'IDV' | 'Gestão de Marca' | 'Fórmula de Lançamento' | 'Gestão de Tráfego' | 'Agência';
   isIdv: boolean;
+  isLaunch?: boolean;
   isFinalized?: boolean;
   avatar_url?: string | null;
   client_id?: string | null;

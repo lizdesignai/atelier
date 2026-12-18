@@ -2,6 +2,12 @@ import { getDb } from '@/lib/db';
 import { toIsoDateOnly } from '@/lib/dateInput';
 import { CycleEngine } from '@/lib/presenca/CycleEngine';
 import { ensureMonthlyTrafficDemands } from '@/lib/traffic/trafficDemandsService';
+import { ensureLaunchProjectSetup } from '@/lib/launch/launchDemandsService';
+import {
+  LAUNCH_PACKAGE_SCOPES,
+  type LaunchPackageScope,
+  type LaunchScheduleModality,
+} from '@/lib/launch/launchTypes';
 import { isUuid } from '@/lib/tessera/errors';
 
 export class ClientInputError extends Error {
@@ -26,7 +32,8 @@ export type ManagedServiceType =
   | 'Identidade Visual'
   | 'Gestão de Instagram'
   | 'O Mapa'
-  | 'Gestão de Tráfego';
+  | 'Gestão de Tráfego'
+  | 'Fórmula de Lançamento';
 
 export async function updateClientProfileFields(clientId: string, p: Record<string, any>) {
   const sql = getDb();
@@ -94,11 +101,18 @@ export async function toggleClientServiceProduct(
   clientId: string,
   serviceType: ManagedServiceType,
   enabled: boolean,
-  defaults?: { financialValue?: number; packageLabel?: string; actorId?: string | null },
+  defaults?: {
+    financialValue?: number;
+    packageLabel?: string;
+    actorId?: string | null;
+    launchScope?: LaunchPackageScope;
+    launchModality?: LaunchScheduleModality;
+  },
 ) {
   const sql = getDb();
   const isIg = serviceType === 'Gestão de Instagram';
   const isTraffic = serviceType === 'Gestão de Tráfego';
+  const isLaunch = serviceType === 'Fórmula de Lançamento';
 
   const existingRows = isTraffic
     ? await sql`
@@ -109,25 +123,36 @@ export async function toggleClientServiceProduct(
         ORDER BY created_at DESC
         LIMIT 1
       `
-    : isIg
+    : isLaunch
       ? await sql`
           SELECT id, status, service_type, type
           FROM public.projects
           WHERE client_id = ${clientId}::uuid
-            AND COALESCE(service_type, '') NOT ILIKE '%tráfego%'
-            AND COALESCE(service_type, '') NOT ILIKE '%trafego%'
-            AND (service_type = ${serviceType} OR service_type ILIKE '%instagram%' OR service_type ILIKE '%gestão%' OR type ILIKE 'Pacote%')
+            AND (service_type ILIKE '%lançamento%' OR service_type ILIKE '%lancamento%' OR type ILIKE '%lançamento%' OR type ILIKE '%lancamento%')
           ORDER BY created_at DESC
           LIMIT 1
         `
-      : await sql`
-          SELECT id, status, service_type, type
-          FROM public.projects
-          WHERE client_id = ${clientId}::uuid
-            AND service_type = ${serviceType}
-          ORDER BY created_at DESC
-          LIMIT 1
-        `;
+      : isIg
+        ? await sql`
+            SELECT id, status, service_type, type
+            FROM public.projects
+            WHERE client_id = ${clientId}::uuid
+              AND COALESCE(service_type, '') NOT ILIKE '%tráfego%'
+              AND COALESCE(service_type, '') NOT ILIKE '%trafego%'
+              AND COALESCE(service_type, '') NOT ILIKE '%lançamento%'
+              AND COALESCE(service_type, '') NOT ILIKE '%lancamento%'
+              AND (service_type = ${serviceType} OR service_type ILIKE '%instagram%' OR service_type ILIKE '%gestão%' OR type ILIKE 'Pacote%')
+            ORDER BY created_at DESC
+            LIMIT 1
+          `
+        : await sql`
+            SELECT id, status, service_type, type
+            FROM public.projects
+            WHERE client_id = ${clientId}::uuid
+              AND service_type = ${serviceType}
+            ORDER BY created_at DESC
+            LIMIT 1
+          `;
 
   if (enabled) {
     const finValInput =
@@ -146,23 +171,40 @@ export async function toggleClientServiceProduct(
          WHERE id = ${pid}::uuid
       `;
       if (isIg) {
-        await CycleEngine.ensureCurrentCycle(pid).catch(() => {});
+        await CycleEngine.ensureCurrentCycle(pid).catch((err) => {
+          console.warn('[toggleClientServiceProduct] Aviso CycleEngine:', err?.message);
+        });
       }
       if (isTraffic) {
-        await ensureMonthlyTrafficDemands({ projectId: pid, actorId: defaults?.actorId ?? null }).catch(() => {});
+        await ensureMonthlyTrafficDemands({ projectId: pid, actorId: defaults?.actorId ?? null }).catch((err) => {
+          console.warn('[toggleClientServiceProduct] Aviso Tráfego:', err?.message);
+        });
+      }
+      if (isLaunch) {
+        await ensureLaunchProjectSetup({
+          projectId: pid,
+          packageScope: defaults?.launchScope,
+          scheduleModality: defaults?.launchModality,
+          actorId: defaults?.actorId ?? null,
+        }).catch((err) => {
+          console.warn('[toggleClientServiceProduct] Aviso Fórmula de Lançamento:', err?.message);
+        });
       }
       return { projectId: pid, action: 'reactivated' };
     }
 
+    const launchScope = defaults?.launchScope || 'full_cycle';
     const pkg =
       defaults?.packageLabel ||
       (isIg
         ? 'Pacote 1'
         : isTraffic
           ? 'Adicional · Gestão de Tráfego'
-          : serviceType === 'O Mapa'
-            ? 'O Mapa - Sessão Única'
-            : 'Identidade Visual');
+          : isLaunch
+            ? LAUNCH_PACKAGE_SCOPES[launchScope].packageLabel
+            : serviceType === 'O Mapa'
+              ? 'O Mapa - Sessão Única'
+              : 'Identidade Visual');
     const recurrence = isIg || isTraffic ? 'Mensal' : 'Único';
     const finVal = finValInput ?? 0;
     const idvPhase = serviceType === 'Identidade Visual' ? 'discover' : null;
@@ -180,10 +222,24 @@ export async function toggleClientServiceProduct(
     `;
     const newId = String(inserted.id);
     if (isIg) {
-      await CycleEngine.ensureCurrentCycle(newId).catch(() => {});
+      await CycleEngine.ensureCurrentCycle(newId).catch((err) => {
+        console.warn('[toggleClientServiceProduct] Aviso CycleEngine:', err?.message);
+      });
     }
     if (isTraffic) {
-      await ensureMonthlyTrafficDemands({ projectId: newId, actorId: defaults?.actorId ?? null }).catch(() => {});
+      await ensureMonthlyTrafficDemands({ projectId: newId, actorId: defaults?.actorId ?? null }).catch((err) => {
+        console.warn('[toggleClientServiceProduct] Aviso Tráfego:', err?.message);
+      });
+    }
+    if (isLaunch) {
+      await ensureLaunchProjectSetup({
+        projectId: newId,
+        packageScope: launchScope,
+        scheduleModality: defaults?.launchModality,
+        actorId: defaults?.actorId ?? null,
+      }).catch((err) => {
+        console.warn('[toggleClientServiceProduct] Aviso Fórmula de Lançamento:', err?.message);
+      });
     }
     return { projectId: newId, action: 'created' };
   }

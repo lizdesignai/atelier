@@ -2,24 +2,23 @@
 <!-- Teto rigoroso: 70 linhas | Sem elogios vazios; calibrado por @project-pulse -->
 
 ## 1. Coerencia Produto x Codigo
-- **Salto real de identidade vs risco de entrega em lote:** Home v2, QG da Liziane v2, finalizacao de projetos no Analytics e blindagem Auth elevaram muito a coerencia editorial do Atelier, mas todo esse volume (~67 arquivos modificados + novos modulos + migration `022`) esta acumulado sem commit na working tree local — quanto maior o lote nao publicado, maior o risco de regressao no deploy.
-- **Pulso Instagram saneado e ocultado:** toda fabricacao de dados (`views = likes * 8.4`, insights prontos, handles de login) foi removida e a aba ocultada em `QgMasthead.tsx`; se reativada no futuro, lembrar que 52 posts antigos no Neon ainda tem URLs expiradas da CDN Meta e exigem 1 clique em "Sincronizar Apify" para gravacao permanente em `storage_objects`.
+- **Sistema Fórmula de Lançamento (SLA) entregue com disciplina modular:** toda a nova arvore (`lib/launch/`, `components/lancamentos/`, `api/launches/`, `admin/lancamentos/`) ficou em 26 arquivos `<=293L`, espelhando a integracao CRM/Tessera/Analytics de Gestao de Trafego e protegendo o Focus contra enxurrada de demandas via liberacao progressiva `inbox -> ready`.
+- **Contrastes de acabamento ainda abertos:** o gerador de PDF de formularios do QG (`qgPdfActions.tsx` / `/api/home/forms/export`) ainda nao foi alinhado ao motor Anti-AI Design de `components/pdf/tessera/`.
 
 ## 2. Hotspots, Pontos Cegos & Riscos Silenciosos
-- **Migration `022_booking_tessera_sync.sql` ainda pendente no banco de producao:** se o codigo subir para Vercel antes de rodar a migration `022` no Neon de producao, o sync Agenda <-> Tessera pode falhar nas colunas/indices novos.
-- **Confirmacao pendente das envs de producao na Vercel:** o codigo agora falha de forma explicita (`503` com codigo `key_mode_mismatch` / `jwt_secret_missing`) em vez de estourar `500` cego, mas o ambiente `atelier.studioveronna.com.br` ainda precisa ter `CLERK_SECRET_KEY` (`sk_live_`) e `JWT_SECRET` confirmados apos o deploy.
-- **Crescimento silencioso acima de 300L na Home e Sintonia:** `homeAggregator.ts` e `homeQueries.ts` cresceram durante as iteracoes rapidas da Home, somando-se aos 7 modulos >300L em Sintonia/Tessera.
-- **Lacuna de overbooking na Agenda + Supabase legado no chrome:** captacao coletiva ainda nao bloqueia horarios individuais nem conflitos por colaborador; `DailyJamDropdown.tsx` e `AppSidebar.tsx` ainda carregam referencia ao cliente `supabase` legado.
-- **Codigo preservado mas inativo do Pulso:** `useQgWorkspace.ts` ainda instancia `useQgInstagramPulse(activeView)` (que e lazy e nao faz fetch porque `activeView` nunca entra em `'instagram'`), o que e seguro hoje mas vira codigo morto se a aba ficar oculta permanentemente.
+- **Feature inteira no working tree + producao pendente de auditoria:** a entrega de Fórmula de Lançamento ainda nao foi validada manualmente em localhost nem commitada/pushada, somando-se a pendencia de confirmacao de `022_booking_tessera_sync.sql`, `023_launch_system.sql` e envs Clerk/JWT (`sk_live_`) no ambiente live `atelier.studioveronna.com.br`.
+- **Inflacao de modulos de contrato no CRM:** ao acumular Gestao de Trafego + Fórmula de Lançamento, `SettingsContractsTab.tsx` (445L) e `NewProjectModal.tsx` (425L) passaram bem acima de 300L, juntando-se a `homeQueries.ts` (407L), `homeAggregator.ts` (399L), `qgHelpers.ts` (334L), `tesseraSync.ts` (313L), `QgDossierPane.tsx` (304L) e aos 7 modulos de Sintonia/Tessera.
+- **Lacuna de overbooking na Agenda + `supabase` legado no chrome:** captacao coletiva ainda nao bloqueia horarios individuais nem conflitos por colaborador selecionado; `DailyJamDropdown.tsx` e `AppSidebar.tsx` seguem acoplados ao cliente `supabase` legado.
+- **Upload direto nos 15 documentos de Lancamento:** a coluna `launch_documents.file_url` ja existe no schema e na API `PATCH`, mas a UI v1 (`LaunchDocumentsTab.tsx`) expoe apenas `external_url` + notas (sem botao de upload ao cofre/storage).
 
 ## 3. Trade-offs & Dissonancias Abertas
-- Manter os arquivos de Pulso Instagram (`lib/instagram/studioPulse*`, `QgProductivityView.tsx`) no repositorio preserva reativacao rapida sem retrabalho, mas exige decisao explicita em 1-2 sprints: reativar com Apify rodando ou arquivar/remover.
-- `Sintonia` opera com polling leve de 6s (pausado em aba oculta) + `BroadcastChannel` para evitar custo de WebSockets/SSE; revisitar se concorrencia crescer.
+- Optar por criacao completa das macrofases contratadas mantendo `01..09` em `inbox` (`launch_phase_locked: true`) preserva a previsibilidade de datas e evita poluir o Focus, mas exige que `Inbox` no Tessera continue filtrando/distinguindo itens bloqueados por fase de demandas avulsas.
+- Conviver com dois estilos de PDF (Tessera Anti-AI Design vs formularios QG) e com `useQgInstagramPulse` dormente em `useQgWorkspace.ts` pede definicao para nao virar peso morto.
 
 ## 4. Top 3 Alavancas 80/20
-1. **Fechar o release com disciplina (`@release-audit` -> migration `022` -> commit/push -> smoke test em producao):** destrava valor real imediatamente e reduz o risco de um diff gigante local.
-2. **Fechar anti-overbooking na Agenda + Google Calendar:** bloqueio de janelas coletivas vs individuais e disponibilidade real por colaborador antes de escalar captacoes.
-3. **Desligar `DailyJamDropdown.tsx` do Supabase legado (apontando para `/api/sintonia`) e fatiar `homeAggregator.ts` / `homeQueries.ts` para voltar ao teto de 300L.**
+1. **Fechar ciclo de deploy e auditoria live:** validar Fórmula de Lançamento em localhost, commitar/pushar, aplicar `022` + `023` no Neon de prod, checar Clerk/JWT na Vercel e fazer smoke test completo em `atelier.studioveronna.com.br`.
+2. **Atacar Agenda anti-overbooking + Google Calendar:** bloqueio de janelas coletivas vs individuais e disponibilidade real por colaborador antes de escalar captacoes.
+3. **Desligar `DailyJamDropdown.tsx` do Supabase legado (via `/api/sintonia`) e fatiar `SettingsContractsTab.tsx`, `NewProjectModal.tsx` e os modulos `>300L` de Home/QG.**
 
 ## 5. Pulso Atual
-- **Saude:** codigo local validado com Vitest **70/70 arquivos (392/392 testes PASS)** e `verify-fast` **VERDE (`78,6s`)**; **pendente commit/push, aplicacao da migration `022` e validacao de envs/login em producao**.
+- **Saude:** `npm test` **75/75 arquivos, 408/408 testes PASS (`8,91s`)** e `verify-fast` **VERDE (`172,5s`)**; working tree com feature Fórmula de Lançamento pronta para validacao visual manual e commit sobre `31f330c`.

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Briefcase, Calendar, CreditCard, DollarSign, Layers, Loader2, Users, X } from "lucide-react";
 import { dbDelete, dbSelectOne } from "@/lib/dbClient";
 import { NotificationEngine } from "@/lib/NotificationEngine";
+import { LAUNCH_PACKAGE_SCOPES, type LaunchPackageScope, type LaunchScheduleModality } from "@/lib/launch/launchTypes";
+import { LaunchScopeFields } from "./LaunchScopeFields";
 import type { AccessPopupPayload } from "./AccessCredentialsModal";
 
 const toast = (msg: string) => window.dispatchEvent(new CustomEvent("showToast", { detail: msg }));
@@ -27,7 +29,7 @@ export function NewProjectModal({
   isOpen: boolean;
   initialClientId?: string;
   initialNewClient?: InitialNewClientPrefill;
-  initialServiceType?: "Identidade Visual" | "Gestão de Instagram" | "O Mapa" | "Gestão de Tráfego";
+  initialServiceType?: "Identidade Visual" | "Gestão de Instagram" | "O Mapa" | "Gestão de Tráfego" | "Fórmula de Lançamento";
   availableClients: any[];
   onClose: () => void;
   onCreated: (credentials?: AccessPopupPayload) => void;
@@ -38,11 +40,15 @@ export function NewProjectModal({
   const [email, setEmail] = useState("");
   const [empresa, setEmpresa] = useState("");
   const [instagram, setInstagram] = useState("");
-  const [serviceType, setServiceType] = useState<"Identidade Visual" | "Gestão de Instagram" | "O Mapa" | "Gestão de Tráfego">("Identidade Visual");
+  const [serviceType, setServiceType] = useState<"Identidade Visual" | "Gestão de Instagram" | "O Mapa" | "Gestão de Tráfego" | "Fórmula de Lançamento">("Identidade Visual");
   const [projectPackage, setProjectPackage] = useState("Identidade Visual");
   const [financialValue, setFinancialValue] = useState("");
   const [includeTrafficAddon, setIncludeTrafficAddon] = useState(false);
   const [trafficAddonValue, setTrafficAddonValue] = useState("1500");
+  const [includeLaunchAddon, setIncludeLaunchAddon] = useState(false);
+  const [launchAddonValue, setLaunchAddonValue] = useState("3500");
+  const [launchScope, setLaunchScope] = useState<LaunchPackageScope>("full_cycle");
+  const [launchModality, setLaunchModality] = useState<LaunchScheduleModality>("estruturante");
   const [paymentMethod, setPaymentMethod] = useState("Transferência Bancária");
   const [paymentRecurrence, setPaymentRecurrence] = useState("Único");
   const [paymentSplit, setPaymentSplit] = useState("50% Entrada / 50% Entrega");
@@ -85,6 +91,11 @@ export function NewProjectModal({
       setPaymentRecurrence("Mensal");
       setPaymentSplit("100% Antecipado (Mensal)");
       setIncludeTrafficAddon(false);
+    } else if (serviceType === "Fórmula de Lançamento") {
+      setProjectPackage(LAUNCH_PACKAGE_SCOPES[launchScope].packageLabel);
+      setPaymentRecurrence("Único");
+      setPaymentSplit("50% Entrada / 50% Entrega");
+      setIncludeLaunchAddon(false);
     } else {
       setProjectPackage("Pacote 1");
       setPaymentRecurrence("Mensal");
@@ -176,6 +187,10 @@ export function NewProjectModal({
           videos_quantity: videosQty,
           include_traffic_addon: serviceType !== "Gestão de Tráfego" && includeTrafficAddon,
           traffic_addon_value: includeTrafficAddon ? trafficAddonValue : 0,
+          include_launch_addon: serviceType !== "Fórmula de Lançamento" && includeLaunchAddon,
+          launch_addon_value: includeLaunchAddon ? launchAddonValue : 0,
+          launch_scope: launchScope,
+          launch_modality: launchModality,
         }),
       });
       if (!res.ok) {
@@ -256,13 +271,24 @@ export function NewProjectModal({
             <span className="font-bold uppercase tracking-wider text-[10px] text-[var(--color-veronna-navy)] flex items-center gap-1.5">
               <Layers size={13} /> 2. Serviço &amp; Escopo
             </span>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(["Identidade Visual", "Gestão de Instagram", "O Mapa", "Gestão de Tráfego"] as const).map((svc) => (
-                <button key={svc} type="button" onClick={() => setServiceType(svc)} className={`py-2 rounded-xl text-[11px] font-bold border ${serviceType === svc ? "bg-[var(--color-veronna-navy)] text-white border-[var(--color-veronna-navy)]" : "bg-white text-gray-600 border-gray-200"}`}>
-                  {svc === "Identidade Visual" ? "IDV" : svc === "Gestão de Instagram" ? "Instagram" : svc === "O Mapa" ? "O Mapa" : "Tráfego Pago"}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {(["Identidade Visual", "Gestão de Instagram", "O Mapa", "Gestão de Tráfego", "Fórmula de Lançamento"] as const).map((svc) => (
+                <button key={svc} type="button" onClick={() => setServiceType(svc)} className={`py-2 px-1 rounded-xl text-[11px] font-bold border ${serviceType === svc ? "bg-[var(--color-veronna-navy)] text-white border-[var(--color-veronna-navy)]" : "bg-white text-gray-600 border-gray-200"}`}>
+                  {svc === "Identidade Visual" ? "IDV" : svc === "Gestão de Instagram" ? "Instagram" : svc === "O Mapa" ? "O Mapa" : svc === "Gestão de Tráfego" ? "Tráfego Pago" : "Lançamento"}
                 </button>
               ))}
             </div>
+            {serviceType === "Fórmula de Lançamento" && (
+              <LaunchScopeFields
+                scope={launchScope}
+                modality={launchModality}
+                onChangeScope={(next) => {
+                  setLaunchScope(next);
+                  setProjectPackage(LAUNCH_PACKAGE_SCOPES[next].packageLabel);
+                }}
+                onChangeModality={setLaunchModality}
+              />
+            )}
             {serviceType === "Identidade Visual" ? (
               <select value={projectPackage} onChange={(e) => setProjectPackage(e.target.value)} className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 font-semibold">
                 <option>Identidade Visual</option>
@@ -336,6 +362,50 @@ export function NewProjectModal({
                         })}
                       </strong>
                     </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {serviceType !== "Fórmula de Lançamento" && (
+              <div className="pt-2 border-t border-black/[0.06] space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="font-semibold text-[11px] text-[#7C2D12]">
+                    + Incluir Adicional de Fórmula de Lançamento (gera macrofases 00–09 no Tessera)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={includeLaunchAddon}
+                    onChange={(e) => setIncludeLaunchAddon(e.target.checked)}
+                    className="w-4 h-4 accent-[#7C2D12]"
+                  />
+                </label>
+                {includeLaunchAddon && (
+                  <div className="space-y-2 bg-[#FAF7F2] p-2.5 rounded-xl border border-[#7C2D12]/20">
+                    <LaunchScopeFields
+                      scope={launchScope}
+                      modality={launchModality}
+                      onChangeScope={setLaunchScope}
+                      onChangeModality={setLaunchModality}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        value={launchAddonValue}
+                        onChange={(e) => setLaunchAddonValue(e.target.value)}
+                        placeholder="Valor Lançamento (R$)"
+                        className="w-44 bg-white border border-gray-200 rounded-lg px-2.5 py-1.5 font-bold"
+                      />
+                      <span className="text-[11px] text-gray-600 tabular-nums">
+                        Total c/ Lançamento:{" "}
+                        <strong className="text-[var(--color-veronna-navy)]">
+                          {((Number(financialValue) || 0) + (includeTrafficAddon ? Number(trafficAddonValue) || 0 : 0) + (Number(launchAddonValue) || 0)).toLocaleString("pt-BR", {
+                            style: "currency",
+                            currency: "BRL",
+                          })}
+                        </strong>
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>

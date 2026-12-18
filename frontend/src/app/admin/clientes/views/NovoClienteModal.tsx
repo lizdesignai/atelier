@@ -185,6 +185,7 @@ export default function NovoClienteModal({ isOpen, onClose, onSuccess }: NovoCli
                         <option value="Identidade Visual">Identidade Visual</option>
                         <option value="Gestão de Instagram">Gestão de Instagram</option>
                         <option value="Gestão de Tráfego">Gestão de Tráfego</option>
+                        <option value="Fórmula de Lançamento">Fórmula de Lançamento</option>
                         <option value="Consultoria">Consultoria Estratégica</option>
                         <option value="Outro">Outro</option>
                       </select>

@@ -70,8 +70,8 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
   }, [entity, workItems, selectedSubclientId]);
 
   const groups = useMemo(
-    () => groupWorkItemsForEntity(entityItems, Boolean(entity?.isIdv)),
-    [entityItems, entity?.isIdv],
+    () => groupWorkItemsForEntity(entityItems, Boolean(entity?.isIdv), Boolean(entity?.isLaunch)),
+    [entityItems, entity?.isIdv, entity?.isLaunch],
   );
 
   const entityTags = useMemo(() => {
@@ -148,11 +148,17 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                   href={
                     entity.isIdv
                       ? `/admin/projetos?projectId=${entity.id}`
-                      : `/admin/gerenciamento?projectId=${entity.id}`
+                      : entity.isLaunch
+                        ? `/admin/lancamentos?project_id=${entity.id}`
+                        : `/admin/gerenciamento?projectId=${entity.id}`
                   }
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/75 dark:bg-white/[0.06] border border-[var(--color-atelier-grafite)]/12 text-[11px] font-semibold text-[var(--color-atelier-terracota)] hover:border-[var(--color-atelier-terracota)]/40 transition"
                 >
-                  {entity.isIdv ? 'Trilha IDV' : 'Gestão de Marca'}
+                  {entity.isIdv
+                    ? 'Trilha IDV'
+                    : entity.isLaunch
+                      ? 'Abrir Mesa de Lançamento'
+                      : 'Gestão de Marca'}
                   <ArrowUpRight className="w-3 h-3" />
                 </Link>
 

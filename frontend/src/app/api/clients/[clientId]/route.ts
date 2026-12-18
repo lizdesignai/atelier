@@ -84,17 +84,20 @@ export async function PATCH(
     }
 
     if (body?.toggleService && typeof body.toggleService === 'object') {
-      const { serviceType, enabled, financialValue, packageLabel } = body.toggleService;
+      const { serviceType, enabled, financialValue, packageLabel, launchScope, launchModality } = body.toggleService;
       if (
         serviceType === 'Identidade Visual' ||
         serviceType === 'Gestão de Instagram' ||
         serviceType === 'O Mapa' ||
-        serviceType === 'Gestão de Tráfego'
+        serviceType === 'Gestão de Tráfego' ||
+        serviceType === 'Fórmula de Lançamento'
       ) {
         await toggleClientServiceProduct(clientId, serviceType as ManagedServiceType, Boolean(enabled), {
           financialValue,
           packageLabel,
           actorId: auth.user.sub,
+          launchScope,
+          launchModality,
         });
         hasStructuralProjectChange = true;
       }

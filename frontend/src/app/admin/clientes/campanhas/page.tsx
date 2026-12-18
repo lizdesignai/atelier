@@ -364,6 +364,7 @@ export default function ClientesCampanhasPage() {
                       <option value="Identidade">Identidade Visual</option>
                       <option value="Mapa">O Mapa</option>
                       <option value="Tráfego">Gestão de Tráfego</option>
+                      <option value="Lançamento">Fórmula de Lançamento</option>
                       <option value="__none__">Sem projeto ativo</option>
                     </select>
                   )}

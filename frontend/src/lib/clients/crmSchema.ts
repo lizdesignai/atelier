@@ -36,7 +36,8 @@ async function runCrmMigration(sql: Sql) {
       ('Upsell', 'upsell', '#4338CA', 'Clientes com potencial de expansão de escopo ou novos pacotes'),
       ('Lead', 'lead', '#D97706', 'Cadastrado no sistema sem projeto de IDV ou produto atribuído'),
       ('O Mapa', 'o-mapa', '#0F766E', 'Clientes que adquiriram a consultoria estratégica O Mapa'),
-      ('Gestão de Tráfego', 'gestao-trafego', '#0369A1', 'Clientes com adicional ativo de Gestão de Tráfego Pago')
+      ('Gestão de Tráfego', 'gestao-trafego', '#0369A1', 'Clientes com adicional ativo de Gestão de Tráfego Pago'),
+      ('Fórmula de Lançamento', 'formula-lancamento', '#7C2D12', 'Clientes com projeto ativo ou entregue do Sistema Fórmula de Lançamento')
     ON CONFLICT (slug) DO NOTHING
   `;
 

@@ -1,4 +1,4 @@
 # Estado Atual do Projeto
 - Memoria ativa consolidada em `.agents/memory/SHORT.md` (consulte tambem `MEDIUM.md`, `LONG.md`, `INTELLIGENCE.md` e `NEXT_PROMPT.md`).
-- Base `main` em `1e4fbaa` com lote local nao commitado: Auth hardening, Home v2 (`022`), Analytics finalizacao de projetos e QG da Liziane v2 (`verify-fast` VERDE 78,6s, 392/392 testes PASS).
-- Proximo passo: validacao visual final, `@release-audit`, aplicar `022_booking_tessera_sync.sql` no Neon de producao e publicar em `origin/main` conferindo envs Clerk/JWT na Vercel.
+- Base `main` em `31f330c` + feature **Sistema Fórmula de Lançamento** pronta no working tree (`npm test` 75/75 arquivos / 408/408 testes PASS; `verify-fast` VERDE 172,5s).
+- Proximo passo: validar `/admin/clientes` + `/admin/lancamentos` em localhost, commitar/pushar, confirmar `022` + `023` + envs Clerk/JWT em prod (`atelier.studioveronna.com.br`) e atacar Agenda anti-overbooking.

@@ -5,24 +5,32 @@ import { Check, FileText, Link2, Loader2, Save, Trello } from "lucide-react";
 import { toIsoDateOnly } from "@/lib/dateInput";
 import type { ProjectEconomicsDetail } from "@/lib/clients/types";
 import type { ManagedServiceType } from "@/lib/clients/clientAccountMutations";
+import type { LaunchPackageScope, LaunchScheduleModality } from "@/lib/launch/launchTypes";
+import { LaunchScopeFields } from "@/components/clientes/LaunchScopeFields";
 
 const MANAGED_PRODUCTS: Array<{ key: ManagedServiceType; label: string; desc: string }> = [
   { key: "Identidade Visual", label: "Identidade Visual", desc: "Projeto de marca e sistema visual" },
   { key: "Gestão de Instagram", label: "Gerenciamento (Instagram)", desc: "Ciclos mensais, pauta e conteúdos" },
   { key: "O Mapa", label: "O Mapa", desc: "Consultoria e posicionamento" },
   { key: "Gestão de Tráfego", label: "Gestão de Tráfego", desc: "Adicional mensal · gera demandas auto" },
+  { key: "Fórmula de Lançamento", label: "Fórmula de Lançamento", desc: "Sistema SLA 00–09 + Mesa de Lançamento" },
 ];
 
 function isTrafficText(text: string): boolean {
   return /tr[aá]fego/.test(text.toLowerCase());
 }
 
+function isLaunchText(text: string): boolean {
+  return /lan[cç]amento/.test(text.toLowerCase());
+}
+
 function matchesService(p: ProjectEconomicsDetail, svc: ManagedServiceType): boolean {
   const s = `${p.serviceType} ${p.packageLabel}`.toLowerCase();
   if (svc === "Gestão de Tráfego") return isTrafficText(s);
+  if (svc === "Fórmula de Lançamento") return isLaunchText(s);
   if (svc === "Identidade Visual") return s.includes("identidade");
   if (svc === "Gestão de Instagram") {
-    return !isTrafficText(s) && (s.includes("instagram") || s.includes("gestão") || s.includes("pacote"));
+    return !isTrafficText(s) && !isLaunchText(s) && (s.includes("instagram") || s.includes("gestão") || s.includes("pacote"));
   }
   return s.includes("mapa");
 }
@@ -46,6 +54,10 @@ export function SettingsContractsTab({
   const [edits, setEdits] = useState<Record<string, Record<string, string>>>({});
   const [showTrafficPrompt, setShowTrafficPrompt] = useState(false);
   const [trafficAddonValue, setTrafficAddonValue] = useState("1500");
+  const [showLaunchPrompt, setShowLaunchPrompt] = useState(false);
+  const [launchValue, setLaunchValue] = useState("3500");
+  const [launchScope, setLaunchScope] = useState<LaunchPackageScope>("full_cycle");
+  const [launchModality, setLaunchModality] = useState<LaunchScheduleModality>("estruturante");
 
   const activeProjects = projects.filter((p) => p.status === "active");
   const activePackageTotal = activeProjects.reduce((acc, p) => {
@@ -70,9 +82,18 @@ export function SettingsContractsTab({
       [projectId]: { ...(prev[projectId] || {}), [field]: value },
     }));
 
-  const handleToggleProduct = async (svc: ManagedServiceType, currentlyActive: boolean, financialValue?: number) => {
+  const handleToggleProduct = async (
+    svc: ManagedServiceType,
+    currentlyActive: boolean,
+    financialValue?: number,
+    extra?: { launchScope?: LaunchPackageScope; launchModality?: LaunchScheduleModality },
+  ) => {
     if (svc === "Gestão de Tráfego" && !currentlyActive && financialValue === undefined) {
       setShowTrafficPrompt(true);
+      return;
+    }
+    if (svc === "Fórmula de Lançamento" && !currentlyActive && financialValue === undefined) {
+      setShowLaunchPrompt(true);
       return;
     }
     setBusyKey(`svc:${svc}`);
@@ -85,17 +106,22 @@ export function SettingsContractsTab({
             serviceType: svc,
             enabled: !currentlyActive,
             ...(financialValue !== undefined ? { financialValue } : {}),
+            ...(extra?.launchScope ? { launchScope: extra.launchScope } : {}),
+            ...(extra?.launchModality ? { launchModality: extra.launchModality } : {}),
           },
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || "Erro ao alterar serviço.");
       setShowTrafficPrompt(false);
+      setShowLaunchPrompt(false);
       toast(
         !currentlyActive
           ? svc === "Gestão de Tráfego"
             ? "Gestão de Tráfego ativada! Demandas mensais geradas no Tessera."
-            : `${svc} ativado para este cliente!`
+            : svc === "Fórmula de Lançamento"
+              ? "Fórmula de Lançamento ativada! Macrofases e Mesa de Lançamento inicializadas."
+              : `${svc} ativado para este cliente!`
           : `${svc} pausado com histórico preservado.`,
       );
       onReload();
@@ -169,7 +195,7 @@ export function SettingsContractsTab({
         <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)] block">
           Serviços Contratados (ative os produtos do pacote)
         </span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
           {MANAGED_PRODUCTS.map((prod) => {
             const active = projects.some((p) => matchesService(p, prod.key) && p.status === "active");
             const loading = busyKey === `svc:${prod.key}`;
@@ -242,6 +268,62 @@ export function SettingsContractsTab({
                 {busyKey === "svc:Gestão de Tráfego" && <Loader2 size={11} className="animate-spin" />}
                 <span>Ativar e Gerar Demandas Mensais</span>
               </button>
+            </div>
+          </div>
+        )}
+
+        {showLaunchPrompt && (
+          <div className="p-3.5 rounded-xl bg-[#FAF7F2] border border-[#7C2D12]/25 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#7C2D12]">
+                Ativar Fórmula de Lançamento (SLA)
+              </span>
+              <span className="text-[11px] text-gray-600 tabular-nums">
+                Novo total do pacote:{" "}
+                <strong className="text-[var(--color-veronna-navy)]">
+                  {formatBrl(activePackageTotal + Math.max(0, Number(launchValue) || 0))}
+                </strong>
+              </span>
+            </div>
+            <LaunchScopeFields
+              scope={launchScope}
+              modality={launchModality}
+              onChangeScope={setLaunchScope}
+              onChangeModality={setLaunchModality}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <input
+                type="number"
+                min="0"
+                step="100"
+                value={launchValue}
+                onChange={(e) => setLaunchValue(e.target.value)}
+                placeholder="Valor do Lançamento (R$)"
+                className="w-44 bg-white border border-gray-200 rounded-xl px-3 py-1.5 font-bold text-xs"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowLaunchPrompt(false)}
+                  className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-[11px] font-semibold text-gray-600"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={busyKey === "svc:Fórmula de Lançamento"}
+                  onClick={() =>
+                    handleToggleProduct("Fórmula de Lançamento", false, Math.max(0, Number(launchValue) || 0), {
+                      launchScope,
+                      launchModality,
+                    })
+                  }
+                  className="px-3.5 py-1.5 rounded-xl bg-[#7C2D12] text-white text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {busyKey === "svc:Fórmula de Lançamento" && <Loader2 size={11} className="animate-spin" />}
+                  <span>Ativar &amp; Criar Macrofases</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

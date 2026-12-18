@@ -31,6 +31,7 @@ export function normalizeName(name: string): string {
 
 function resolveServiceTypeFromText(text: string): QgServiceType {
   const lower = text.toLowerCase();
+  if (/lan[cç]amento/.test(lower)) return 'Fórmula de Lançamento';
   if (lower.includes('insta') || lower.includes('gerenciamento') || lower.includes('social')) return 'Gestão de Instagram';
   if (lower.includes('tráfego') || lower.includes('trafego')) return 'Gestão de Tráfego';
   if (lower.includes('mapa') || lower.includes('consultoria')) return 'O Mapa';

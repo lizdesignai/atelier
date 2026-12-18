@@ -13,6 +13,7 @@ import {
   FolderKanban,
   LayoutGrid,
   List,
+  Rocket,
   Users,
 } from 'lucide-react';
 import VeronnaSymbol from '../brand/VeronnaSymbol';
@@ -57,6 +58,15 @@ const STUDIO_APPS: AppLauncherItem[] = [
     subtitle: 'Gestão de Ciclos & Conteúdo',
     toneClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
     renderIcon: size => <Compass size={size} />,
+  },
+  {
+    id: 'lancamentos',
+    href: '/admin/lancamentos',
+    title: 'Lançamentos',
+    shortTitle: 'Lançamentos',
+    subtitle: 'Fórmula & Arquitetura',
+    toneClass: 'bg-orange-900/12 text-[#7C2D12] dark:text-orange-300',
+    renderIcon: size => <Rocket size={size} />,
   },
   {
     id: 'motion',

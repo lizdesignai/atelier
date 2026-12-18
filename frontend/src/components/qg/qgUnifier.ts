@@ -12,10 +12,14 @@ import type {
 
 function projectMatchesService(proj: QgProjectMatrixRow, svc: QgServiceType): boolean {
   const txt = `${proj.serviceType || ''} ${proj.packageLabel || ''} ${proj.title || ''}`.toLowerCase();
-  if (svc === 'Gestão de Instagram') return txt.includes('instagram') || txt.includes('gestão') || txt.includes('pacote');
+  if (svc === 'Fórmula de Lançamento') return /lan[cç]amento/.test(txt);
+  if (svc === 'Gestão de Tráfego') return /tr[aá]fego/.test(txt);
+  if (svc === 'Gestão de Instagram') {
+    return !/tr[aá]fego/.test(txt) && !/lan[cç]amento/.test(txt) && (txt.includes('instagram') || txt.includes('gestão') || txt.includes('pacote'));
+  }
   if (svc === 'Identidade Visual') return txt.includes('identidade');
   if (svc === 'O Mapa') return txt.includes('mapa');
-  return txt.includes('tráfego') || txt.includes('trafego');
+  return false;
 }
 
 export function buildUnifiedQgAccounts(params: {

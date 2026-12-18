@@ -21,11 +21,12 @@ export interface ClientCardVisual {
 const PRODUCT_FALLBACKS: Record<string, ProductVisual> = {
   'identidade-visual': { label: 'Identidade Visual', color: '#1F513F' },
   presenca: { label: 'Gestão de Marca', color: '#142C48' },
+  'formula-lancamento': { label: 'Fórmula de Lançamento', color: '#7C2D12' },
   'gestao-trafego': { label: 'Gestão de Tráfego', color: '#0369A1' },
   'o-mapa': { label: 'O Mapa', color: '#0F766E' },
 };
 
-const PRODUCT_SLUG_ORDER = ['identidade-visual', 'presenca', 'gestao-trafego', 'o-mapa'] as const;
+const PRODUCT_SLUG_ORDER = ['identidade-visual', 'presenca', 'formula-lancamento', 'gestao-trafego', 'o-mapa'] as const;
 
 const SITUATION_MAP: Record<string, SituationRingVisual> = {
   'atencao-risco': { slug: 'atencao-risco', label: 'Atenção / Risco', ringColor: '#B91C1C', pulse: true },
@@ -39,6 +40,7 @@ function inferProductFromServiceType(serviceType?: string | null): ProductVisual
   if (!serviceType) return null;
   const s = serviceType.toLowerCase();
   if (s.includes('identidade') || s === 'idv') return PRODUCT_FALLBACKS['identidade-visual'];
+  if (/lan[cç]amento/.test(s)) return PRODUCT_FALLBACKS['formula-lancamento'];
   if (/tr[aá]fego/.test(s)) return PRODUCT_FALLBACKS['gestao-trafego'];
   if (s.includes('mapa')) return PRODUCT_FALLBACKS['o-mapa'];
   if (s.includes('presen') || s.includes('instagram') || s.includes('gest')) {

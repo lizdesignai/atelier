@@ -16,7 +16,8 @@ export type QgServiceType =
   | 'Identidade Visual'
   | 'Gestão de Instagram'
   | 'O Mapa'
-  | 'Gestão de Tráfego';
+  | 'Gestão de Tráfego'
+  | 'Fórmula de Lançamento';
 
 export type QgTouchpointKind =
   | 'briefing'

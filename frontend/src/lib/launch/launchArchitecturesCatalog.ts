@@ -1,0 +1,181 @@
+import { LAUNCH_ARCHITECTURES_P1 } from './launchArchitecturesP1';
+import type { LaunchArchitectureDef, LaunchArchitectureKey } from './launchTypes';
+
+const LAUNCH_ARCHITECTURES_P2_P3: readonly LaunchArchitectureDef[] = [
+  {
+    key: 'cohort',
+    name: 'Cohort Launch (Turmas)',
+    family: 'A',
+    familyLabel: 'Audiência e Relacionamento',
+    priorityTier: 'P2',
+    priorAudience: 'Pequena ou média',
+    complexity: 'Média',
+    bestFor: 'Cursos, mentorias e programas com início/fim definidos e vagas limitadas.',
+    coreMacrosteps: ['Pesquisa', 'Currículo e capacidade', 'Waitlist e oficinas', 'Aplicação e matrícula', 'Onboarding', 'Encerramento e relançamento'],
+    keyIndicators: ['Lista de espera', 'Aplicações', 'Ocupação da turma', 'Conclusão', 'Recompra'],
+    annexDemands: [
+      { key: 'cohort_waitlist_workshop', macrophaseCode: '07', title: '[Cohort] Oficina Gratuita de Prova de Conceito & Waitlist', deliverable: 'Workshop e lista de espera', workItemType: 'reuniao', estMinutes: 90, clientVisible: true },
+    ],
+  },
+  {
+    key: 'founding_members',
+    name: 'Founding Members (Comunidade Fundadora)',
+    family: 'B',
+    familyLabel: 'Conversão e Aquisição Contínua',
+    priorityTier: 'P2',
+    priorAudience: 'Pequena ou média',
+    complexity: 'Média/alta',
+    bestFor: 'Comunidades pagas e assinaturas recorrentes com grupo fundador.',
+    coreMacrosteps: ['Pesquisa contínua', 'Posicionamento', 'Convocação', 'Planos fundadores', 'Onboarding e rituais', 'Retenção'],
+    keyIndicators: ['Membros ativos', 'Ativação', 'Participação recorrente', 'Churn', 'Renovação e MRR'],
+    annexDemands: [
+      { key: 'founding_rituals', macrophaseCode: '05', title: '[Founding] Calendário de Rituais & Benefícios Fundadores', deliverable: 'Estrutura da comunidade', workItemType: 'planning', estMinutes: 90, clientVisible: true },
+    ],
+  },
+  {
+    key: 'abm',
+    name: 'ABM Launch (Account-Based B2B)',
+    family: 'C',
+    familyLabel: 'Posicionamento, Influência e Vendas Complexas',
+    priorityTier: 'P2',
+    priorAudience: 'Lista de contas-alvo',
+    complexity: 'Alta',
+    bestFor: 'Consultoria B2B, software empresarial e contratos de alto ticket com comitê de compra.',
+    coreMacrosteps: ['Seleção de ICP', 'Pesquisa da conta', 'Mapeamento do comitê', 'Ativação 1:1', 'Diagnóstico', 'Piloto e negociação'],
+    keyIndicators: ['Contas engajadas', 'Reuniões por conta', 'Pipeline qualificado', 'Taxa de fechamento', 'Ciclo comercial'],
+    annexDemands: [
+      { key: 'abm_account_map', macrophaseCode: '05', title: '[ABM] Dossiê de Contas-Alvo & Comitê de Compra (Hidden Buyers)', deliverable: 'Mapa de contas B2B', workItemType: 'planning', estMinutes: 120, clientVisible: true },
+      { key: 'abm_executive_case', macrophaseCode: '07', title: '[ABM] Material de Apoio para Decisores & Piloto', deliverable: 'Kit executivo B2B', workItemType: 'presentation', estMinutes: 90, clientVisible: true },
+    ],
+  },
+  {
+    key: 'product_led',
+    name: 'Product-Led Launch (PLG / Beta)',
+    family: 'B',
+    familyLabel: 'Conversão e Aquisição Contínua',
+    priorityTier: 'P2',
+    priorAudience: 'Design partners / usuários iniciais',
+    complexity: 'Alta',
+    bestFor: 'SaaS, aplicativos e plataformas digitais onde o produto prova valor no uso.',
+    coreMacrosteps: ['Descoberta', 'Design partners', 'Alpha', 'Beta fechado', 'Abertura pública', 'Ativação e retenção'],
+    keyIndicators: ['Cadastros', 'Ativação', 'Time-to-Value', 'Uso recorrente', 'Conversão free-to-paid'],
+    annexDemands: [
+      { key: 'plg_beta_onboarding', macrophaseCode: '05', title: '[PLG] Fluxo de Beta Fechado & Onboarding ao Primeiro Valor', deliverable: 'Checklist de ativação do produto', workItemType: 'setup', estMinutes: 120, clientVisible: true },
+    ],
+  },
+  {
+    key: 'joint_venture',
+    name: 'Joint Venture Launch (Parcerias)',
+    family: 'A',
+    familyLabel: 'Audiência e Relacionamento',
+    priorityTier: 'P3',
+    priorAudience: 'Rede de parceiros',
+    complexity: 'Alta',
+    bestFor: 'Ampliar distribuição de oferta validada com parceiros de audiência complementar.',
+    coreMacrosteps: ['Mapeamento', 'Qualificação', 'Acordo e comissão', 'Kit de divulgação', 'Lives conjuntas', 'Liquidação'],
+    keyIndicators: ['Alcance por parceiro', 'Vendas atribuídas', 'CAC por parceiro', 'Margem líquida', 'Qualidade dos clientes'],
+    annexDemands: [
+      { key: 'jv_partner_kit', macrophaseCode: '05', title: '[JV] Kit de Parceiros, Links Rastreáveis & Regras de Comissão', deliverable: 'Media kit JV', workItemType: 'deliverable', estMinutes: 90, clientVisible: true },
+    ],
+  },
+  {
+    key: 'evergreen_webinar',
+    name: 'Evergreen Webinar (Automatizado)',
+    family: 'A',
+    familyLabel: 'Audiência e Relacionamento',
+    priorityTier: 'P3',
+    priorAudience: 'Tráfego contínuo (após validar ao vivo)',
+    complexity: 'Alta',
+    bestFor: 'Escalar webinar já validado ao vivo de forma transparente sob demanda.',
+    coreMacrosteps: ['Validação ao vivo', 'Gravação e capítulos', 'Infraestrutura', 'Sessões sob demanda', 'Conversão', 'Retenção'],
+    keyIndicators: ['Visualização', 'Curva de retenção', 'Cliques na oferta', 'Agendamentos', 'Receita por lead'],
+    annexDemands: [
+      { key: 'ew_ondemand_room', macrophaseCode: '05', title: '[AutoWebinar] Edição Transparente Sob Demanda & Régua CRM', deliverable: 'Sala sob demanda ativa', workItemType: 'video', estMinutes: 120, clientVisible: true },
+    ],
+  },
+  {
+    key: 'waitlist_preorder',
+    name: 'Waitlist, Preorder & Crowdfunding',
+    family: 'B',
+    familyLabel: 'Conversão e Aquisição Contínua',
+    priorityTier: 'P3',
+    priorAudience: 'Lista prévia desejável',
+    complexity: 'Média',
+    bestFor: 'Validar demanda antecipada de produtos físicos, livros ou novas coleções.',
+    coreMacrosteps: ['Validação', 'Página de apresentação', 'Captação de intenção/depósito', 'Aquecimento', 'Abertura', 'Entrega logística'],
+    keyIndicators: ['Custo por interessado', 'Taxa de reserva', 'Conversão da lista', 'Prazo de entrega', 'Satisfação'],
+    annexDemands: [
+      { key: 'waitlist_prelaunch_page', macrophaseCode: '05', title: '[Waitlist] Landing Page de Pré-Lançamento & Captura VIP', deliverable: 'Página de espera publicada', workItemType: 'design', estMinutes: 90, clientVisible: true },
+    ],
+  },
+  {
+    key: 'product_hunt',
+    name: 'Product Hunt Launch',
+    family: 'B',
+    familyLabel: 'Conversão e Aquisição Contínua',
+    priorityTier: 'P3',
+    priorAudience: 'Comunidade tech',
+    complexity: 'Média',
+    bestFor: 'Produtos digitais e ferramentas SaaS buscando early adopters e visibilidade.',
+    coreMacrosteps: ['Preparação de demo', 'Validação inicial', 'Rede de apoio', 'Publicação', 'Engajamento genuíno', 'Ativação'],
+    keyIndicators: ['Visitantes qualificados', 'Cadastros', 'Ativação', 'Feedbacks', 'Retenção'],
+    annexDemands: [
+      { key: 'ph_launch_kit', macrophaseCode: '05', title: '[Product Hunt] Galeria, Vídeo Demo & Primeiro Comentário do Maker', deliverable: 'Assets Product Hunt prontos', workItemType: 'design', estMinutes: 90, clientVisible: true },
+    ],
+  },
+  {
+    key: 'summit',
+    name: 'Summit Launch (Cúpula)',
+    family: 'C',
+    familyLabel: 'Posicionamento, Influência e Vendas Complexas',
+    priorityTier: 'P3',
+    priorAudience: 'Rede de especialistas',
+    complexity: 'Alta',
+    bestFor: 'Construção acelerada de autoridade e lista via evento com múltiplos especialistas.',
+    coreMacrosteps: ['Conceito', 'Curadoria de palestrantes', 'Produção', 'Divulgação conjunta', 'Execução', 'Monetização & replay'],
+    keyIndicators: ['Inscrições por especialista', 'Presença', 'Patrocinadores', 'Oportunidades geradas', 'Receita'],
+    annexDemands: [
+      { key: 'summit_curation', macrophaseCode: '05', title: '[Summit] Curadoria de Palestrantes, Agenda & Kit de Divulgação', deliverable: 'Grade e kit do evento', workItemType: 'management', estMinutes: 120, clientVisible: true },
+    ],
+  },
+  {
+    key: 'product_drop',
+    name: 'Product Drop (Lote Limitado)',
+    family: 'C',
+    familyLabel: 'Posicionamento, Influência e Vendas Complexas',
+    priorityTier: 'P3',
+    priorAudience: 'Lista VIP ou comunidade',
+    complexity: 'Média/alta',
+    bestFor: 'E-commerce, moda, cosméticos e edições físicas com estoque limitado real.',
+    coreMacrosteps: ['Planejamento de lote', 'Campanha de desejo', 'Lista VIP', 'Prévia', 'Abertura concentrada', 'Logística'],
+    keyIndicators: ['Tamanho da lista VIP', 'Sell-through', 'Tempo de esgotamento', 'Margem', 'Recompra'],
+    annexDemands: [
+      { key: 'drop_vip_lookbook', macrophaseCode: '05', title: '[Drop] Lookbook, Controle Real de Estoque & Acesso Antecipado VIP', deliverable: 'Campanha de lote pronta', workItemType: 'design', estMinutes: 90, clientVisible: true },
+    ],
+  },
+  {
+    key: 'tripwire',
+    name: 'Tripwire / Low-Ticket Launch',
+    family: 'C',
+    familyLabel: 'Posicionamento, Influência e Vendas Complexas',
+    priorityTier: 'P3',
+    priorAudience: 'Não obrigatória (tráfego frio)',
+    complexity: 'Média',
+    bestFor: 'Converter audiência fria com oferta de entrada de baixo atrito e monetizar upgrade.',
+    coreMacrosteps: ['Atração', 'Oferta de entrada', 'Entrega rápida', 'Qualificação', 'Oferta principal', 'Expansão'],
+    keyIndicators: ['Conversão da entrada', 'CAC vs margem do 1º pedido', 'Taxa de upgrade', 'Payback', 'LTV'],
+    annexDemands: [
+      { key: 'tripwire_upgrade_bridge', macrophaseCode: '08', title: '[Tripwire] Fluxo de Entrega Rápida & Ponte para Oferta Principal', deliverable: 'Sequência pós-entrada', workItemType: 'copy', estMinutes: 90, clientVisible: false },
+    ],
+  },
+];
+
+export const LAUNCH_ARCHITECTURES: readonly LaunchArchitectureDef[] = [
+  ...LAUNCH_ARCHITECTURES_P1,
+  ...LAUNCH_ARCHITECTURES_P2_P3,
+];
+
+export function getLaunchArchitecture(key: string | null | undefined): LaunchArchitectureDef | undefined {
+  if (!key) return undefined;
+  return LAUNCH_ARCHITECTURES.find((a) => a.key === key);
+}

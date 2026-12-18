@@ -269,6 +269,24 @@ describe('CRM Auto Tags Engine & Manual Overrides', () => {
     expect(trafficCombo).toContain('identidade-visual');
     expect(trafficCombo).toContain('vip');
     expect(trafficCombo).not.toContain('presenca');
+
+    const launchCombo = evaluateAutoTagSlugsForClient(
+      {
+        projects: [
+          { status: 'active', service_type: 'Fórmula de Lançamento', type: 'Ciclo Completo · Fórmula de Lançamento', financial_value: 4500 },
+          { status: 'active', service_type: 'Gestão de Instagram', type: 'Pacote 1', financial_value: 1500 },
+        ],
+        hasExpiringCycle7d: false,
+        hasOverdueReceivable: false,
+        hasOverdueOrBlockedWorkItem: false,
+        nowMs,
+      },
+      1000,
+    );
+    expect(launchCombo).toContain('formula-lancamento');
+    expect(launchCombo).toContain('presenca');
+    expect(launchCombo).toContain('vip');
+    expect(launchCombo).not.toContain('gestao-trafego');
   });
 
   it('sincroniza tags automaticas preservando adicoes manuais, custom tags e supressoes', async () => {

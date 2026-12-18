@@ -4,6 +4,12 @@ import { toggleClientServiceProduct } from '@/lib/clients/clientAccountMutations
 import { invalidateAutoTagsCooldown, syncAutoClientTags } from '@/lib/clients/clientAutoTags';
 import { CycleEngine } from '@/lib/presenca/CycleEngine';
 import { ensureMonthlyTrafficDemands, isTrafficServiceProject } from '@/lib/traffic/trafficDemandsService';
+import { ensureLaunchProjectSetup, isLaunchServiceProject } from '@/lib/launch/launchDemandsService';
+import {
+  LAUNCH_PACKAGE_SCOPES,
+  type LaunchPackageScope,
+  type LaunchScheduleModality,
+} from '@/lib/launch/launchTypes';
 const IDV_PIPELINE = [
   { stage: "onboarding", type: "setup", title: "Formulário de cadastro & Contrato", daysOffset: 0, estTime: 30 },
   { stage: "onboarding", type: "setup", title: "Onboarding do Cliente", daysOffset: 1, estTime: 15 },
@@ -74,6 +80,10 @@ export async function POST(req: NextRequest) {
       videos_quantity,
       include_traffic_addon,
       traffic_addon_value,
+      include_launch_addon,
+      launch_addon_value,
+      launch_scope,
+      launch_modality,
     } = body;
 
     if (!client_id) {
@@ -94,11 +104,18 @@ export async function POST(req: NextRequest) {
     const pQty = posts_quantity ? parseInt(String(posts_quantity), 10) : 0;
     const vQty = videos_quantity ? parseInt(String(videos_quantity), 10) : 0;
     const isTrafficOnly = isTrafficServiceProject({ service_type: resolvedServiceType, type: project_package });
+    const isLaunchOnly = isLaunchServiceProject({ service_type: resolvedServiceType, type: project_package });
+    const validLaunchScope: LaunchPackageScope =
+      launch_scope && launch_scope in LAUNCH_PACKAGE_SCOPES ? (launch_scope as LaunchPackageScope) : 'full_cycle';
+    const validLaunchModality: LaunchScheduleModality =
+      launch_modality === 'validado' || launch_modality === 'gtm_complexo' ? launch_modality : 'estruturante';
     const projectType = resolvedServiceType === 'Gestão de Instagram'
       ? (project_package || resolvedServiceType)
       : isTrafficOnly
         ? (project_package || 'Adicional · Gestão de Tráfego')
-        : (resolvedServiceType || 'Identidade Visual');
+        : isLaunchOnly
+          ? (project_package || LAUNCH_PACKAGE_SCOPES[validLaunchScope].packageLabel)
+          : (resolvedServiceType || 'Identidade Visual');
     const cleanBillingDate = billing_date || null;
     const cleanContractStart = contract_start || null;
     const cleanContractEnd = contract_end || null;
@@ -213,7 +230,7 @@ export async function POST(req: NextRequest) {
     // Remover tarefas dummy residuais caso existam
     await sql`DELETE FROM tasks WHERE project_id = ${currentProject.id} AND title = 'Teste Tarefa'`.catch(() => {});
 
-    if (!hasPipelineTasks && service_type !== 'Identidade Visual' && !isTrafficOnly) {
+    if (!hasPipelineTasks && service_type !== 'Identidade Visual' && !isTrafficOnly && !isLaunchOnly) {
       // O início de projetos de Identidade Visual e geração de sua Trilha da Marca é estritamente manual
       let pipeline: any[] = [...IG_SETUP];
 
@@ -357,6 +374,28 @@ export async function POST(req: NextRequest) {
         packageLabel: 'Adicional · Gestão de Tráfego',
       }).catch((err: any) => {
         console.warn('[api/clients/projects] Aviso ao ativar adicional de tráfego:', err?.message);
+      });
+    }
+
+    // Setup completo do Sistema Fórmula de Lançamento (principal ou adicional)
+    if (isLaunchOnly) {
+      await ensureLaunchProjectSetup({
+        projectId: currentProject.id,
+        packageScope: validLaunchScope,
+        scheduleModality: validLaunchModality,
+        startDate: cleanContractStart ? new Date(cleanContractStart) : undefined,
+      }).catch((err: any) => {
+        console.warn('[api/clients/projects] Aviso ao inicializar Fórmula de Lançamento:', err?.message);
+      });
+    } else if (include_launch_addon === true) {
+      const addonVal = Math.max(0, Number(launch_addon_value) || 0);
+      await toggleClientServiceProduct(client_id, 'Fórmula de Lançamento', true, {
+        financialValue: addonVal,
+        packageLabel: LAUNCH_PACKAGE_SCOPES[validLaunchScope].packageLabel,
+        launchScope: validLaunchScope,
+        launchModality: validLaunchModality,
+      }).catch((err: any) => {
+        console.warn('[api/clients/projects] Aviso ao ativar adicional de Lançamento:', err?.message);
       });
     }
 

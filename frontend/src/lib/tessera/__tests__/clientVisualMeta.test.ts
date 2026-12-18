@@ -14,6 +14,9 @@ describe('clientVisualMeta', () => {
     const viaService = resolveClientCardVisual([], 'Gestão de Tráfego Pago');
     expect(viaService.product).toEqual({ label: 'Gestão de Tráfego', color: '#0369A1' });
 
+    const viaLaunch = resolveClientCardVisual([], 'Fórmula de Lançamento');
+    expect(viaLaunch.product).toEqual({ label: 'Fórmula de Lançamento', color: '#7C2D12' });
+
     const viaPresenca = resolveClientCardVisual([], 'Gestão de Instagram (Presença)');
     expect(viaPresenca.product).toEqual({ label: 'Gestão de Marca', color: '#142C48' });
   });

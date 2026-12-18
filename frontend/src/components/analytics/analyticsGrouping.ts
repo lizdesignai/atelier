@@ -1,5 +1,6 @@
 // src/components/analytics/analyticsGrouping.ts
 import { CLIENT_IDV_STAGES, normalizeClientIdvPhase } from '@/lib/idv/clientIdvStages';
+import { LAUNCH_MACROPHASES } from '@/lib/launch/launchMacrophasesExec';
 import type { TesseraWorkItem } from '@/lib/tessera/types';
 import type {
   AnalyticsAgency,
@@ -19,6 +20,18 @@ export function isMapaProject(p?: Partial<AnalyticsProject> | null): boolean {
   if (!p) return false;
   const raw = `${p.service_type || ''} ${p.type || ''}`.toLowerCase();
   return raw.includes('mapa');
+}
+
+export function isLaunchProject(p?: Partial<AnalyticsProject> | null): boolean {
+  if (!p) return false;
+  const raw = `${p.service_type || ''} ${p.type || ''}`.toLowerCase();
+  return /lan[cç]amento/.test(raw);
+}
+
+export function isTrafficProject(p?: Partial<AnalyticsProject> | null): boolean {
+  if (!p) return false;
+  const raw = `${p.service_type || ''} ${p.type || ''}`.toLowerCase();
+  return /tr[aá]fego/.test(raw);
 }
 
 function hasIdvDeadline(p: AnalyticsProject): boolean {
@@ -70,6 +83,8 @@ export function buildUnifiedWallet(
     if (p.status !== 'active') continue;
     if (isMapaProject(p)) continue;
     const idv = isIdvProject(p);
+    const launch = !idv && isLaunchProject(p);
+    const traffic = !idv && !launch && isTrafficProject(p);
     if (idv && !hasIdvDeadline(p)) continue;
     const stats = projectStats.get(p.id) || { open: 0, overdue: 0 };
     const name = (p.client_empresa || p.client_name || p.service_type || 'Cliente').trim();
@@ -77,8 +92,9 @@ export function buildUnifiedWallet(
       id: p.id,
       kind: 'project',
       name,
-      label: idv ? 'IDV' : 'Gestão de Marca',
+      label: idv ? 'IDV' : launch ? 'Fórmula de Lançamento' : traffic ? 'Gestão de Tráfego' : 'Gestão de Marca',
       isIdv: idv,
+      isLaunch: launch,
       avatar_url: p.client_avatar || null,
       client_id: p.client_id,
       openCount: stats.open,
@@ -116,13 +132,16 @@ export function buildFinalizedWallet(
     if (p.status !== 'completed' && p.status !== 'delivered') continue;
     if (isMapaProject(p)) continue;
     const idv = isIdvProject(p);
+    const launch = !idv && isLaunchProject(p);
+    const traffic = !idv && !launch && isTrafficProject(p);
     const name = (p.client_empresa || p.client_name || p.service_type || 'Cliente').trim();
     finalized.push({
       id: p.id,
       kind: 'project',
       name,
-      label: idv ? 'IDV' : 'Gestão de Marca',
+      label: idv ? 'IDV' : launch ? 'Fórmula de Lançamento' : traffic ? 'Gestão de Tráfego' : 'Gestão de Marca',
       isIdv: idv,
+      isLaunch: launch,
       isFinalized: true,
       avatar_url: p.client_avatar || null,
       client_id: p.client_id,
@@ -202,8 +221,48 @@ function classifyPresencaBucket(item: TesseraWorkItem): string {
 export function groupWorkItemsForEntity(
   items: TesseraWorkItem[],
   isIdv: boolean,
+  isLaunch = false,
 ): WorkItemStageGroup[] {
   const filtered = items.filter(w => !w.title?.trim().toUpperCase().startsWith('GATE'));
+
+  if (isLaunch) {
+    const byPhase = new Map<string, TesseraWorkItem[]>();
+    for (const m of LAUNCH_MACROPHASES) byPhase.set(m.code, []);
+    byPhase.set('other', []);
+
+    for (const item of filtered) {
+      const metaCode = (item.metadata as any)?.launch_macrophase;
+      const stageCode = String(item.stage_id || '').startsWith('launch_')
+        ? String(item.stage_id).replace('launch_', '')
+        : '';
+      const code = String(metaCode || stageCode || '').padStart(2, '0');
+      const target = byPhase.has(code) ? code : 'other';
+      byPhase.get(target)!.push(item);
+    }
+
+    const groups: WorkItemStageGroup[] = [];
+    for (const m of LAUNCH_MACROPHASES) {
+      const list = byPhase.get(m.code) || [];
+      if (list.length > 0) {
+        groups.push({
+          id: `launch_${m.code}`,
+          label: `${m.code} · ${m.title}`,
+          items: list,
+          doneCount: list.filter(i => i.status_id === 'done').length,
+        });
+      }
+    }
+    const other = byPhase.get('other') || [];
+    if (other.length > 0) {
+      groups.push({
+        id: 'other',
+        label: 'Demandas Avulsas',
+        items: other,
+        doneCount: other.filter(i => i.status_id === 'done').length,
+      });
+    }
+    return groups;
+  }
 
   if (isIdv) {
     const byStage = new Map<string, TesseraWorkItem[]>();
