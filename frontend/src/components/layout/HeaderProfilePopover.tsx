@@ -18,6 +18,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import UserAvatar from '../global/UserAvatar';
+import { ThemeModeSwitcher } from './ThemeModeSwitcher';
 import {
   type AtelierNotificationItem,
   formatRoleLabel,
@@ -88,7 +89,7 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
             <p className="text-sm font-semibold text-[var(--color-atelier-grafite)] truncate leading-tight">
               {displayName}
             </p>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--color-atelier-terracota)] truncate mt-0.5">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--tess-accent-text)] truncate mt-0.5">
               {roleSubtitle}
             </p>
             {isTeamMember && (
@@ -112,10 +113,14 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
 
       {!showNotifications ? (
         <div className="p-2 space-y-0.5">
+          <div className="px-1.5 pt-0.5 pb-1.5">
+            <ThemeModeSwitcher variant="segmented" />
+          </div>
+          <div className="mb-1 border-t border-[var(--color-atelier-grafite)]/10" />
           <button
             type="button"
             onClick={() => setShowNotifications(true)}
-            className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/[0.05] hover:text-[var(--color-atelier-terracota)] transition flex items-center justify-between gap-2"
+            className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/[0.05] hover:text-[var(--tess-accent-text)] transition flex items-center justify-between gap-2"
           >
             <span className="inline-flex items-center gap-2.5">
               <Bell size={15} className="text-[var(--color-veronna-navy)] dark:text-[#B9D1E3]" />
@@ -134,16 +139,16 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
           <button
             type="button"
             onClick={onOpenJam}
-            className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/[0.05] hover:text-[var(--color-atelier-terracota)] transition flex items-center gap-2.5"
+            className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/[0.05] hover:text-[var(--tess-accent-text)] transition flex items-center gap-2.5"
           >
-            <Music size={15} className="text-[var(--color-atelier-terracota)]" />
+            <Music size={15} className="text-[var(--tess-accent-text)]" />
             <span>Trilha &amp; Humor</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenSettings}
-            className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/[0.05] hover:text-[var(--color-atelier-terracota)] transition flex items-center gap-2.5"
+            className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/[0.05] hover:text-[var(--tess-accent-text)] transition flex items-center gap-2.5"
           >
             <Settings size={15} className="opacity-70" />
             <span>Configurações</span>
@@ -154,7 +159,7 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
           <button
             type="button"
             onClick={onLogout}
-            className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-veronna-bordo)] hover:bg-[var(--color-veronna-bordo)]/10 transition flex items-center gap-2.5"
+            className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--tess-bordo)] hover:bg-[var(--tess-bordo)]/12 transition flex items-center gap-2.5"
           >
             <LogOut size={15} />
             <span>Desconectar</span>

@@ -233,14 +233,14 @@ export default function InstagramClientNavPill() {
               title={`Ir para ${item.label}`}
               className={`relative flex items-center justify-center rounded-full transition-colors cursor-pointer z-10 ${
                 item.active
-                  ? 'px-3.5 py-2 text-[#FAF7F2]'
+                  ? 'px-3.5 py-2 text-[var(--tess-on-accent)]'
                   : 'p-2.5 text-[var(--color-atelier-grafite)]/65 hover:text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/[0.06]'
               }`}
             >
               {item.active && (
                 <motion.span
                   layoutId="atelier-dock-active-pill"
-                  className="absolute inset-0 rounded-full bg-[var(--color-veronna-navy)] shadow-[0_6px_18px_-4px_rgba(20,44,72,0.45)] -z-10"
+                  className="absolute inset-0 rounded-full bg-[var(--tess-accent)] shadow-[0_6px_18px_-4px_rgba(13,29,48,0.4)] -z-10"
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                 />
               )}
@@ -248,7 +248,7 @@ export default function InstagramClientNavPill() {
                 <Icon
                   size={17}
                   strokeWidth={item.active ? 2.15 : 1.85}
-                  className={item.active ? 'text-[#B9D1E3]' : ''}
+                  className={item.active ? 'text-[var(--tess-on-accent)]' : ''}
                 />
                 {!item.active && item.badge !== undefined && item.badge > 0 && (
                   <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[var(--color-veronna-bordo)] ring-2 ring-[var(--color-atelier-creme)] animate-pulse" />
@@ -264,7 +264,7 @@ export default function InstagramClientNavPill() {
                     >
                       <span>{item.label}</span>
                       {item.badge !== undefined && item.badge > 0 && (
-                        <span className="bg-white/20 text-[#FAF7F2] text-[9.5px] font-bold px-1.5 py-0.5 rounded-full leading-none tabular-nums">
+                        <span className="bg-[var(--tess-on-accent)]/20 text-[var(--tess-on-accent)] text-[9.5px] font-bold px-1.5 py-0.5 rounded-full leading-none tabular-nums">
                           {item.badge > 99 ? '99+' : item.badge}
                         </span>
                       )}

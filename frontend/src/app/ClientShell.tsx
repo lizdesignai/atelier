@@ -46,8 +46,8 @@ function GlobalToast() {
   if (!toast.visible) return null;
 
   return (
-    <div className="fixed bottom-24 md:bottom-8 right-4 md:right-8 z-[9999] bg-white/90 backdrop-blur-xl border border-[var(--color-atelier-terracota)]/30 text-[var(--color-atelier-grafite)] px-5 py-3 md:px-6 md:py-4 rounded-2xl shadow-[0_20px_40px_rgba(20,44,72,0.15)] animate-[fadeInUp_0.3s_ease-out] flex items-center gap-3">
-      <div className="w-2 h-2 rounded-full bg-[var(--color-veronna-bordo)] animate-pulse"></div>
+    <div className="fixed bottom-24 md:bottom-8 right-4 md:right-8 z-[9999] bg-[var(--color-atelier-creme)]/95 backdrop-blur-xl border border-[var(--panel-border)] text-[var(--color-atelier-grafite)] px-5 py-3 md:px-6 md:py-4 rounded-2xl shadow-[0_20px_40px_rgba(13,29,48,0.22)] animate-[fadeInUp_0.3s_ease-out] flex items-center gap-3">
+      <div className="w-2 h-2 rounded-full bg-[var(--tess-bordo)] animate-pulse"></div>
       <span className="font-roboto text-[13px] font-bold tracking-wide">{toast.message}</span>
     </div>
   );

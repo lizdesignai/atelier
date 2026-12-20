@@ -1,6 +1,9 @@
 /* O Novo Motor Tailwind v4 */
 @import "tailwindcss";
 
+/* Variante dark explícita: vinculada ao sistema triplo de temas (Dark + Veronna) */
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *, .theme-veronna, .theme-veronna *, [data-theme="veronna"], [data-theme="veronna"] *));
+
 /* 1. ARQUITETURA DE DESIGN SYSTEM — STUDIO VERONNA (ATELIER) */
 @theme {
   /* Paleta Principal — Studio Veronna */
@@ -263,6 +266,7 @@
     --panel-bg: rgba(255, 255, 255, 0.52);
     --panel-border: rgba(255, 255, 255, 0.6);
     --panel-hover: rgba(255, 255, 255, 0.72);
+    --color-glass-specular: rgba(255, 255, 255, 0.92);
     --theme-ambient-1: rgba(185, 209, 227, 0.45);
     --theme-ambient-2: rgba(20, 44, 72, 0.12);
     --theme-ambient-3: rgba(100, 6, 6, 0.08);
@@ -319,6 +323,7 @@
     --panel-bg: rgba(20, 44, 72, 0.55);
     --panel-border: rgba(185, 209, 227, 0.16);
     --panel-hover: rgba(20, 44, 72, 0.75);
+    --color-glass-specular: rgba(185, 209, 227, 0.14);
     --theme-ambient-1: rgba(35, 78, 128, 0.38);
     --theme-ambient-2: rgba(100, 6, 6, 0.22);
     --theme-ambient-3: rgba(112, 191, 255, 0.15);
@@ -387,6 +392,7 @@
     --panel-bg: rgba(13, 29, 48, 0.68);
     --panel-border: rgba(185, 209, 227, 0.22);
     --panel-hover: rgba(13, 29, 48, 0.88);
+    --color-glass-specular: rgba(232, 227, 221, 0.16);
     --theme-ambient-1: rgba(100, 6, 6, 0.35);
     --theme-ambient-2: rgba(35, 78, 128, 0.38);
     --theme-ambient-3: rgba(185, 209, 227, 0.18);
@@ -530,7 +536,7 @@
     line-height: 1;
     display: inline-block;
     vertical-align: baseline;
-    color: var(--color-veronna-bordo);
+    color: var(--tess-bordo);
     font-variant-ligatures: common-ligatures discretionary-ligatures;
   }
 
@@ -565,7 +571,7 @@
     /* Iluminação Refratária: Sombra Cromática Difusa baseada no Azul Veronna (#142C48) */
     box-shadow: 
       inset 0 1px 2px 0 var(--color-glass-specular),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.8),
+      inset 0 0 0 1px var(--panel-border),
       0 4px 8px -2px rgba(20, 44, 72, 0.03),
       0 24px 48px -8px rgba(20, 44, 72, 0.09),
       0 48px 96px -16px rgba(13, 29, 48, 0.09);
@@ -578,7 +584,7 @@
     text-transform: uppercase;
     letter-spacing: 0.22em; 
     font-weight: normal;
-    color: var(--color-veronna-navy);
+    color: var(--tess-accent-text);
     opacity: 0.82;
     position: relative;
     display: inline-flex;
@@ -641,6 +647,25 @@
   0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
   50% { transform: translate3d(14vw, -10vh, 0) scale(1.2) rotate(180deg); }
   100% { transform: translate3d(0, 0, 0) scale(1) rotate(360deg); }
+}
+
+@keyframes storyLightSweep {
+  0% { transform: translate3d(-38%, -10%, 0) rotate(-18deg) scale(1.05); opacity: 0.42; }
+  50% { transform: translate3d(38%, 10%, 0) rotate(-14deg) scale(1.12); opacity: 0.72; }
+  100% { transform: translate3d(-38%, -10%, 0) rotate(-18deg) scale(1.05); opacity: 0.42; }
+}
+
+@keyframes storyMeshDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  35% { transform: translate3d(6vw, -5vh, 0) scale(1.14) rotate(10deg); }
+  70% { transform: translate3d(-6vw, 6vh, 0) scale(1.08) rotate(-8deg); }
+  100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-bg-animated {
+    animation: none !important;
+  }
 }
 
 /* 4. ENGENHARIA DE ROLAGEM SUAVE E FLUIDEZ DO FRAMEWORK */
@@ -948,5 +973,46 @@
   .atelier-dossier-strip:hover {
     background: var(--dossier-strip-hover);
     transform: translateY(-1px);
+  }
+}
+
+/* ============================================================================
+   7. ADAPTADOR SISTÊMICO DARK & VERONNA (FORMULÁRIOS NATIVOS + LEGADO SEGURO)
+   Adapta telas/modais legados sem classes `dark:*`, respeitando `[data-theme-lock]`.
+   ========================================================================== */
+:root:is([data-theme="dark"], .dark, [data-theme="veronna"], .theme-veronna) option {
+  background-color: var(--color-atelier-creme);
+  color: var(--color-atelier-grafite);
+}
+
+@layer utilities {
+  :root:is([data-theme="dark"], .dark, [data-theme="veronna"], .theme-veronna) :is(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/85, .bg-white\/80, .bg-white\/75, .bg-white\/70, .bg-white\/60, .bg-white\/50, .bg-white\/40, .bg-gray-50, .bg-gray-50\/50, .bg-gray-100, .bg-slate-50, .bg-slate-100):not([class*="dark:bg-"]):not([data-theme-lock]):not([data-theme-lock] *):not(button.bg-white):not(span.bg-white) {
+    background-color: var(--panel-bg);
+  }
+
+  :root:is([data-theme="dark"], .dark, [data-theme="veronna"], .theme-veronna) :is(input, textarea, select):is(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/85, .bg-white\/80, .bg-white\/70, .bg-gray-50, .bg-slate-50):not([class*="dark:bg-"]):not([data-theme-lock]):not([data-theme-lock] *) {
+    background-color: rgba(255, 255, 255, 0.07);
+    color: var(--color-atelier-grafite);
+    border-color: var(--panel-border);
+  }
+
+  :root:is([data-theme="dark"], .dark, [data-theme="veronna"], .theme-veronna) :is(.border-gray-100, .border-gray-200, .border-gray-300, .border-slate-100, .border-slate-200, .border-black\/5, .border-black\/10, .border-black\/15):not([class*="dark:border-"]):not([data-theme-lock]):not([data-theme-lock] *) {
+    border-color: var(--panel-border);
+  }
+
+  :root:is([data-theme="dark"], .dark, [data-theme="veronna"], .theme-veronna) :is(.text-gray-900, .text-gray-800, .text-slate-900, .text-slate-800, .text-zinc-900, .text-zinc-800):not([class*="dark:text-"]):not([data-theme-lock]):not([data-theme-lock] *) {
+    color: var(--color-atelier-grafite);
+  }
+
+  :root:is([data-theme="dark"], .dark, [data-theme="veronna"], .theme-veronna) :is(.text-gray-700, .text-gray-600, .text-slate-700, .text-slate-600, .text-zinc-700, .text-zinc-600):not([class*="dark:text-"]):not([data-theme-lock]):not([data-theme-lock] *) {
+    color: color-mix(in srgb, var(--color-atelier-grafite) 78%, transparent);
+  }
+
+  :root:is([data-theme="dark"], .dark, [data-theme="veronna"], .theme-veronna) :is(.text-gray-500, .text-slate-500, .text-zinc-500):not([class*="dark:text-"]):not([data-theme-lock]):not([data-theme-lock] *) {
+    color: color-mix(in srgb, var(--color-atelier-grafite) 62%, transparent);
+  }
+
+  :root:is([data-theme="dark"], .dark, [data-theme="veronna"], .theme-veronna) :is(.divide-gray-100, .divide-gray-200, .divide-slate-100, .divide-slate-200):not([data-theme-lock]):not([data-theme-lock] *) > :not(:first-child) {
+    border-color: var(--panel-border);
   }
 }

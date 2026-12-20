@@ -5,6 +5,7 @@ import React from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  Camera,
   CheckSquare,
   FileText,
   FolderKanban,
@@ -30,6 +31,7 @@ interface HomeMastheadProps {
   isManager: boolean;
   counts: HomeQuickCounts;
   onOpenSlideEditor: () => void;
+  onOpenStoryView: () => void;
 }
 
 export function HomeMasthead({
@@ -37,6 +39,7 @@ export function HomeMasthead({
   isManager,
   counts,
   onOpenSlideEditor,
+  onOpenStoryView,
 }: HomeMastheadProps) {
   const now = new Date();
   const hour = now.getHours();
@@ -94,7 +97,7 @@ export function HomeMasthead({
   const visibleActions = quickActions.filter((a) => !a.managerOnly || isManager);
 
   return (
-    <header className="shrink-0 flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 md:pr-28 pt-1">
+    <header className="shrink-0 flex flex-col lg:flex-row lg:items-end justify-between gap-2.5 md:pr-52 pt-1">
       <div className="min-w-0">
         <span className="font-awesome text-[13px] sm:text-[14px] tracking-[0.14em] text-[var(--color-atelier-grafite)]/80 inline-flex items-center gap-1.5">
           <span>Feliz {weekdayName}!</span>
@@ -133,6 +136,16 @@ export function HomeMasthead({
             )}
           </Link>
         ))}
+
+        <button
+          type="button"
+          onClick={onOpenStoryView}
+          title="Abrir Modo Story — tela limpa sem dados sensíveis (Shift+S)"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-medium tess-surface border border-[var(--color-atelier-grafite)]/10 hover:border-[var(--tess-accent)]/40 hover:text-[var(--tess-accent-text)] text-[var(--color-atelier-grafite)]/85 transition cursor-pointer"
+        >
+          <Camera size={12} className="opacity-70" />
+          <span>Modo Story</span>
+        </button>
 
         {isManager && (
           <button

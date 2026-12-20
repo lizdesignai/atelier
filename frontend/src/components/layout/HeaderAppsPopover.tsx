@@ -47,7 +47,7 @@ const STUDIO_APPS: AppLauncherItem[] = [
     title: 'Studio Veronna',
     shortTitle: 'Studio Veronna',
     subtitle: 'Projetos & Identidade Visual',
-    toneClass: 'bg-[var(--color-veronna-bordo)]/12 text-[var(--color-veronna-bordo)]',
+    toneClass: 'bg-[var(--tess-bordo)]/15 text-[var(--tess-bordo)]',
     renderIcon: size => <FolderKanban size={size} />,
   },
   {
@@ -74,7 +74,7 @@ const STUDIO_APPS: AppLauncherItem[] = [
     title: 'Veronna Motion Studio',
     shortTitle: 'Motion Studio',
     subtitle: 'Composição SVG & Motion 5s',
-    toneClass: 'bg-[var(--color-atelier-terracota)]/12 text-[var(--color-atelier-terracota)]',
+    toneClass: 'bg-[var(--tess-accent)]/15 text-[var(--tess-accent-text)]',
     renderIcon: size => <Film size={size} />,
   },
   {
@@ -179,7 +179,7 @@ export const HeaderAppsPopover: React.FC<HeaderAppsPopoverProps> = ({
           <button
             type="button"
             onClick={() => changeMode('grid')}
-            className={`p-1.5 rounded-lg transition ${viewMode === 'grid' ? 'bg-[var(--color-veronna-navy)] text-[#FAF7F2]' : 'text-[var(--color-atelier-grafite)]/55'}`}
+            className={`p-1.5 rounded-lg transition ${viewMode === 'grid' ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)]' : 'text-[var(--color-atelier-grafite)]/55'}`}
             title="Grade"
           >
             <LayoutGrid size={13} />
@@ -187,7 +187,7 @@ export const HeaderAppsPopover: React.FC<HeaderAppsPopoverProps> = ({
           <button
             type="button"
             onClick={() => changeMode('list')}
-            className={`p-1.5 rounded-lg transition ${viewMode === 'list' ? 'bg-[var(--color-veronna-navy)] text-[#FAF7F2]' : 'text-[var(--color-atelier-grafite)]/55'}`}
+            className={`p-1.5 rounded-lg transition ${viewMode === 'list' ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)]' : 'text-[var(--color-atelier-grafite)]/55'}`}
             title="Lista"
           >
             <List size={13} />

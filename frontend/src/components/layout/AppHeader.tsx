@@ -93,7 +93,7 @@ export default function AppHeader({ handleLogout, userRole }: AppHeaderProps) {
           title="Meu Perfil & Notificações"
         >
           <div className="relative">
-            <UserAvatar profile={profile} size="sm" className="!w-8 !h-8 border border-white/60" />
+            <UserAvatar profile={profile} size="sm" className="!w-8 !h-8 border border-[var(--panel-border)]" />
             {telemetry.unreadCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[var(--color-veronna-bordo)] ring-2 ring-[var(--color-atelier-creme)]" />
             )}
@@ -124,8 +124,8 @@ export default function AppHeader({ handleLogout, userRole }: AppHeaderProps) {
                   title="Aplicativos Studio Suite"
                   className={`w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer ${
                     appsOpen
-                      ? 'bg-[var(--color-veronna-navy)] text-[#FAF7F2]'
-                      : 'text-[var(--color-atelier-grafite)]/70 hover:bg-[var(--color-atelier-grafite)]/[0.06] hover:text-[var(--color-atelier-terracota)]'
+                      ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)]'
+                      : 'text-[var(--color-atelier-grafite)]/70 hover:bg-[var(--color-atelier-grafite)]/[0.06] hover:text-[var(--tess-accent-text)]'
                   }`}
                 >
                   <LayoutDashboard size={15} />
@@ -144,7 +144,7 @@ export default function AppHeader({ handleLogout, userRole }: AppHeaderProps) {
               title="Perfil, Horas & Notificações"
               className="relative flex items-center justify-center p-0.5 rounded-full hover:scale-105 transition cursor-pointer"
             >
-              <UserAvatar profile={profile} size="sm" className="!w-8 !h-8 border border-white/60 shadow-2xs" />
+              <UserAvatar profile={profile} size="sm" className="!w-8 !h-8 border border-[var(--panel-border)] shadow-2xs" />
               {telemetry.unreadCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[var(--color-veronna-bordo)] ring-2 ring-[var(--color-atelier-creme)]" />
               )}
