@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+
 export default function AdminMobilePage() {
-  return <div>MOBILE View: /admin</div>;
+  redirect('/admin');
 }

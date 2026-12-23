@@ -80,20 +80,20 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
     <div
       className={
         variant === 'modal'
-          ? 'fixed inset-0 z-[100000] flex items-center justify-center p-4 sm:p-6 bg-black/55 backdrop-blur-sm animate-in fade-in duration-150'
-          : 'fixed inset-0 z-[100000] flex justify-end bg-black/60 backdrop-blur-md animate-in fade-in duration-150'
+          ? 'fixed inset-0 z-[100000] flex items-end md:items-center justify-center p-0 md:p-6 bg-black/55 backdrop-blur-sm animate-in fade-in duration-150'
+          : 'fixed inset-0 z-[100000] flex items-end md:items-stretch justify-center md:justify-end bg-black/60 backdrop-blur-md animate-in fade-in duration-150'
       }
       onClick={onClose}
     >
       <div
         className={
           variant === 'modal'
-            ? 'w-full max-w-3xl max-h-[88vh] bg-[var(--color-atelier-creme)] border border-[var(--color-veronna-navy)]/15 rounded-2xl shadow-[0_32px_90px_rgba(13,29,48,0.28)] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150'
-            : 'w-full max-w-2xl bg-[var(--color-atelier-creme)] border-l border-[var(--color-atelier-grafite)]/12 h-full flex flex-col overflow-hidden'
+            ? 'w-full md:max-w-3xl max-h-[92dvh] md:max-h-[88vh] bg-[var(--color-atelier-creme)] border-t md:border border-[var(--color-veronna-navy)]/15 rounded-t-3xl md:rounded-2xl shadow-[0_32px_90px_rgba(13,29,48,0.28)] flex flex-col overflow-hidden pb-safe md:pb-0 animate-in zoom-in-95 duration-150'
+            : 'w-full md:max-w-2xl max-h-[92dvh] md:max-h-none md:h-full rounded-t-3xl md:rounded-none bg-[var(--color-atelier-creme)] border-t md:border-t-0 md:border-l border-[var(--color-atelier-grafite)]/12 flex flex-col overflow-hidden pb-safe md:pb-0'
         }
         onClick={e => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-[var(--color-atelier-grafite)]/12 tess-surface flex items-center justify-between gap-3">
+        <div className="px-4 md:px-6 py-3.5 md:py-4 border-b border-[var(--color-atelier-grafite)]/12 tess-surface flex items-center justify-between gap-3">
           {data ? (
             <div className="flex items-center gap-2 flex-wrap">
               <StatusBadge status={data.item.status_id} />
@@ -183,7 +183,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
               onTransition={st.handleTransition}
             />
 
-            <div className="px-6 border-b border-[var(--color-atelier-grafite)]/12 flex items-center gap-5 bg-[var(--color-atelier-creme)] overflow-x-auto">
+            <div className="px-4 md:px-6 border-b border-[var(--color-atelier-grafite)]/12 flex items-center gap-4 md:gap-5 bg-[var(--color-atelier-creme)] overflow-x-auto no-scrollbar">
               {tabs.map(t => (
                 <button
                   key={t.id}

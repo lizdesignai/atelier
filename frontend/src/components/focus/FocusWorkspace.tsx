@@ -97,7 +97,7 @@ export const FocusWorkspace: React.FC<FocusWorkspaceProps> = ({ embeddedInTesser
 
         {/* Palco Principal: Cabeçalho Editorial + Kanban */}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-3 overflow-hidden">
-          <header className="shrink-0 flex flex-wrap items-end justify-between gap-3 pb-2.5 border-b border-[var(--color-atelier-grafite)]/10">
+          <header className="hidden lg:flex shrink-0 flex-wrap items-end justify-between gap-3 pb-2.5 border-b border-[var(--color-atelier-grafite)]/10">
             <div className="min-w-0">
               {!embeddedInTessera && (
                 <h1 className="font-elegant text-2xl sm:text-3xl leading-none text-[var(--color-atelier-grafite)]">
@@ -168,6 +168,10 @@ export const FocusWorkspace: React.FC<FocusWorkspaceProps> = ({ embeddedInTesser
             liveSeconds={f.liveSeconds}
             isViewingSelf={f.isViewingSelf}
             isManager={f.isManager}
+            embeddedInTessera={embeddedInTessera}
+            ownerFilter={f.ownerFilter}
+            onOwnerChange={f.setOwnerFilter}
+            onRefresh={() => f.loadFocus(true)}
             selectedDate={f.selectedDate}
             monthModel={f.monthModel}
             onSelectDate={f.setSelectedDate}

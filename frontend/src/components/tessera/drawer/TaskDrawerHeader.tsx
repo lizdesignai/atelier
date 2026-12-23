@@ -14,6 +14,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import { CANONICAL_STATUSES } from '@/lib/tessera/stateMachine';
+import { BLOCK_REASON_CHIPS } from '@/lib/mobile/mobileBehavior';
 import type { WorkItemStatus } from '@/lib/tessera/types';
 import {
   formatDuration,
@@ -63,7 +64,7 @@ export function TaskDrawerHeader({
   return (
     <>
       {/* Barra de Sessão / Cronômetro Autoritativo & Ações Rápidas */}
-      <div className="px-6 py-3 tess-surface border-b border-[var(--color-atelier-grafite)]/12 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 md:px-6 py-3 tess-surface border-b border-[var(--color-atelier-grafite)]/12 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 text-xs text-[var(--color-atelier-grafite)]/85">
             <Clock className="w-4 h-4 text-[var(--tess-accent-text)]" />
@@ -155,10 +156,26 @@ export function TaskDrawerHeader({
       )}
 
       {showBlockInput && !data.item.blocked_at && (
-        <div className="px-6 py-3 tess-surface border-b border-[var(--color-atelier-grafite)]/12 space-y-2">
+        <div className="px-4 md:px-6 py-3 tess-surface border-b border-[var(--color-atelier-grafite)]/12 space-y-2.5">
           <label className="block text-xs font-medium text-[var(--color-atelier-grafite)]/85">
-            Qual o motivo do bloqueio? (mínimo 3 caracteres)
+            Qual o motivo do bloqueio? (escolha um atalho ou descreva)
           </label>
+          <div className="flex flex-wrap gap-1.5">
+            {BLOCK_REASON_CHIPS.map(chip => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setBlockReason(chip.reason)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition cursor-pointer ${
+                  blockReason === chip.reason
+                    ? 'bg-[var(--tess-danger)] text-white border-[var(--tess-danger)]'
+                    : 'bg-[var(--color-atelier-creme)] border-[var(--color-atelier-grafite)]/15 text-[var(--color-atelier-grafite)]/80 hover:border-[var(--tess-danger)]/40'
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
           <div className="flex gap-2">
             <input
               type="text"
@@ -169,9 +186,9 @@ export function TaskDrawerHeader({
             />
             <button
               onClick={() => onToggleBlock(true)}
-              className="px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-semibold text-xs"
+              className="px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-semibold text-xs shrink-0"
             >
-              Confirmar Bloqueio
+              Confirmar
             </button>
           </div>
         </div>

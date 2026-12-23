@@ -1,7 +1,8 @@
 // src/components/analytics/BulkActionDock.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Archive, CheckCircle2, Loader2, X } from 'lucide-react';
 import type { AnalyticsTeamMember } from './analyticsTypes';
 
@@ -26,11 +27,16 @@ export const BulkActionDock: React.FC<BulkActionDockProps> = ({
 }) => {
   const [ownerId, setOwnerId] = useState('');
   const [dueAt, setDueAt] = useState('');
+  const [mounted, setMounted] = useState(false);
 
-  if (selectedCount === 0) return null;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-  return (
-    <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94vw] max-w-3xl rounded-2xl bg-[var(--color-veronna-navy)] text-[#FAF7F2] px-4 py-3 shadow-2xl border border-white/15 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+  if (!mounted || typeof document === 'undefined' || selectedCount === 0) return null;
+
+  return createPortal(
+    <div className="fixed left-1/2 -translate-x-1/2 z-[95] bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:bottom-[4.75rem] w-[94vw] max-w-3xl rounded-2xl bg-[var(--color-veronna-navy)] text-[#FAF7F2] px-4 py-3 shadow-2xl border border-white/15 flex flex-wrap items-center justify-between gap-2.5 text-xs">
       <div className="flex items-center gap-2">
         <span className="px-2.5 py-1 rounded-full bg-white/15 font-bold tabular-nums">
           {selectedCount} selecionada(s)
@@ -88,6 +94,7 @@ export const BulkActionDock: React.FC<BulkActionDockProps> = ({
           <Archive className="w-3.5 h-3.5" /> Arquivar
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

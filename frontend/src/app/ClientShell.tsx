@@ -113,8 +113,17 @@ export default function ClientShell({ children }: { children: React.ReactNode })
   const isPublicLegalRoute = isPublicLegalPath(pathname);
   const isStandalonePublicRoute = isAuthenticationRoute || isPublicLegalRoute;
 
-  const isViewportLockedRoute =
+  const isMobileInternalScrollRoute =
     pathname === "/" ||
+    pathname === "/admin/jtbd" ||
+    pathname.startsWith("/admin/jtbd/") ||
+    pathname === "/tessera/focus" ||
+    pathname === "/admin/fio" ||
+    pathname.startsWith("/admin/fio/") ||
+    pathname === "/admin/sintonia";
+
+  const isViewportLockedRoute =
+    isMobileInternalScrollRoute ||
     pathname === "/home" ||
     pathname.startsWith("/home/") ||
     pathname === "/agenda" ||
@@ -123,11 +132,6 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     pathname.startsWith("/admin/agenda/") ||
     pathname === "/admin/projetos" ||
     pathname.startsWith("/admin/projetos/") ||
-    pathname === "/admin/jtbd" ||
-    pathname.startsWith("/admin/jtbd/") ||
-    pathname === "/admin/fio" ||
-    pathname.startsWith("/admin/fio/") ||
-    pathname === "/admin/sintonia" ||
     pathname === "/tessera" ||
     pathname.startsWith("/tessera/");
 
@@ -250,16 +254,28 @@ export default function ClientShell({ children }: { children: React.ReactNode })
               <AppHeader handleLogout={handleLogout} userRole={userRole} />
             )}
 
-            <main className={`flex-1 overflow-hidden flex flex-col ${isStandalonePublicRoute || isSidebarHidden ? "p-0" : pathname === "/" || pathname === "/agenda" ? "px-3 md:px-10 pt-14 md:pt-4 pb-16 md:py-5" : "px-4 md:px-12 pt-14 md:pt-4 pb-24 md:py-8"}`}>
+            <main
+              className={`flex-1 overflow-hidden flex flex-col ${
+                isStandalonePublicRoute || isSidebarHidden
+                  ? "p-0"
+                  : pathname === "/" || pathname === "/agenda"
+                    ? "px-3 md:px-10 pt-14 md:pt-4 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:py-5"
+                    : userRole && ["admin", "gestor", "colaborador"].includes(userRole)
+                      ? "px-4 md:px-12 pt-3.5 md:pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:py-8"
+                      : "px-4 md:px-12 pt-14 md:pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:py-8"
+              }`}
+            >
               <div
                 className={
                   isStandalonePublicRoute || isSidebarHidden
                     ? isPublicLegalRoute
                       ? "w-full h-full overflow-y-auto custom-scrollbar"
                       : "w-full h-full overflow-y-auto"
-                    : isViewportLockedRoute
+                    : isMobileInternalScrollRoute
                       ? "flex-1 min-h-0 flex flex-col overflow-hidden"
-                      : "flex-1 overflow-y-auto custom-scrollbar"
+                      : isViewportLockedRoute
+                        ? "flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-hidden custom-scrollbar"
+                        : "flex-1 overflow-y-auto custom-scrollbar"
                 }
               >
                 {children}

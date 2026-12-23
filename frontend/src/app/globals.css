@@ -730,6 +730,22 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.bottom-dock-safe {
+  bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px));
+}
+
+.pb-dock-safe {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.touch-press {
+  transition: transform 140ms ease;
+}
+
+.touch-press:active {
+  transform: scale(0.97);
+}
+
 .mb-bottom-nav {
   margin-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }

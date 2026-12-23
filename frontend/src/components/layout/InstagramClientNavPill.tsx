@@ -22,6 +22,7 @@ import { useProjects } from '../../hooks/useProjects';
 import { useSession } from '../../hooks/useSession';
 import { isBookingActive } from '@/lib/featureFlags';
 import { getProductTypeFromProject, hasActiveStudioProduct } from '@/lib/productHelper';
+import { MobileTeamDock } from './mobile/MobileTeamDock';
 
 interface DockNavItem {
   id: string;
@@ -215,9 +216,21 @@ export default function InstagramClientNavPill() {
     window.dispatchEvent(new CustomEvent('openClientIdvSheet', { detail: tab }));
   };
 
-  return createPortal(
-    <div className="fixed bottom-2.5 inset-x-0 z-[100] flex justify-center pointer-events-none px-3">
-      <motion.nav
+  return (
+    <>
+      {isTeamMember && (
+        <MobileTeamDock
+          pathname={pathname}
+          effectiveRole={userRole}
+          unreadCount={globalUnreadCount}
+        />
+      )}
+      {createPortal(
+        <div
+          style={!isTeamMember ? { bottom: 'calc(0.625rem + env(safe-area-inset-bottom, 0px))' } : undefined}
+          className={`${isTeamMember ? 'hidden md:flex' : 'flex'} fixed bottom-2.5 inset-x-0 z-[100] justify-center pointer-events-none px-3`}
+        >
+          <motion.nav
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 360, damping: 30 }}
@@ -298,7 +311,9 @@ export default function InstagramClientNavPill() {
           </>
         )}
       </motion.nav>
-    </div>,
-    document.body,
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }

@@ -138,8 +138,8 @@ export function SintoniaThreadPanel({
   return (
     <>
       <div className="hidden lg:block w-[330px] shrink-0 min-h-0">{panelContent}</div>
-      <div className="lg:hidden fixed inset-0 z-[120] bg-black/45 backdrop-blur-xs flex justify-end" onClick={onClose}>
-        <div className="w-full max-w-sm h-full p-2.5" onClick={(e) => e.stopPropagation()}>
+      <div className="lg:hidden fixed inset-0 z-[120] bg-black/45 backdrop-blur-xs flex items-end justify-center" onClick={onClose}>
+        <div className="w-full h-[86dvh] rounded-t-3xl overflow-hidden pb-safe bg-[var(--color-atelier-creme)]" onClick={(e) => e.stopPropagation()}>
           {panelContent}
         </div>
       </div>

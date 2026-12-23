@@ -38,6 +38,7 @@ interface FocusWorkItemCardProps {
   onClearForce: (id: string) => void;
   draggable?: boolean;
   onDragStart?: (e: React.DragEvent, itemId: string) => void;
+  onQuickActions?: (entry: FocusKanbanCardEntry) => void;
 }
 
 function formatDueShort(iso?: string | null): string | null {
@@ -62,6 +63,7 @@ export const FocusWorkItemCard: React.FC<FocusWorkItemCardProps> = ({
   onClearForce,
   draggable = true,
   onDragStart,
+  onQuickActions,
 }) => {
   const { item } = entry;
   const [imgFailed, setImgFailed] = useState(false);
@@ -232,11 +234,11 @@ export const FocusWorkItemCard: React.FC<FocusWorkItemCardProps> = ({
           <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
             {isPlannable && !isBlocked && isViewingSelf && (
               isActiveSession ? (
-                <button type="button" onClick={onStopSession} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAF7F2] text-[#0D1D30] text-[10px] font-bold hover:opacity-90">
+                <button type="button" onClick={onStopSession} className="inline-flex items-center gap-1 px-3 py-1.5 lg:px-2.5 lg:py-1 rounded-full bg-[#FAF7F2] text-[#0D1D30] text-[11px] lg:text-[10px] font-bold hover:opacity-90">
                   <Square className="w-2.5 h-2.5 fill-current" /> Pausar
                 </button>
               ) : (
-                <button type="button" onClick={() => onStartSession(item.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[10px] font-semibold hover:opacity-90">
+                <button type="button" onClick={() => onStartSession(item.id)} className="inline-flex items-center gap-1 px-3 py-1.5 lg:px-2.5 lg:py-1 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] lg:text-[10px] font-semibold hover:opacity-90">
                   <Play className="w-2.5 h-2.5 fill-current" /> Focar
                 </button>
               )
@@ -245,11 +247,28 @@ export const FocusWorkItemCard: React.FC<FocusWorkItemCardProps> = ({
               <button
                 type="button"
                 onClick={() => onSendToReview(entry)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-semibold transition ${
+                className={`inline-flex items-center gap-1 px-3 py-1.5 lg:px-2.5 lg:py-1 rounded-full border text-[11px] lg:text-[10px] font-semibold transition ${
                   isActiveSession ? 'border-white/25 bg-white/15 text-white hover:bg-white/25' : 'border-[var(--color-atelier-grafite)]/15 bg-white/60 dark:bg-white/10 text-[var(--color-atelier-grafite)] hover:border-[var(--color-atelier-terracota)]/40'
                 }`}
               >
                 <Send className="w-2.5 h-2.5" /> Revisão
+              </button>
+            )}
+            {onQuickActions && !['done', 'canceled'].includes(item.status_id) && (
+              <button
+                type="button"
+                onClick={() => onQuickActions(entry)}
+                title={isBlocked ? 'Desbloquear / Ações' : 'Bloquear / Ações'}
+                className={`lg:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition ${
+                  isBlocked
+                    ? 'border-[var(--tess-danger)]/40 bg-[var(--tess-danger)]/12 text-[var(--tess-danger)]'
+                    : isActiveSession
+                      ? 'border-white/25 bg-white/10 text-white'
+                      : 'border-[var(--color-atelier-grafite)]/15 text-[var(--color-atelier-grafite)]/75'
+                }`}
+              >
+                {isBlocked ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                <span>{isBlocked ? 'Destravar' : 'Ações'}</span>
               </button>
             )}
             {item.status_id === 'internal_review' && isManager && onApproveToClient && (

@@ -12,6 +12,7 @@ import { HomeNotificationCenter } from './HomeNotificationCenter';
 import { HomeVerticalShowcase } from './HomeVerticalShowcase';
 import { HomeSlideEditorModal } from './HomeSlideEditorModal';
 import { HomeStoryView } from './story/HomeStoryView';
+import { HomeMobileCockpit } from './mobile/HomeMobileCockpit';
 
 export function AtelierHomeView() {
   const [data, setData] = useState<HomeOverviewPayload | null>(null);
@@ -159,51 +160,60 @@ export function AtelierHomeView() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
-          className="w-full max-w-[1480px] mx-auto flex-1 min-h-0 flex flex-col gap-3.5 overflow-hidden mobile-scroll-unlock pb-14 lg:pb-6"
+          className="w-full max-w-[1480px] mx-auto flex-1 lg:min-h-0 flex flex-col gap-3.5 lg:overflow-hidden"
         >
-          <HomeMasthead
-            viewerName={data.viewer.name}
-            isManager={data.viewer.is_manager}
-            counts={data.counts}
+          <HomeMobileCockpit
+            data={data}
+            onRefresh={() => void loadOverview(true)}
+            onOpenStory={() => setStoryMode(true)}
             onOpenSlideEditor={() => setEditorOpen(true)}
-            onOpenStoryView={() => setStoryMode(true)}
           />
 
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1.58fr_0.86fr] gap-5 overflow-hidden mobile-scroll-unlock">
-            <div className="min-h-0 flex flex-col gap-4 lg:gap-5 overflow-hidden mobile-scroll-unlock">
-              <div className="flex-[1.15] min-h-[290px] lg:min-h-0 grid grid-cols-1 md:grid-cols-[1.28fr_1.02fr] gap-4 lg:gap-5 overflow-hidden mobile-scroll-unlock">
-                <div className="min-h-[260px] lg:min-h-0 flex flex-col overflow-hidden">
-                  <HomeDemandsLedger
-                    mine={data.demands.mine}
-                    studio={data.demands.studio}
-                    studioPulse={data.studio_pulse || { live_sessions: [], team_members: [], completed_today: 0, minutes_today: 0 }}
-                    viewerId={data.viewer.id}
+          <div className="hidden lg:flex flex-1 min-h-0 flex-col gap-3.5 overflow-hidden pb-6">
+            <HomeMasthead
+              viewerName={data.viewer.name}
+              isManager={data.viewer.is_manager}
+              counts={data.counts}
+              onOpenSlideEditor={() => setEditorOpen(true)}
+              onOpenStoryView={() => setStoryMode(true)}
+            />
+
+            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[1.58fr_0.86fr] gap-5 overflow-hidden">
+              <div className="min-h-0 flex flex-col gap-4 lg:gap-5 overflow-hidden">
+                <div className="flex-[1.15] min-h-[290px] lg:min-h-0 grid grid-cols-1 md:grid-cols-[1.28fr_1.02fr] gap-4 lg:gap-5 overflow-hidden">
+                  <div className="min-h-[260px] lg:min-h-0 flex flex-col overflow-hidden">
+                    <HomeDemandsLedger
+                      mine={data.demands.mine}
+                      studio={data.demands.studio}
+                      studioPulse={data.studio_pulse || { live_sessions: [], team_members: [], completed_today: 0, minutes_today: 0 }}
+                      viewerId={data.viewer.id}
+                    />
+                  </div>
+
+                  <div className="min-h-[240px] lg:min-h-0 flex flex-col overflow-hidden">
+                    <HomeCaptureAgendaCard captures={data.captures || []} />
+                  </div>
+                </div>
+
+                <div className="flex-[0.92] min-h-[260px] lg:min-h-0 flex flex-col overflow-hidden">
+                  <HomeNotificationCenter
+                    items={data.notifications.items}
+                    counts={data.notifications.counts}
+                    isManager={data.viewer.is_manager}
+                    onMarkedSeen={() => loadOverview(true)}
                   />
                 </div>
-
-                <div className="min-h-[240px] lg:min-h-0 flex flex-col overflow-hidden">
-                  <HomeCaptureAgendaCard captures={data.captures || []} />
-                </div>
               </div>
 
-              <div className="flex-[0.92] min-h-[260px] lg:min-h-0 flex flex-col overflow-hidden">
-                <HomeNotificationCenter
-                  items={data.notifications.items}
-                  counts={data.notifications.counts}
+              <div className="min-h-[480px] lg:min-h-0 flex flex-col overflow-hidden">
+                <HomeVerticalShowcase
+                  slides={data.deck}
+                  viewerName={data.viewer.name}
+                  viewerAvatar={data.viewer.avatar_url}
                   isManager={data.viewer.is_manager}
-                  onMarkedSeen={() => loadOverview(true)}
+                  onOpenEditor={() => setEditorOpen(true)}
                 />
               </div>
-            </div>
-
-            <div className="min-h-[480px] lg:min-h-0 flex flex-col overflow-hidden">
-              <HomeVerticalShowcase
-                slides={data.deck}
-                viewerName={data.viewer.name}
-                viewerAvatar={data.viewer.avatar_url}
-                isManager={data.viewer.is_manager}
-                onOpenEditor={() => setEditorOpen(true)}
-              />
             </div>
           </div>
 

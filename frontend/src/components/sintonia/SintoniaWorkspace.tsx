@@ -66,8 +66,8 @@ export function SintoniaWorkspace() {
         : ch?.description || 'Canal da operação';
 
   return (
-    <div className="w-full max-w-[1480px] mx-auto flex-1 h-full min-h-0 flex flex-col gap-3 overflow-hidden pb-14 lg:pb-16 font-roboto">
-      <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 md:pr-28 pt-0.5">
+    <div className="w-full max-w-[1480px] mx-auto flex-1 h-full min-h-0 flex flex-col gap-3 overflow-hidden pb-dock-safe lg:pb-16 font-roboto">
+      <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 pr-12 md:pr-28 pt-0.5">
         <div className="min-w-0">
           <h1 className="font-elegant text-2xl sm:text-3xl leading-none text-[var(--color-atelier-grafite)]">
             Sintonia

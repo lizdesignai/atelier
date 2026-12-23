@@ -10,6 +10,7 @@ import { MemberWorkProfileModal } from './MemberWorkProfileModal';
 import { TaskDrawer } from './TaskDrawer';
 import { TesseraSubHeader } from './TesseraChromeContext';
 import { TriageQueueSection } from './TriageQueueSection';
+import { QuickResolveSheet, type QuickResolveTarget } from '@/components/mobile/QuickResolveSheet';
 import { CentralFilterBar } from './command/CentralFilterBar';
 import { InterventionCarouselWidget } from './command/InterventionCarouselWidget';
 import { PulseDecisionsWidget } from './command/PulseDecisionsWidget';
@@ -35,6 +36,7 @@ export const CommandCenterView: React.FC = () => {
   const [triageCount, setTriageCount] = useState(0);
   const [drawerItemId, setDrawerItemId] = useState<string | null>(null);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [blockTarget, setBlockTarget] = useState<QuickResolveTarget | null>(null);
   const [nudgedIds, setNudgedIds] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [filters, setFilters] = useState<CentralFilterState>(EMPTY_CENTRAL_FILTERS);
@@ -156,14 +158,29 @@ export const CommandCenterView: React.FC = () => {
   };
 
   const handleToggleBlock = async (item: TesseraWorkItem) => {
-    const blocked = Boolean(item.blocked_at);
-    const reason = blocked ? '' : prompt('Motivo do bloqueio:') || 'Aguardando insumo';
-    const res = await fetch(`/api/tessera/work-items/${item.id}/block`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ is_blocked: !blocked, reason }),
+    if (item.blocked_at) {
+      const res = await fetch(`/api/tessera/work-items/${item.id}/block`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_blocked: false }),
+      });
+      if (res.ok) {
+        flash('ok', 'Bloqueio removido.');
+        void loadData();
+      }
+      return;
+    }
+    setBlockTarget({
+      id: item.id,
+      title: item.title,
+      status_id: item.status_id,
+      client_name: item.subclient_name || item.project_title || item.client_name || 'Studio Veronna',
+      owner_id: item.owner_id,
+      owner_name: item.owner_name,
+      is_blocked: false,
+      updated_at: item.updated_at,
+      priority: item.priority,
     });
-    if (res.ok) void loadData();
   };
 
   const handleNudge = async (alert: OperationalFlowAlert) => {
@@ -232,7 +249,7 @@ export const CommandCenterView: React.FC = () => {
   );
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+    <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto lg:overflow-hidden pb-dock-safe lg:pb-0">
       <TesseraSubHeader>
         <div className="w-full flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex rounded-full tess-surface p-1 border border-[var(--color-atelier-grafite)]/12 text-xs">
@@ -379,6 +396,15 @@ export const CommandCenterView: React.FC = () => {
       )}
 
       <TaskDrawer itemId={drawerItemId} onClose={() => setDrawerItemId(null)} onUpdated={loadData} />
+      <QuickResolveSheet
+        target={blockTarget}
+        viewerId=""
+        isManager={true}
+        defaultPanel="block"
+        onClose={() => setBlockTarget(null)}
+        onResolved={() => void loadData()}
+        onOpenFullDrawer={setDrawerItemId}
+      />
       <MemberWorkProfileModal
         isOpen={Boolean(editingMemberId)}
         memberId={editingMemberId}

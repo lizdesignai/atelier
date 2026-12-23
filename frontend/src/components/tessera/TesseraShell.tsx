@@ -126,7 +126,7 @@ function TesseraShellInner({ children }: TesseraShellProps) {
   return (
     <div className="tess-scope relative z-10 flex flex-col h-full w-full min-h-0 max-w-[1500px] mx-auto font-roboto text-[var(--color-atelier-grafite)] px-4 pt-4 md:px-8 md:pt-6">
       {/* Linha 1: Marca à esquerda | Abas icon-only (ativa mostra ícone + nome) + ações à direita */}
-      <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--color-atelier-grafite)]/10">
+      <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 pb-4 pr-12 md:pr-0 border-b border-[var(--color-atelier-grafite)]/10">
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative w-9 h-9 shrink-0 rounded-full tess-surface flex items-center justify-center shadow-[0_6px_18px_-6px_rgba(20,44,72,0.22)] ring-1 ring-[var(--color-atelier-grafite)]/10">
             <VeronnaSymbol
@@ -143,10 +143,10 @@ function TesseraShellInner({ children }: TesseraShellProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap justify-end">
+        <div className="flex items-center gap-2 max-w-full overflow-x-auto no-scrollbar justify-start md:justify-end">
           <nav
             aria-label="Navegação Tessera"
-            className="inline-flex items-center gap-1 p-1 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/12 shadow-xs"
+            className="inline-flex items-center gap-1 p-1 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/12 shadow-xs shrink-0"
           >
             {navItems.map(item => {
               const Icon = item.icon;
@@ -213,8 +213,8 @@ function TesseraShellInner({ children }: TesseraShellProps) {
       <main
         className={
           isViewportLocked
-            ? 'flex-1 min-h-0 overflow-hidden flex flex-col pt-2.5'
-            : 'flex-1 min-h-0 overflow-y-auto custom-scrollbar pt-2.5 pb-16'
+            ? 'flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col pt-2.5 pb-dock-safe lg:pb-0'
+            : 'flex-1 min-h-0 overflow-y-auto custom-scrollbar pt-2.5 pb-dock-safe lg:pb-16'
         }
       >
         {children}

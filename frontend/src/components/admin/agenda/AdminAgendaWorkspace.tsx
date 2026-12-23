@@ -94,15 +94,15 @@ export function AdminAgendaWorkspace() {
   const visibleTabs = tabs.filter(t => !t.managerOnly || isManager);
 
   return (
-    <div className="w-full max-w-[1480px] mx-auto flex-1 h-full min-h-0 flex flex-col gap-3 overflow-hidden mobile-scroll-unlock pb-14 lg:pb-16">
-      <header className="shrink-0 flex flex-col md:flex-row md:items-end justify-between gap-2 md:pr-28 pt-1">
+    <div className="w-full max-w-[1480px] mx-auto flex-1 lg:h-full lg:min-h-0 flex flex-col gap-3 lg:overflow-hidden pb-dock-safe lg:pb-16">
+      <header className="shrink-0 flex flex-col md:flex-row md:items-end justify-between gap-2 pr-12 md:pr-28 pt-1">
         <div>
           <h1 className="font-elegant text-3xl sm:text-4xl text-[var(--color-atelier-grafite)] leading-none">
             Agenda do Atelier
           </h1>
         </div>
 
-        <nav className="flex flex-wrap items-center gap-7 text-base font-roboto">
+        <nav className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-5 md:gap-7 text-sm md:text-base font-roboto">
           {visibleTabs.map(item => {
             const active = tab === item.id;
             return (

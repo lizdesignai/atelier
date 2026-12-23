@@ -124,6 +124,9 @@ export interface HomeDemandItem {
   is_live: boolean;
   is_urgent: boolean;
   is_blocked: boolean;
+  blocked_at?: string | null;
+  blocked_reason?: string | null;
+  updated_at?: string | null;
   is_overdue: boolean;
   is_due_today: boolean;
   href: string;

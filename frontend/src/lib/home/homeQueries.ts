@@ -91,7 +91,7 @@ export async function queryHomeDatasets(
         ORDER BY m.created_at DESC LIMIT 8;`),
     safeQuery('open_demands',
       `SELECT w.id, w.title, w.status_id, w.type, w.priority, w.owner_id,
-              w.estimate_minutes AS estimated_minutes, w.blocked_at,
+              w.estimate_minutes AS estimated_minutes, w.blocked_at, w.blocked_reason, w.updated_at,
               w.metadata->>'booking_id' AS booking_id,
               w.metadata->>'booking_code' AS booking_code,
               (SELECT r.decision

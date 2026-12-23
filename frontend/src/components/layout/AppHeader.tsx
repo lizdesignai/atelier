@@ -68,6 +68,10 @@ export default function AppHeader({ handleLogout, userRole }: AppHeaderProps) {
         onClose();
         router.push('/configuracoes');
       }}
+      onOpenSecurity={() => {
+        onClose();
+        router.push('/configuracoes?tab=seguranca');
+      }}
       onOpenJam={() => {
         onClose();
         setJamOpen(true);
@@ -89,11 +93,11 @@ export default function AppHeader({ handleLogout, userRole }: AppHeaderProps) {
             setProfileOpen(o => !o);
             setJamOpen(false);
           }}
-          className="relative flex items-center justify-center p-1 rounded-full bg-[var(--panel-bg)] backdrop-blur-2xl border border-[var(--panel-border)] shadow-[0_8px_22px_-8px_rgba(13,29,48,0.22)] cursor-pointer active:scale-95 transition"
+          className="relative flex items-center justify-center rounded-full cursor-pointer active:scale-95 transition"
           title="Meu Perfil & Notificações"
         >
           <div className="relative">
-            <UserAvatar profile={profile} size="sm" className="!w-8 !h-8 border border-[var(--panel-border)]" />
+            <UserAvatar profile={profile} size="sm" className="!w-9 !h-9 shadow-sm" />
             {telemetry.unreadCount > 0 && (
               <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[var(--color-veronna-bordo)] ring-2 ring-[var(--color-atelier-creme)]" />
             )}

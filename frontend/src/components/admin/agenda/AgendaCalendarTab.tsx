@@ -99,7 +99,7 @@ export function AgendaCalendarTab({
   };
 
   return (
-    <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-hidden mobile-scroll-unlock">
+    <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-visible lg:overflow-hidden">
       <div className="lg:col-span-4 flex flex-col min-h-0 gap-3 overflow-hidden">
         <AgendaMonthGrid
           yearMonth={yearMonth}
