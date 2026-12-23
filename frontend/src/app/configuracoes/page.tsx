@@ -12,6 +12,7 @@ import { NotificationEngine } from "../../lib/NotificationEngine";
 import { useGlobalStore } from "../../contexts/GlobalStore";
 import { getProfileByIdAction, updateProfileAction } from "../actions/profiles";
 import { getProjectsAction } from "../actions/projects";
+import { BiometricPasskeySettings } from "@/components/auth/BiometricPasskeySettings";
 
 // Função para disparar os Toasts Globais
 const showToast = (message: string) => {
@@ -47,6 +48,23 @@ export default function ConfiguracoesPage() {
   // ==========================================
   // BUSCA INICIAL DOS DADOS NO NEON VIA ACTION
   // ==========================================
+  useEffect(() => {
+    try {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (
+        tabParam === 'perfil' ||
+        tabParam === 'empresa' ||
+        tabParam === 'navegacao' ||
+        tabParam === 'contrato' ||
+        tabParam === 'seguranca'
+      ) {
+        setActiveTab(tabParam);
+      }
+    } catch {
+      // ignora URL inválida
+    }
+  }, []);
+
   useEffect(() => {
     const fetchProfileData = async () => {
       try {
@@ -633,87 +651,97 @@ export default function ConfiguracoesPage() {
                 ABA: SEGURANÇA E SENHA (Formulário Independente)
                 ========================================== */}
             {activeTab === "seguranca" && (
-              <motion.form key="security-form" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} onSubmit={handleChangePassword} className="flex flex-col h-full">
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-8 md:p-12 flex flex-col gap-8">
-                  
+              <motion.div key="security-form" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col h-full">
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-6 sm:p-8 md:p-12 flex flex-col gap-10">
                   <div className="border-b border-[var(--color-atelier-grafite)]/10 pb-6">
                     <h2 className="font-elegant text-4xl text-[var(--color-atelier-grafite)] flex items-center gap-3">
-                      Segurança & Acesso
+                      Segurança &amp; Acesso
                     </h2>
-                    <p className="font-roboto text-[13px] text-[var(--color-atelier-grafite)]/60 mt-2 font-medium">Altere a sua senha de acesso ao painel de gerenciamento.</p>
+                    <p className="font-roboto text-[13px] text-[var(--color-atelier-grafite)]/60 mt-2 font-medium">
+                      Ative validação biométrica no celular e gerencie sua senha de acesso.
+                    </p>
                   </div>
 
-                  <div className="bg-white border border-white p-8 rounded-[2.5rem] shadow-sm flex flex-col gap-6 max-w-xl">
-                    <div className="flex flex-col gap-2 group/input">
-                      <label className="font-roboto text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 group-focus-within/input:text-[var(--color-atelier-terracota)] pl-1 flex items-center gap-1.5 transition-colors">
-                        <Lock size={14}/> Senha Atual
-                      </label>
-                      <input 
-                        type="password" 
-                        required
-                        value={passwordData.currentPassword} 
-                        onChange={(e) => setPasswordData({...passwordData, currentPassword: e.target.value})} 
-                        className="bg-gray-50/50 border border-gray-100 focus:bg-white focus:border-[var(--color-atelier-terracota)]/40 rounded-[1.2rem] px-5 py-4 text-[13px] font-medium text-[var(--color-atelier-grafite)] outline-none shadow-inner transition-all" 
-                      />
-                    </div>
-                    <div className="flex flex-col gap-2 group/input">
-                      <label className="font-roboto text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 group-focus-within/input:text-[var(--color-atelier-terracota)] pl-1 flex items-center gap-1.5 transition-colors">
-                        <Lock size={14}/> Nova Senha
-                      </label>
-                      <input 
-                        type="password" 
-                        required
-                        minLength={6}
-                        placeholder="Mínimo de 6 caracteres"
-                        value={passwordData.newPassword} 
-                        onChange={(e) => setPasswordData({...passwordData, newPassword: e.target.value})} 
-                        className="bg-gray-50/50 border border-gray-100 focus:bg-white focus:border-[var(--color-atelier-terracota)]/40 rounded-[1.2rem] px-5 py-4 text-[13px] font-medium text-[var(--color-atelier-grafite)] outline-none shadow-inner transition-all" 
-                      />
-                    </div>
-                    
-                    <div className="flex flex-col gap-2 group/input">
-                      <label className="font-roboto text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 group-focus-within/input:text-[var(--color-atelier-terracota)] pl-1 flex items-center gap-1.5 transition-colors">
-                        <CheckCircle2 size={14}/> Confirmar Senha
-                      </label>
-                      <input 
-                        type="password" 
-                        required
-                        minLength={6}
-                        placeholder="Repita a nova senha para confirmar"
-                        value={passwordData.confirmPassword} 
-                        onChange={(e) => setPasswordData({...passwordData, confirmPassword: e.target.value})} 
-                        className="bg-gray-50/50 border border-gray-100 focus:bg-white focus:border-[var(--color-atelier-terracota)]/40 rounded-[1.2rem] px-5 py-4 text-[13px] font-medium text-[var(--color-atelier-grafite)] outline-none shadow-inner transition-all" 
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="bg-orange-50/80 border border-orange-100 p-5 rounded-[1.5rem] flex items-start gap-4 max-w-xl shadow-sm">
-                    <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center text-orange-500 shrink-0"><ShieldCheck size={18} /></div>
-                    <p className="text-[12px] text-orange-900 leading-relaxed font-medium mt-0.5">As suas credenciais possuem criptografia avançada ponta a ponta. A equipe não possui acesso de leitura à sua senha, assegurando total privacidade.</p>
-                  </div>
+                  <BiometricPasskeySettings />
 
+                  <form onSubmit={handleChangePassword} className="flex flex-col gap-6 border-t border-[var(--color-atelier-grafite)]/10 pt-8 max-w-xl">
+                    <div className="space-y-1">
+                      <span className="tess-eyebrow block">Credencial</span>
+                      <h3 className="font-elegant text-2xl text-[var(--color-atelier-grafite)]">
+                        Redefinir senha
+                      </h3>
+                    </div>
+
+                    <div className="bg-white border border-white p-6 sm:p-8 rounded-[2.5rem] shadow-sm flex flex-col gap-6">
+                      <div className="flex flex-col gap-2 group/input">
+                        <label className="font-roboto text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 group-focus-within/input:text-[var(--color-atelier-terracota)] pl-1 flex items-center gap-1.5 transition-colors">
+                          <Lock size={14}/> Senha Atual
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          value={passwordData.currentPassword}
+                          onChange={(e) => setPasswordData({...passwordData, currentPassword: e.target.value})}
+                          className="bg-gray-50/50 border border-gray-100 focus:bg-white focus:border-[var(--color-atelier-terracota)]/40 rounded-[1.2rem] px-5 py-4 text-[13px] font-medium text-[var(--color-atelier-grafite)] outline-none shadow-inner transition-all"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2 group/input">
+                        <label className="font-roboto text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 group-focus-within/input:text-[var(--color-atelier-terracota)] pl-1 flex items-center gap-1.5 transition-colors">
+                          <Lock size={14}/> Nova Senha
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          placeholder="Mínimo de 6 caracteres"
+                          value={passwordData.newPassword}
+                          onChange={(e) => setPasswordData({...passwordData, newPassword: e.target.value})}
+                          className="bg-gray-50/50 border border-gray-100 focus:bg-white focus:border-[var(--color-atelier-terracota)]/40 rounded-[1.2rem] px-5 py-4 text-[13px] font-medium text-[var(--color-atelier-grafite)] outline-none shadow-inner transition-all"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-2 group/input">
+                        <label className="font-roboto text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 group-focus-within/input:text-[var(--color-atelier-terracota)] pl-1 flex items-center gap-1.5 transition-colors">
+                          <CheckCircle2 size={14}/> Confirmar Senha
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={6}
+                          placeholder="Repita a nova senha para confirmar"
+                          value={passwordData.confirmPassword}
+                          onChange={(e) => setPasswordData({...passwordData, confirmPassword: e.target.value})}
+                          className="bg-gray-50/50 border border-gray-100 focus:bg-white focus:border-[var(--color-atelier-terracota)]/40 rounded-[1.2rem] px-5 py-4 text-[13px] font-medium text-[var(--color-atelier-grafite)] outline-none shadow-inner transition-all"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="bg-orange-50/80 border border-orange-100 p-5 rounded-[1.5rem] flex items-start gap-4 shadow-sm">
+                      <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center text-orange-500 shrink-0"><ShieldCheck size={18} /></div>
+                      <p className="text-[12px] text-orange-900 leading-relaxed font-medium mt-0.5">As suas credenciais possuem criptografia avançada ponta a ponta. A equipe não possui acesso de leitura à sua senha, assegurando total privacidade.</p>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={isChangingPassword || !passwordData.newPassword || !passwordData.confirmPassword}
+                        className={`
+                          px-10 h-14 rounded-[1.5rem] font-roboto font-bold uppercase tracking-[0.1em] text-[11px] flex items-center justify-center gap-3 transition-all shadow-md w-full md:w-auto
+                          ${isChangingPassword
+                            ? 'bg-transparent border border-[var(--color-atelier-grafite)] text-[var(--color-atelier-grafite)]/50 shadow-none'
+                            : 'bg-[var(--color-atelier-grafite)] text-white hover:bg-black hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0'
+                          }
+                        `}
+                      >
+                        {isChangingPassword ? (
+                          <><div className="w-4 h-4 border-2 border-[var(--color-atelier-grafite)]/30 border-t-transparent rounded-full animate-spin"></div> Salvando Credenciais...</>
+                        ) : (
+                          <><KeyRound size={16} /> Redefinir Senha</>
+                        )}
+                      </button>
+                    </div>
+                  </form>
                 </div>
-                
-                <div className="p-8 bg-white/60 backdrop-blur-xl border-t border-[var(--color-atelier-grafite)]/5 shrink-0 flex justify-end">
-                  <button 
-                    type="submit"
-                    disabled={isChangingPassword || !passwordData.newPassword || !passwordData.confirmPassword}
-                    className={`
-                      px-10 h-14 rounded-[1.5rem] font-roboto font-bold uppercase tracking-[0.1em] text-[11px] flex items-center justify-center gap-3 transition-all shadow-md w-full md:w-auto
-                      ${isChangingPassword 
-                        ? 'bg-transparent border border-[var(--color-atelier-grafite)] text-[var(--color-atelier-grafite)]/50 shadow-none' 
-                        : 'bg-[var(--color-atelier-grafite)] text-white hover:bg-black hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0'
-                      }
-                    `}
-                  >
-                    {isChangingPassword ? (
-                      <><div className="w-4 h-4 border-2 border-[var(--color-atelier-grafite)]/30 border-t-transparent rounded-full animate-spin"></div> Salvando Credenciais...</>
-                    ) : (
-                      <><KeyRound size={16} /> Redefinir Senha</>
-                    )}
-                  </button>
-                </div>
-              </motion.form>
+              </motion.div>
             )}
 
             {/* ==========================================

@@ -4,6 +4,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, Loader2, Lock, Mail } from 'lucide-react';
 import { queryClient } from '@/lib/queryClient';
+import { PasskeyLoginButton } from './PasskeyLoginButton';
 
 interface LegacyEmailLoginCardProps {
   onSuccess: (destination: string) => void;
@@ -116,6 +117,15 @@ export function LegacyEmailLoginCard({
           <span>{busy ? 'Autenticando...' : 'Entrar no Atelier'}</span>
         </button>
       </form>
+
+      <div className="mt-3">
+        <PasskeyLoginButton
+          emailHint={email}
+          disabled={busy}
+          onSuccess={onSuccess}
+          onError={setErrorMsg}
+        />
+      </div>
     </div>
   );
 }

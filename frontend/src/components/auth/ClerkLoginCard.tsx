@@ -12,6 +12,7 @@ import {
 import { ClerkEmailStep } from './ClerkEmailStep';
 import { ClerkOtpForm } from './ClerkOtpForm';
 import { ClerkSignedInSyncState } from './ClerkSignedInSyncState';
+import { PasskeyLoginButton } from './PasskeyLoginButton';
 import {
   BridgeSyncError,
   formatBridgeFailureMessage,
@@ -254,16 +255,24 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
       ) : (
         <AnimatePresence mode="wait">
           {flowMode === 'email' ? (
-            <ClerkEmailStep
-              email={email}
-              isReady={isReady}
-              busySubmit={busySubmit}
-              busyProvider={busyProvider}
-              activeProviders={activeProviders}
-              onChangeEmail={setEmail}
-              onOAuth={(strategy) => void handleOAuth(strategy)}
-              onSubmitEmail={handleSubmitEmail}
-            />
+            <div className="w-full flex flex-col gap-3">
+              <ClerkEmailStep
+                email={email}
+                isReady={isReady}
+                busySubmit={busySubmit}
+                busyProvider={busyProvider}
+                activeProviders={activeProviders}
+                onChangeEmail={setEmail}
+                onOAuth={(strategy) => void handleOAuth(strategy)}
+                onSubmitEmail={handleSubmitEmail}
+              />
+              <PasskeyLoginButton
+                emailHint={email}
+                disabled={busySubmit || Boolean(busyProvider)}
+                onSuccess={onSuccess}
+                onError={setErrorMsg}
+              />
+            </div>
           ) : (
             <ClerkOtpForm
               otpCode={otpCode}

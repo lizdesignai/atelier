@@ -24,6 +24,7 @@ const PUBLIC_ROUTES = [
   '/api/auth/clerk/session',
   '/api/auth/login',
   '/api/auth/login/mfa',
+  '/api/auth/passkey/authenticate',
   '/api/auth/me',
   '/api/auth/reset-password',
   '/api/auth/logout',

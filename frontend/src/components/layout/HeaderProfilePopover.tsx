@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Circle,
   Clock,
+  Fingerprint,
   Info,
   LogOut,
   Music,
@@ -37,6 +38,7 @@ interface HeaderProfilePopoverProps {
   onMarkAllRead: () => void;
   onNotificationClick: (notif: AtelierNotificationItem) => void;
   onOpenSettings: () => void;
+  onOpenSecurity?: () => void;
   onOpenJam: () => void;
   onLogout: () => void;
 }
@@ -66,6 +68,7 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
   onMarkAllRead,
   onNotificationClick,
   onOpenSettings,
+  onOpenSecurity,
   onOpenJam,
   onLogout,
 }) => {
@@ -153,6 +156,17 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
             <Settings size={15} className="opacity-70" />
             <span>Configurações</span>
           </button>
+
+          {onOpenSecurity && (
+            <button
+              type="button"
+              onClick={onOpenSecurity}
+              className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-grafite)]/[0.05] hover:text-[var(--tess-accent-text)] transition flex items-center gap-2.5"
+            >
+              <Fingerprint size={15} className="text-[var(--tess-accent-text)]" />
+              <span>Face ID / Digital</span>
+            </button>
+          )}
 
           <div className="my-1 border-t border-[var(--color-atelier-grafite)]/10" />
 
