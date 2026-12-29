@@ -4,10 +4,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Clock, DollarSign, FolderKanban, Loader2, RefreshCw, Users, Zap } from 'lucide-react';
+import { Clock, DollarSign, FolderKanban, Loader2, RefreshCw, UserPlus, Users, Zap } from 'lucide-react';
 import { MemberWorkProfileModal } from '@/components/tessera/MemberWorkProfileModal';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { TesseraSubHeader } from '@/components/tessera/TesseraChromeContext';
+import { HireMemberModal } from '@/components/tessera/team/HireMemberModal';
 import { ProductivityFixedProjectsTab, ProductivityRetainersTab } from '@/components/tessera/productivity/ProductivityContractsTab';
 import { ProductivityFlowTab } from '@/components/tessera/productivity/ProductivityFlowTab';
 import { ProductivityTimesheetTab } from '@/components/tessera/productivity/ProductivityTimesheetTab';
@@ -39,6 +40,7 @@ export default function TesseraProductivityPage() {
   const [tsSubView, setTsSubView] = useState<'collaborators' | 'demands' | 'timeline' | 'charts'>('collaborators');
   const [isTsLoading, setIsTsLoading] = useState(false);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [isHireOpen, setIsHireOpen] = useState(false);
 
   const loadIntelligence = useCallback(async () => {
     setIsLoading(true);
@@ -128,6 +130,15 @@ export default function TesseraProductivityPage() {
             <button type="button" onClick={() => void loadIntelligence()} disabled={isLoading} className="p-1.5 tess-card text-[var(--color-atelier-grafite)]/75" title="Atualizar">
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
+            {activeTab === 'workforce' && (
+              <button
+                type="button"
+                onClick={() => setIsHireOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--tess-accent)] hover:bg-[var(--tess-accent-hover)] text-[var(--tess-on-accent)] text-xs font-semibold transition shadow-xs"
+              >
+                <UserPlus className="w-3.5 h-3.5" /> Contratar Colaborador
+              </button>
+            )}
           </div>
         </div>
       </TesseraSubHeader>
@@ -194,6 +205,15 @@ export default function TesseraProductivityPage() {
         onUpdated={() => {
           void loadIntelligence();
           if (activeTab === 'timesheet') void loadTimesheet();
+        }}
+      />
+      <HireMemberModal
+        isOpen={isHireOpen}
+        viewerRole={data?.can_view_salaries ? 'admin' : 'gestor'}
+        canViewSalaries={Boolean(data?.can_view_salaries)}
+        onClose={() => setIsHireOpen(false)}
+        onSuccess={() => {
+          void loadIntelligence();
         }}
       />
     </div>

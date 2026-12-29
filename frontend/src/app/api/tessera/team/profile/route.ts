@@ -100,6 +100,7 @@ export async function GET(request: NextRequest) {
     }));
 
     return NextResponse.json({
+      viewer_role: auth.user.role,
       can_view_salaries: canViewSalaries,
       members,
       projects: (projectRows as any[]).map(p => ({

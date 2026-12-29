@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, RefreshCw, Search, UserCheck } from 'lucide-react';
+import { Activity, RefreshCw, Search, UserCheck, UserPlus } from 'lucide-react';
 import { MemberWorkProfileModal } from '@/components/tessera/MemberWorkProfileModal';
 import { TesseraSubHeader } from '@/components/tessera/TesseraChromeContext';
+import { HireMemberModal } from '@/components/tessera/team/HireMemberModal';
 import { MemberAdminModal } from '@/components/tessera/team/MemberAdminModal';
 import { TeamMemberCard } from '@/components/tessera/team/TeamMemberCard';
 import { useTesseraMlSignals } from '@/hooks/useTesseraMlSignals';
@@ -34,6 +35,9 @@ export default function TesseraWorkloadPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [isHireOpen, setIsHireOpen] = useState(false);
+  const [viewerRole, setViewerRole] = useState('gestor');
+  const [canViewSalaries, setCanViewSalaries] = useState(false);
   const [adminMember, setAdminMember] = useState<{
     id: string; name: string; cargo?: string | null; role: string; contract_status?: string; absences: MemberAbsenceWindow[];
   } | null>(null);
@@ -59,6 +63,8 @@ export default function TesseraWorkloadPage() {
 
       if (profRes.ok) {
         const profJson = await profRes.json();
+        setCanViewSalaries(Boolean(profJson.can_view_salaries));
+        if (profJson.viewer_role) setViewerRole(String(profJson.viewer_role));
         const rows = (profJson.members || []) as DismissedMemberRow[];
         setDismissedList(rows.filter(r => r.contract_status === 'dismissed'));
       }
@@ -168,6 +174,13 @@ export default function TesseraWorkloadPage() {
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Atualizar
             </button>
+            <button
+              type="button"
+              onClick={() => setIsHireOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[var(--tess-accent)] hover:bg-[var(--tess-accent-hover)] text-[var(--tess-on-accent)] text-xs font-semibold transition shadow-xs"
+            >
+              <UserPlus className="w-3.5 h-3.5" /> Contratar Colaborador
+            </button>
           </div>
         </div>
       </TesseraSubHeader>
@@ -263,6 +276,13 @@ export default function TesseraWorkloadPage() {
 
       <MemberWorkProfileModal isOpen={Boolean(editingMemberId)} memberId={editingMemberId} onClose={() => setEditingMemberId(null)} onSaved={load} />
       <MemberAdminModal isOpen={Boolean(adminMember)} member={adminMember} onClose={() => setAdminMember(null)} onSaved={load} />
+      <HireMemberModal
+        isOpen={isHireOpen}
+        viewerRole={viewerRole}
+        canViewSalaries={canViewSalaries}
+        onClose={() => setIsHireOpen(false)}
+        onSuccess={() => { void load(); void refreshMlRef.current(); }}
+      />
     </div>
   );
 }
