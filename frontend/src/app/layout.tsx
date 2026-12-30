@@ -1,4 +1,5 @@
 // src/app/layout.tsx
+import type { Viewport } from "next";
 import { headers } from "next/headers";
 import localFont from "next/font/local";
 import {
@@ -20,17 +21,25 @@ const roboto = localFont({
   display: 'swap',
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+};
+
 export const metadata = {
   title: "Atelier — Studio Veronna",
   description: "Studio de Construção & Gestão de Marcas",
   icons: {
     icon: [
-      { url: "/images/Ativo 5.svg", type: "image/svg+xml" },
-      { url: "/images/Ativo 5.svg", media: "(prefers-color-scheme: light)", type: "image/svg+xml" },
-      { url: "/images/Ativo 2.svg", media: "(prefers-color-scheme: dark)", type: "image/svg+xml" }
+      { url: "/images/Icone.png", sizes: "512x512", type: "image/png" },
+      { url: "/images/icone-192.png", sizes: "192x192", type: "image/png" },
     ],
-    shortcut: "/images/Ativo 5.svg",
-    apple: "/images/Ativo 5.svg",
+    shortcut: "/images/icone-192.png",
+    apple: [{ url: "/images/Icone.png", sizes: "512x512", type: "image/png" }],
   },
 };
 
@@ -59,10 +68,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="pt-BR" className={`${roboto.variable} light`} data-theme="light" suppressHydrationWarning>
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <link id="dynamic-favicon" rel="icon" href="/images/Ativo 5.svg" type="image/svg+xml" />
+        <link rel="icon" href="/images/Icone.png" type="image/png" />
+        <link rel="apple-touch-icon" href="/images/Icone.png" />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -81,17 +90,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   } else {
                     document.documentElement.classList.add('light');
                   }
-                  var favicon = document.getElementById('dynamic-favicon');
-                  if (favicon) {
-                    favicon.href = (t === 'light') ? '/images/Ativo 5.svg' : '/images/Ativo 2.svg';
-                  }
-                } catch(e) {}
+                } catch(e) { console.warn('[theme] fallback light:', e); }
               })();
             `,
           }}
         />
       </head>
-      <body className="bg-[var(--color-atelier-creme)] text-[var(--color-atelier-grafite)] font-roboto h-[100dvh] w-screen overflow-hidden flex relative selection:bg-[var(--color-veronna-navy)] selection:text-[var(--color-veronna-pedra)] transition-colors duration-500">
+      <body className="bg-[var(--color-atelier-creme)] text-[var(--color-atelier-grafite)] font-roboto h-[100dvh] w-full max-w-full overflow-hidden flex relative selection:bg-[var(--color-veronna-navy)] selection:text-[var(--color-veronna-pedra)] transition-colors duration-500">
         <SafeClerkProvider
           enabled={clerkCompat.enabled}
           expectedDomain={clerkCompat.expectedDomain}

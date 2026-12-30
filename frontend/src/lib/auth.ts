@@ -17,6 +17,7 @@ export interface AuthPayload extends JWTPayload {
   email: string;
   role: string;
   type: 'session' | 'mfa_pending';
+  remember?: boolean;
 }
 
 export interface SessionUser {
@@ -35,10 +36,14 @@ export interface SessionUser {
 // ============================================
 
 const BCRYPT_ROUNDS = 12;
-const JWT_EXPIRES_IN = '7d';
+const SESSION_REMEMBER_MAX_AGE = 60 * 60 * 24 * 30; // 30 dias em segundos
+const SESSION_SHORT_MAX_AGE = 60 * 60 * 24; // 24 horas em segundos
+const SESSION_SLIDING_REFRESH_AFTER_SECONDS = 60 * 60 * 24; // renova após 24h de uso
+const JWT_EXPIRES_REMEMBER = '30d';
+const JWT_EXPIRES_SHORT = '24h';
 const MFA_TOKEN_EXPIRES_IN = '5m';
 const COOKIE_NAME = 'atelier_session';
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 dias em segundos
+const COOKIE_MAX_AGE = SESSION_REMEMBER_MAX_AGE;
 
 export function resolveJwtSecretString(
   env: Record<string, string | undefined> = process.env
@@ -73,16 +78,33 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 // ============================================
 
 export async function generateToken(
-  payload: { sub: string; email: string; role: string },
-  type: 'session' | 'mfa_pending' = 'session'
+  payload: { sub: string; email: string; role: string; remember?: boolean },
+  type: 'session' | 'mfa_pending' = 'session',
+  options?: { rememberMe?: boolean }
 ): Promise<string> {
-  const expiresIn = type === 'mfa_pending' ? MFA_TOKEN_EXPIRES_IN : JWT_EXPIRES_IN;
+  const remember = options?.rememberMe ?? payload.remember ?? true;
+  const expiresIn =
+    type === 'mfa_pending'
+      ? MFA_TOKEN_EXPIRES_IN
+      : remember
+        ? JWT_EXPIRES_REMEMBER
+        : JWT_EXPIRES_SHORT;
 
-  return new SignJWT({ ...payload, type })
+  return new SignJWT({ ...payload, remember, type })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(expiresIn)
     .sign(getJwtSecret());
+}
+
+export function shouldRefreshSessionToken(
+  payload: Pick<AuthPayload, 'type' | 'iat' | 'remember'>,
+  nowSeconds: number = Math.floor(Date.now() / 1000)
+): boolean {
+  if (payload.type !== 'session') return false;
+  if (payload.remember === false) return false;
+  if (typeof payload.iat !== 'number' || !Number.isFinite(payload.iat)) return false;
+  return nowSeconds - payload.iat >= SESSION_SLIDING_REFRESH_AFTER_SECONDS;
 }
 
 export async function verifyToken(token: string): Promise<AuthPayload> {
@@ -94,15 +116,25 @@ export async function verifyToken(token: string): Promise<AuthPayload> {
 // COOKIE HELPERS
 // ============================================
 
-export { COOKIE_NAME, COOKIE_MAX_AGE };
+export {
+  COOKIE_NAME,
+  COOKIE_MAX_AGE,
+  SESSION_REMEMBER_MAX_AGE,
+  SESSION_SHORT_MAX_AGE,
+  SESSION_SLIDING_REFRESH_AFTER_SECONDS,
+};
 
-export function getSessionCookieOptions(isProduction: boolean = process.env.NODE_ENV === 'production') {
+export function getSessionCookieOptions(
+  isProduction: boolean = process.env.NODE_ENV === 'production',
+  options?: { rememberMe?: boolean }
+) {
+  const remember = options?.rememberMe ?? true;
   return {
     httpOnly: true,
     secure: isProduction,
     sameSite: 'lax' as const,
     path: '/',
-    maxAge: COOKIE_MAX_AGE,
+    maxAge: remember ? SESSION_REMEMBER_MAX_AGE : SESSION_SHORT_MAX_AGE,
   };
 }
 

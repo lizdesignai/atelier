@@ -1032,3 +1032,36 @@
     border-color: var(--panel-border);
   }
 }
+
+/* ============================================================================
+   8. EXPERIÊNCIA MOBILE FLUIDA (ANTI-AUTOZOOM iOS, SAFE-AREA & ANTI-CORTE)
+   ========================================================================== */
+@media (max-width: 767px) {
+  html,
+  body {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+    overflow-x: clip;
+  }
+
+  /* Evita autozoom automático do Safari/WebKit/Chrome mobile ao focar campos */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+@media (pointer: coarse) {
+  html,
+  body {
+    cursor: auto;
+  }
+}

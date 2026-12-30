@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { Compass, Loader2, Package, Send } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CalendarClock, Compass, Loader2, Package, Send } from 'lucide-react';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { deriveStatus } from '@/lib/presenca/constants';
 import { PresencaCycleHeaderBar } from '@/components/presenca/cycle/PresencaCycleHeaderBar';
@@ -24,12 +24,38 @@ export default function PresencaDashboard({
   onSynthesisAvailabilityChange,
 }: Props) {
   const c = usePresencaCycleController(activeProjectId, currentProject);
+  const [pendingPlan, setPendingPlan] = useState<{ title: string; itemCount: number } | null>(null);
 
   useEffect(() => {
     if (typeof c.data?.hasSynthesisData === 'boolean' && onSynthesisAvailabilityChange) {
       onSynthesisAvailabilityChange(c.data.hasSynthesisData);
     }
   }, [c.data?.hasSynthesisData, onSynthesisAvailabilityChange]);
+
+  useEffect(() => {
+    let active = true;
+    if (!activeProjectId) return;
+    fetch(`/api/presenca/plans?projectId=${activeProjectId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active) return;
+        const waiting = (json?.plans || []).find((p: any) => p.status === 'awaiting_approval');
+        setPendingPlan(
+          waiting
+            ? {
+                title: String(waiting.title || 'Planejamento Editorial'),
+                itemCount: Array.isArray(waiting.items) ? waiting.items.length : 0,
+              }
+            : null,
+        );
+      })
+      .catch(() => {
+        if (active) setPendingPlan(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeProjectId]);
 
   if (c.loading) {
     return (
@@ -67,6 +93,29 @@ export default function PresencaDashboard({
 
   return (
     <div className="space-y-8">
+      {pendingPlan && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-[var(--panel-bg)] border border-[var(--color-veronna-navy)]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <CalendarClock size={18} className="text-[var(--color-veronna-navy)] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)]">
+                Planejamento aguardando aprovação
+              </p>
+              <p className="text-xs text-[var(--color-atelier-grafite)]/75 mt-0.5">
+                <strong>{pendingPlan.title}</strong> ({pendingPlan.itemCount} peça(s)). Se o cliente não acessa o Atelier, aprove internamente e distribua as demandas.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab?.('planejamento')}
+            className="px-4 py-2 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-[#FAF7F2] text-[10.5px] font-bold uppercase tracking-[0.14em] shrink-0 cursor-pointer transition"
+          >
+            Aprovar Internamente
+          </button>
+        </div>
+      )}
+
       <PresencaCycleHeaderBar
         cycle={c.data.cycle}
         metrics={c.data.metrics || {}}

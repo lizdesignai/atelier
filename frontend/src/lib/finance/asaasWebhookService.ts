@@ -366,6 +366,45 @@ export async function processAsaasWebhook(
     user_id: clientId,
   });
 
+  // 11. Notificação Push + In-App (best-effort; sem bloquear retorno do webhook)
+  if (process.env.NODE_ENV !== 'test') {
+    try {
+      const { notifyManagementOnServer, notifyUserOnServer } = await import('../serverNotifications');
+      const formattedGross = grossAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+      const title = `Pagamento recebido · ${customerName}`;
+      const message = `R$ ${formattedGross} via ${payment.billingType || 'Asaas'} liquidado automaticamente.`;
+
+      await notifyManagementOnServer({
+        title,
+        message,
+        type: 'success',
+        actionUrl: '/admin/financeiro/receber',
+        emailTemplateType: 'payment_received',
+      });
+
+      const accountants = (await sql`
+        SELECT id FROM profiles
+        WHERE role = 'contador'
+          AND COALESCE(contract_status, 'active') != 'inactive'
+      `) as Array<{ id: string }>;
+
+      await Promise.allSettled(
+        accountants.map((acc) =>
+          notifyUserOnServer({
+            userId: acc.id,
+            title,
+            message,
+            type: 'success',
+            actionUrl: '/admin/financeiro/receber',
+            emailTemplateType: 'payment_received',
+          })
+        )
+      );
+    } catch (notifyErr) {
+      console.warn('[AsaasWebhook] Falha ao notificar pagamento recebido:', notifyErr);
+    }
+  }
+
   return {
     success: true,
     action: 'processed',

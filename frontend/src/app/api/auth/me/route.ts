@@ -4,7 +4,13 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { getDb } from '@/lib/db';
-import { verifyToken, generateToken, COOKIE_NAME, getSessionCookieOptions } from '@/lib/auth';
+import {
+  verifyToken,
+  generateToken,
+  shouldRefreshSessionToken,
+  COOKIE_NAME,
+  getSessionCookieOptions,
+} from '@/lib/auth';
 import { classifyAuthError } from '@/lib/identity/authDiagnostics';
 import {
   checkJwtSecretReadiness,
@@ -53,6 +59,7 @@ export async function GET() {
     let profileId: string | null = null;
     let tokenRole: string | null = null;
     let mintedToken: string | null = null;
+    let tokenNeedsRefresh = false;
 
     if (token) {
       const jwtReadiness = checkJwtSecretReadiness();
@@ -73,6 +80,7 @@ export async function GET() {
         if (payload.type === 'session' && payload.sub) {
           profileId = payload.sub;
           tokenRole = payload.role;
+          tokenNeedsRefresh = shouldRefreshSessionToken(payload);
         }
       } catch {
         profileId = null;
@@ -100,11 +108,15 @@ export async function GET() {
         }
 
         profileId = resolution.principal.profileId;
-        mintedToken = await generateToken({
-          sub: resolution.principal.profileId,
-          email: resolution.principal.email,
-          role: resolution.principal.role,
-        });
+        mintedToken = await generateToken(
+          {
+            sub: resolution.principal.profileId,
+            email: resolution.principal.email,
+            role: resolution.principal.role,
+          },
+          'session',
+          { rememberMe: true }
+        );
       }
     }
 
@@ -145,11 +157,15 @@ export async function GET() {
         }
 
         profileId = resolution.principal.profileId;
-        mintedToken = await generateToken({
-          sub: resolution.principal.profileId,
-          email: resolution.principal.email,
-          role: resolution.principal.role,
-        });
+        mintedToken = await generateToken(
+          {
+            sub: resolution.principal.profileId,
+            email: resolution.principal.email,
+            role: resolution.principal.role,
+          },
+          'session',
+          { rememberMe: true }
+        );
         users = await sql`
           SELECT id, email, nome, role, avatar_url, empresa, cargo,
                  mfa_enabled, current_status, instagram, skills,
@@ -171,12 +187,16 @@ export async function GET() {
     }
 
     const user = users[0];
-    if (!mintedToken && tokenRole && tokenRole !== user.role) {
-      mintedToken = await generateToken({
-        sub: user.id,
-        email: user.email,
-        role: user.role,
-      });
+    if (!mintedToken && ((tokenRole && tokenRole !== user.role) || tokenNeedsRefresh)) {
+      mintedToken = await generateToken(
+        {
+          sub: user.id,
+          email: user.email,
+          role: user.role,
+        },
+        'session',
+        { rememberMe: true }
+      );
     }
     let activeProjects: any[] = [];
     if (user.role === 'client') {
@@ -219,7 +239,7 @@ export async function GET() {
     });
 
     if (mintedToken) {
-      response.cookies.set(COOKIE_NAME, mintedToken, getSessionCookieOptions());
+      response.cookies.set(COOKIE_NAME, mintedToken, getSessionCookieOptions(undefined, { rememberMe: true }));
     }
 
     return response;

@@ -13,15 +13,21 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: '#142C48',
     icons: [
       {
-        src: '/images/Ativo 5.svg',
-        sizes: 'any',
-        type: 'image/svg+xml',
+        src: '/images/icone-192.png',
+        sizes: '192x192',
+        type: 'image/png',
         purpose: 'any',
       },
       {
-        src: '/images/Ativo 2.svg',
-        sizes: 'any',
-        type: 'image/svg+xml',
+        src: '/images/Icone.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
+        src: '/images/Icone.png',
+        sizes: '512x512',
+        type: 'image/png',
         purpose: 'maskable',
       },
     ],

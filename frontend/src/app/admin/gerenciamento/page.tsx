@@ -24,12 +24,21 @@ const showToast = (message: string) => {
 function GerenciamentoInstagram() {
   const searchParams = useSearchParams();
   const urlProjectId = searchParams?.get('projectId');
+  const urlTab = searchParams?.get('tab') as PresencaTabId | null;
+  const validTabs: PresencaTabId[] = ['presenca', 'planejamento', 'identidade', 'missoes', 'desempenho'];
+  const initialTab: PresencaTabId = urlTab && validTabs.includes(urlTab) ? urlTab : 'presenca';
   const { setActiveProjectId: setGlobalActiveProjectId } = useGlobalStore();
 
   const [isLoading, setIsLoading] = useState(true);
   const [dbProjects, setDbProjects] = useState<any[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<PresencaTabId>('presenca');
+  const [activeTab, setActiveTab] = useState<PresencaTabId>(initialTab);
+
+  useEffect(() => {
+    if (urlTab && validTabs.includes(urlTab)) {
+      setActiveTab(urlTab);
+    }
+  }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [isTogglingStatus, setIsTogglingStatus] = useState(false);
   const [synthesisOverrides, setSynthesisOverrides] = useState<Record<string, boolean>>({});
 

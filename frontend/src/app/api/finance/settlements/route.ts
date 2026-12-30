@@ -8,6 +8,7 @@ import {
   listSettlementsByEntryId,
   FinanceDomainError,
 } from '@/lib/finance';
+import { notifyManagementOnServer } from '@/lib/serverNotifications';
 
 export async function GET(req: NextRequest) {
   try {
@@ -42,6 +43,27 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const result = await createSettlement(body, auth.user!.sub);
+
+    // Notifica liderança via Push + In-App quando houver baixa manual de receita (best-effort)
+    try {
+      const updatedEntry = (result as any)?.entry;
+      if (updatedEntry?.kind === 'revenue') {
+        const rawAmount = Number((result as any)?.settlement?.amount ?? body?.amount ?? 0);
+        const formattedAmount = rawAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+        const desc = updatedEntry?.description || 'Recebimento';
+        await notifyManagementOnServer({
+          title: `Pagamento recebido · ${desc}`,
+          message: `Baixa manual de R$ ${formattedAmount} registrada no Financeiro.`,
+          type: 'success',
+          actionUrl: '/admin/financeiro/receber',
+          emailTemplateType: 'payment_received',
+          excludeUserId: auth.user!.sub,
+        });
+      }
+    } catch (notifyErr) {
+      console.warn('[API /api/finance/settlements POST] Falha ao notificar baixa:', notifyErr);
+    }
+
     return NextResponse.json(result, { status: 201 });
   } catch (error: any) {
     if (error instanceof FinanceDomainError) {

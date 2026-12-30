@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { getAppPrincipal } from '@/lib/identity/principal';
 import { getDb } from '@/lib/db';
 import {
   getEditorialPlansForProject,
@@ -10,30 +9,61 @@ import {
 
 export async function GET(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const principal = await getAppPrincipal();
+    if (!principal) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
 
-    const projectId = new URL(request.url).searchParams.get('projectId');
-    if (!projectId) return NextResponse.json({ error: 'projectId is required' }, { status: 400 });
+    const searchParams = new URL(request.url).searchParams;
+    const projectId = searchParams.get('projectId');
+    const includeTeam = searchParams.get('includeTeam') === '1';
+    if (!projectId) {
+      return NextResponse.json({ error: 'projectId is required' }, { status: 400 });
+    }
+
+    const sql = getDb();
+    if (principal.role === 'client') {
+      const owned = await sql`
+        SELECT 1 FROM public.projects
+        WHERE id = ${projectId}::uuid AND client_id = ${principal.profileId}::uuid
+        LIMIT 1
+      `;
+      if (!owned.length) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
 
     const plans = await getEditorialPlansForProject(projectId);
+
+    if (includeTeam && principal.role !== 'client') {
+      const teamMembers = await sql`
+        SELECT id, nome, cargo, role, avatar_url
+        FROM public.profiles
+        WHERE role IN ('admin', 'gestor', 'colaborador')
+          AND COALESCE(contract_status, 'active') <> 'dismissed'
+        ORDER BY nome ASC NULLS LAST
+      `;
+      return NextResponse.json({ plans, teamMembers });
+    }
+
     return NextResponse.json({ plans });
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Erro ao carregar planejamentos.' }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || 'Erro ao carregar planejamentos.' },
+      { status: 500 },
+    );
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    if (payload.role === 'client') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const principal = await getAppPrincipal();
+    if (!principal) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    if (principal.role === 'client') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
 
     const body = await request.json();
     const action = String(body.action || 'save');
@@ -56,17 +86,24 @@ export async function POST(request: NextRequest) {
       objectives_goals: body.objectives_goals || '',
       inspirations_references: body.inspirations_references || '',
       items: Array.isArray(body.items) ? body.items : [],
-      created_by: payload.sub,
+      created_by: principal.profileId,
     });
 
     if (action === 'submit_for_approval') {
-      await submitPlanForClientApproval(saved.id);
-      const refreshed = (await getEditorialPlansForProject(body.project_id)).find(p => p.id === saved.id) || saved;
+      await submitPlanForClientApproval(saved.id, {
+        id: principal.profileId,
+        role: principal.role,
+      });
+      const refreshed =
+        (await getEditorialPlansForProject(body.project_id)).find(p => p.id === saved.id) || saved;
       return NextResponse.json({ plan: refreshed });
     }
 
     return NextResponse.json({ plan: saved });
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Erro ao salvar planejamento.' }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || 'Erro ao salvar planejamento.' },
+      { status: 500 },
+    );
   }
 }

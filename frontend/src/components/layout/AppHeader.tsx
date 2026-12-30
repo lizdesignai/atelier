@@ -86,7 +86,11 @@ export default function AppHeader({ handleLogout, userRole }: AppHeaderProps) {
   return (
     <>
       {/* HEADER MOBILE COMPACTO */}
-      <div ref={mobileRef} className="md:hidden fixed top-3 right-3.5 z-[99999] pointer-events-auto">
+      <div
+        ref={mobileRef}
+        style={{ top: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
+        className="md:hidden fixed top-3 right-3.5 z-[99999] pointer-events-auto"
+      >
         <button
           type="button"
           onClick={() => {

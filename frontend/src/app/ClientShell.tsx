@@ -220,11 +220,15 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     queryClient.clear();
     setTimeout(async () => {
       try {
-        await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
-      } catch {}
+        await fetch("/api/auth/logout", { method: "POST", credentials: "include", signal: AbortSignal.timeout(10000) });
+      } catch (err) {
+        console.warn('[ClientShell] Falha ao encerrar sessão no servidor:', err);
+      }
       try {
         await safeClerk.signOut();
-      } catch {}
+      } catch (err) {
+        console.warn('[ClientShell] Falha ao encerrar sessão Clerk:', err);
+      }
       window.location.href = "/login";
     }, 600);
   };
@@ -248,34 +252,34 @@ export default function ClientShell({ children }: { children: React.ReactNode })
             initial={!isStandalonePublicRoute ? { scale: 1.02, opacity: 0 } : false}
             animate={isInitializing && !isStandalonePublicRoute ? { scale: 1.02, opacity: 0 } : { scale: 1, opacity: 1 }}
             transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-            className="flex-1 flex flex-col h-screen overflow-hidden relative z-10 w-full"
+            className="flex-1 flex flex-col h-full min-h-0 min-w-0 overflow-hidden relative z-10 w-full"
           >
             {!isStandalonePublicRoute && userRole && !isSidebarHidden && (
               <AppHeader handleLogout={handleLogout} userRole={userRole} />
             )}
 
             <main
-              className={`flex-1 overflow-hidden flex flex-col ${
+              className={`flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col ${
                 isStandalonePublicRoute || isSidebarHidden
                   ? "p-0"
                   : pathname === "/" || pathname === "/agenda"
-                    ? "px-3 md:px-10 pt-14 md:pt-4 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:py-5"
+                    ? "px-3 md:px-10 pt-[calc(3.5rem+env(safe-area-inset-top,0px))] md:pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:py-5"
                     : userRole && ["admin", "gestor", "colaborador"].includes(userRole)
-                      ? "px-4 md:px-12 pt-3.5 md:pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:py-8"
-                      : "px-4 md:px-12 pt-14 md:pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:py-8"
+                      ? "px-3.5 md:px-12 pt-[calc(0.875rem+env(safe-area-inset-top,0px))] md:pt-4 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:py-8"
+                      : "px-3.5 md:px-12 pt-[calc(3.5rem+env(safe-area-inset-top,0px))] md:pt-4 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:py-8"
               }`}
             >
               <div
                 className={
                   isStandalonePublicRoute || isSidebarHidden
                     ? isPublicLegalRoute
-                      ? "w-full h-full overflow-y-auto custom-scrollbar"
-                      : "w-full h-full overflow-y-auto"
+                      ? "w-full h-full min-w-0 overflow-y-auto overscroll-contain custom-scrollbar"
+                      : "w-full h-full min-w-0 overflow-y-auto overscroll-contain"
                     : isMobileInternalScrollRoute
-                      ? "flex-1 min-h-0 flex flex-col overflow-hidden"
+                      ? "flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden"
                       : isViewportLockedRoute
-                        ? "flex-1 min-h-0 flex flex-col overflow-y-auto md:overflow-hidden custom-scrollbar"
-                        : "flex-1 overflow-y-auto custom-scrollbar"
+                        ? "flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto overscroll-contain md:overflow-hidden custom-scrollbar"
+                        : "flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain custom-scrollbar"
                 }
               >
                 {children}

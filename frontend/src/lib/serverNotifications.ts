@@ -5,6 +5,7 @@ import {
   formatAbsoluteUrl,
   isValidRealEmail,
 } from './resend';
+import { resolveNotificationChannels } from './notifications/channelPolicy';
 
 let resendInstance: Resend | null = null;
 
@@ -312,6 +313,26 @@ export function getStudioEmailTemplate(
       buttonText = 'Ver Financeiro';
       break;
 
+    case 'payment_received':
+      subject = customSubject || `Pagamento confirmado: ${clientName || projectName || 'Cliente'} ✅`;
+      icon = '💳';
+      title = 'Pagamento Confirmado';
+      message =
+        customBody ||
+        `Recebimento confirmado de <strong>${clientName || projectName || 'Cliente'}</strong>${extraInfo ? `: ${extraInfo}` : '.'}`;
+      buttonText = 'Ver Financeiro';
+      break;
+
+    case 'payment_reminder':
+      subject = customSubject || `Lembrete de pagamento: ${clientName || projectName || 'Cobrança'} 💸`;
+      icon = '💸';
+      title = 'Lembrete de Pagamento';
+      message =
+        customBody ||
+        `Acompanhe o vencimento ou cobrança pendente de <strong>${clientName || projectName || 'Cliente'}</strong>${extraInfo ? `: ${extraInfo}` : '.'}`;
+      buttonText = 'Ver Recebíveis';
+      break;
+
     // -------------------------------------------------------------
     // 2. NOTIFICAÇÕES PARA O CLIENTE (PORTAL DO CLIENTE)
     // -------------------------------------------------------------
@@ -353,6 +374,36 @@ export function getStudioEmailTemplate(
         customBody ||
         `O planejamento de <strong>${taskName || 'conteúdo'}</strong> (${projectName || 'sua marca'}) aguarda sua aprovação no Cockpit.`;
       buttonText = 'Aprovar no Cockpit';
+      break;
+
+    case 'planning_submitted':
+      subject = customSubject || `Planejamento enviado para aprovação: ${taskName || projectName || 'Pauta'} 📅`;
+      icon = '📅';
+      title = 'Planejamento Enviado';
+      message =
+        customBody ||
+        `O planejamento <strong>${taskName || 'editorial'}</strong> (${projectName || 'Studio Veronna'}) está pronto para aprovação do cliente ou aprovação interna.`;
+      buttonText = 'Abrir Planejamento';
+      break;
+
+    case 'planning_approved':
+      subject = customSubject || `Planejamento aprovado: ${taskName || projectName || 'Pauta'} ✅`;
+      icon = '✅';
+      title = 'Planejamento Aprovado';
+      message =
+        customBody ||
+        `O planejamento <strong>${taskName || 'editorial'}</strong> (${projectName || 'Studio Veronna'}) foi aprovado e as demandas foram distribuídas.`;
+      buttonText = 'Ver no Atelier';
+      break;
+
+    case 'planning_feedback':
+      subject = customSubject || `Feedback no planejamento: ${taskName || projectName || 'Pauta'} 💬`;
+      icon = '💬';
+      title = 'Feedback no Planejamento';
+      message =
+        customBody ||
+        `Novo feedback registrado em <strong>${taskName || 'editorial'}</strong> (${projectName || 'Studio Veronna'})${extraInfo ? `: "${extraInfo}"` : '.'}`;
+      buttonText = 'Ver Apontamentos';
       break;
 
     case 'project_delivered':
@@ -683,8 +734,10 @@ export async function notifyUserOnServer(params: {
   emailTemplateType?: string;
   extraData?: StudioEmailTemplateData;
   skipEmail?: boolean;
+  skipPush?: boolean;
   skipInApp?: boolean;
-}): Promise<{ success: boolean; sentEmail: boolean }> {
+  forceEmail?: boolean;
+}): Promise<{ success: boolean; sentEmail: boolean; sentPush?: boolean }> {
   const {
     userId,
     title,
@@ -694,10 +747,12 @@ export async function notifyUserOnServer(params: {
     emailTemplateType = 'custom',
     extraData = {},
     skipEmail = false,
+    skipPush = false,
     skipInApp = false,
+    forceEmail = false,
   } = params;
 
-  if (!userId) return { success: false, sentEmail: false };
+  if (!userId) return { success: false, sentEmail: false, sentPush: false };
 
   try {
     const sql = getDb();
@@ -729,8 +784,33 @@ export async function notifyUserOnServer(params: {
       `;
     }
 
+    const channels = resolveNotificationChannels({
+      eventType: emailTemplateType,
+      recipientRole: targetUser?.role,
+      skipEmail,
+      skipPush,
+      forceEmail,
+    });
+
+    let sentPush = false;
     if (
-      !skipEmail &&
+      typeof window === 'undefined' &&
+      channels.sendPush &&
+      targetUser &&
+      targetUser.contract_status !== 'inactive'
+    ) {
+      const { sendWebPushToUsers } = await import('./notifications/webPushServer');
+      const pushRes = await sendWebPushToUsers([userId], {
+        title,
+        body: message,
+        url: defaultLink,
+        tag: emailTemplateType,
+      });
+      sentPush = pushRes.sent > 0;
+    }
+
+    if (
+      channels.sendEmail &&
       targetUser &&
       targetUser.contract_status !== 'inactive' &&
       isValidRealEmail(targetUser.email)
@@ -747,18 +827,18 @@ export async function notifyUserOnServer(params: {
           link: defaultLink,
         },
       });
-      return { success: true, sentEmail: emailRes.sentTo.length > 0 };
+      return { success: true, sentEmail: emailRes.sentTo.length > 0, sentPush };
     }
 
-    return { success: true, sentEmail: false };
+    return { success: true, sentEmail: false, sentPush };
   } catch (err) {
     console.error('[ServerNotifications] Erro em notifyUserOnServer:', err);
-    return { success: false, sentEmail: false };
+    return { success: false, sentEmail: false, sentPush: false };
   }
 }
 
 /**
- * Dispara notificação In-App + E-mail para todos os líderes ativos (admin e gestor) no servidor.
+ * Dispara notificação In-App + Push/E-mail para todos os líderes ativos (admin e gestor) no servidor.
  */
 export async function notifyManagementOnServer(params: {
   title: string;
@@ -769,7 +849,9 @@ export async function notifyManagementOnServer(params: {
   extraData?: StudioEmailTemplateData;
   excludeUserId?: string;
   skipEmail?: boolean;
-}): Promise<{ success: boolean; notifiedCount: number; sentEmails: string[] }> {
+  skipPush?: boolean;
+  forceEmail?: boolean;
+}): Promise<{ success: boolean; notifiedCount: number; sentEmails: string[]; sentPushCount?: number }> {
   const {
     title,
     message,
@@ -779,6 +861,8 @@ export async function notifyManagementOnServer(params: {
     extraData = {},
     excludeUserId,
     skipEmail = false,
+    skipPush = false,
+    forceEmail = false,
   } = params;
 
   try {
@@ -789,7 +873,7 @@ export async function notifyManagementOnServer(params: {
       : managers;
 
     if (filteredManagers.length === 0) {
-      return { success: true, notifiedCount: 0, sentEmails: [] };
+      return { success: true, notifiedCount: 0, sentEmails: [], sentPushCount: 0 };
     }
 
     const link = extraData.link || actionUrl || '/admin/fio';
@@ -801,8 +885,31 @@ export async function notifyManagementOnServer(params: {
       `;
     }
 
+    const channels = resolveNotificationChannels({
+      eventType: emailTemplateType,
+      recipientRole: 'gestor',
+      skipEmail,
+      skipPush,
+      forceEmail,
+    });
+
+    let sentPushCount = 0;
+    if (typeof window === 'undefined' && channels.sendPush) {
+      const { sendWebPushToUsers } = await import('./notifications/webPushServer');
+      const pushRes = await sendWebPushToUsers(
+        filteredManagers.map((m) => m.id),
+        {
+          title,
+          body: message,
+          url: link,
+          tag: emailTemplateType,
+        }
+      );
+      sentPushCount = pushRes.sent;
+    }
+
     let sentEmails: string[] = [];
-    if (!skipEmail) {
+    if (channels.sendEmail) {
       const validEmails = filteredManagers
         .map((m) => m.email)
         .filter(isValidRealEmail);
@@ -826,9 +933,10 @@ export async function notifyManagementOnServer(params: {
       success: true,
       notifiedCount: filteredManagers.length,
       sentEmails,
+      sentPushCount,
     };
   } catch (err) {
     console.error('[ServerNotifications] Erro em notifyManagementOnServer:', err);
-    return { success: false, notifiedCount: 0, sentEmails: [] };
+    return { success: false, notifiedCount: 0, sentEmails: [], sentPushCount: 0 };
   }
 }

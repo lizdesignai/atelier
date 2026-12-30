@@ -22,7 +22,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-[var(--color-atelier-creme)] flex items-center justify-center font-roboto">
+    <div className="relative w-full min-h-[100dvh] h-[100dvh] overflow-y-auto overscroll-contain bg-[var(--color-atelier-creme)] flex flex-col items-center justify-center py-8 px-0 font-roboto">
       <LoginLogoMosaic isSuccess={isSuccessState} />
 
       <AnimatePresence>
@@ -32,7 +32,7 @@ export default function LoginPage() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -32, scale: 0.97, filter: 'blur(12px)' }}
             transition={{ duration: 0.72, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 w-full max-w-[440px] px-5"
+            className="relative z-10 my-auto w-full max-w-[440px] px-4 sm:px-5"
           >
             {safeClerk.enabled ? (
               <ClerkErrorBoundary>

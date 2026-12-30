@@ -15,6 +15,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { email, password } = body;
+    const rememberMe = body?.rememberMe !== false;
 
     if (!email || !password) {
       return NextResponse.json(
@@ -72,20 +73,22 @@ export async function POST(request: Request) {
     // Se MFA está habilitado, retornar token temporário
     if (user.mfa_enabled && user.mfa_secret) {
       const mfaToken = await generateToken(
-        { sub: user.id, email: user.email, role: user.role },
+        { sub: user.id, email: user.email, role: user.role, remember: rememberMe },
         'mfa_pending'
       );
 
       return NextResponse.json({
         mfaRequired: true,
         mfaToken,
+        rememberMe,
       });
     }
 
     // Sem MFA: gerar sessão completa
     const sessionToken = await generateToken(
       { sub: user.id, email: user.email, role: user.role },
-      'session'
+      'session',
+      { rememberMe }
     );
 
     let redirectUrl = '/';
@@ -126,7 +129,7 @@ export async function POST(request: Request) {
     });
 
     // Setar cookie HttpOnly
-    response.cookies.set(COOKIE_NAME, sessionToken, getSessionCookieOptions());
+    response.cookies.set(COOKIE_NAME, sessionToken, getSessionCookieOptions(undefined, { rememberMe }));
 
     return response;
   } catch (error: any) {

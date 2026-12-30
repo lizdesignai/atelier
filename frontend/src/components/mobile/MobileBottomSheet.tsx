@@ -24,7 +24,7 @@ export function MobileBottomSheet({
   title,
   subtitle,
   headerRight,
-  maxHeightClass = 'max-h-[90dvh]',
+  maxHeightClass = 'max-h-[88dvh]',
   children,
 }: MobileBottomSheetProps) {
   const [mounted, setMounted] = useState(false);
@@ -71,7 +71,7 @@ export function MobileBottomSheet({
             exit={{ y: '100%', opacity: 0.9 }}
             transition={{ type: 'spring', stiffness: 420, damping: 36 }}
             onClick={(e) => e.stopPropagation()}
-            className={`relative z-10 w-full md:max-w-lg ${maxHeightClass} bg-[var(--color-atelier-creme)] text-[var(--color-atelier-grafite)] border-t md:border border-[var(--color-atelier-grafite)]/14 rounded-t-[1.75rem] md:rounded-3xl shadow-[0_-20px_50px_-14px_rgba(13,29,48,0.34)] flex flex-col overflow-hidden pb-safe md:pb-0`}
+            className={`relative z-10 w-full md:max-w-lg ${maxHeightClass} bg-[var(--color-atelier-creme)] text-[var(--color-atelier-grafite)] border-t md:border border-[var(--color-atelier-grafite)]/14 rounded-t-[1.75rem] md:rounded-3xl shadow-[0_-20px_50px_-14px_rgba(13,29,48,0.34)] flex flex-col overflow-hidden overscroll-contain pb-[env(safe-area-inset-bottom,0px)] md:pb-0`}
           >
             <div className="shrink-0 flex justify-center pt-2.5 pb-1 md:hidden">
               <span className="w-9 h-[3px] rounded-full bg-[var(--color-atelier-grafite)]/18" />

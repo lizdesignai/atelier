@@ -1,12 +1,13 @@
 // src/components/layout/HeaderProfilePopover.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowLeft,
   Bell,
+  BellRing,
   CheckCircle2,
   ChevronRight,
   Circle,
@@ -20,6 +21,10 @@ import {
 } from 'lucide-react';
 import UserAvatar from '../global/UserAvatar';
 import { ThemeModeSwitcher } from './ThemeModeSwitcher';
+import {
+  isWebPushSupported,
+  subscribeCurrentDevice,
+} from '@/lib/notifications/webPushClient';
 import {
   type AtelierNotificationItem,
   formatRoleLabel,
@@ -73,8 +78,33 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
   onLogout,
 }) => {
   const [showNotifications, setShowNotifications] = useState(false);
+  const [canPromptPush, setCanPromptPush] = useState(false);
+  const [enablingPush, setEnablingPush] = useState(false);
   const displayName = userProfile?.nome || 'Membro Veronna';
   const roleSubtitle = formatRoleLabel(effectiveRole, userProfile?.cargo);
+
+  useEffect(() => {
+    setCanPromptPush(isWebPushSupported() && Notification.permission === 'default');
+  }, []);
+
+  const handleQuickEnablePush = async () => {
+    setEnablingPush(true);
+    try {
+      await subscribeCurrentDevice();
+      setCanPromptPush(false);
+      window.dispatchEvent(
+        new CustomEvent('showToast', { detail: 'Notificações push ativadas!' })
+      );
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent('showToast', {
+          detail: err instanceof Error ? err.message : 'Não foi possível ativar push.',
+        })
+      );
+    } finally {
+      setEnablingPush(false);
+    }
+  };
 
   return (
     <motion.div
@@ -82,7 +112,7 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
       animate={{ opacity: 1, y: 8, scale: 1 }}
       exit={{ opacity: 0, y: -4, scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-      className="absolute right-0 top-full mt-1 w-[calc(100vw-2rem)] max-w-[320px] sm:w-[320px] rounded-[1.75rem] bg-[var(--color-atelier-creme)]/95 backdrop-blur-2xl border border-[var(--panel-border)] shadow-[0_24px_60px_-14px_rgba(13,29,48,0.28)] overflow-hidden flex flex-col z-50 pointer-events-auto"
+      className="absolute right-0 top-full mt-1 w-[min(320px,calc(100vw-1.5rem))] max-h-[calc(100dvh-5.5rem)] rounded-[1.75rem] bg-[var(--color-atelier-creme)]/95 backdrop-blur-2xl border border-[var(--panel-border)] shadow-[0_24px_60px_-14px_rgba(13,29,48,0.28)] overflow-y-auto overscroll-contain flex flex-col z-50 pointer-events-auto"
     >
       {/* Identidade: Avatar + Nome + Função + Telemetria em 1 linha */}
       <div className="px-4 py-3.5 border-b border-[var(--color-atelier-grafite)]/10 bg-[var(--color-atelier-grafite)]/[0.025]">
@@ -185,7 +215,7 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
             <button
               type="button"
               onClick={() => setShowNotifications(false)}
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-atelier-grafite)] hover:text-[var(--color-atelier-terracota)] transition"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-atelier-grafite)] hover:text-[var(--color-atelier-terracota)] transition cursor-pointer"
             >
               <ArrowLeft size={13} />
               <span>Voltar</span>
@@ -199,7 +229,7 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
               <button
                 type="button"
                 onClick={onMarkAllRead}
-                className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-atelier-terracota)] hover:underline"
+                className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-atelier-terracota)] hover:underline cursor-pointer"
               >
                 Limpar
               </button>
@@ -207,6 +237,23 @@ export const HeaderProfilePopover: React.FC<HeaderProfilePopoverProps> = ({
               <span className="w-10" />
             )}
           </div>
+
+          {canPromptPush && (
+            <div className="px-3.5 py-2 border-b border-[var(--color-atelier-grafite)]/10 bg-[var(--color-veronna-navy)]/[0.06] flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-atelier-grafite)]/80">
+                <BellRing size={12} className="text-[var(--color-veronna-navy)] shrink-0" />
+                <span>Ativar alertas push?</span>
+              </span>
+              <button
+                type="button"
+                disabled={enablingPush}
+                onClick={handleQuickEnablePush}
+                className="px-2.5 py-1 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[10px] font-bold uppercase tracking-wider hover:bg-[var(--color-veronna-royal)] transition cursor-pointer disabled:opacity-50"
+              >
+                {enablingPush ? 'Ativando...' : 'Ativar'}
+              </button>
+            </div>
+          )}
 
           <div className="max-h-[300px] overflow-y-auto custom-scrollbar divide-y divide-[var(--color-atelier-grafite)]/[0.07]">
             {notifications.length === 0 ? (

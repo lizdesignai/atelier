@@ -30,6 +30,7 @@ vi.mock('@/lib/auth', () => ({
   COOKIE_NAME: 'atelier_session',
   generateToken: mockGenerateToken,
   verifyToken: mockVerifyToken,
+  shouldRefreshSessionToken: () => false,
   getSessionCookieOptions: () => ({ httpOnly: true, path: '/' }),
 }));
 

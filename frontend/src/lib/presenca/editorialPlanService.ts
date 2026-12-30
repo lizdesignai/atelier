@@ -1,9 +1,12 @@
 import { getDb } from '@/lib/db';
 import { ensurePresencaSchema } from './schema';
 import { createItem } from '@/lib/tessera/tesseraItems';
-import { NotificationEngine } from '@/lib/NotificationEngine';
-import { notifyUserOnServer } from '@/lib/serverNotifications';
 import { resolveExternalLink } from '@/lib/linkUtils';
+import {
+  notifyPlanApproved,
+  notifyPlanFeedback,
+  notifyPlanSubmitted,
+} from './editorialPlanNotifications';
 import {
   computeDefaultApprovalDate,
   type EditorialContentType,
@@ -165,7 +168,10 @@ export async function upsertEditorialPlan(input: {
   return found;
 }
 
-export async function submitPlanForClientApproval(planId: string): Promise<void> {
+export async function submitPlanForClientApproval(
+  planId: string,
+  actor?: { id?: string | null; role?: string | null },
+): Promise<void> {
   const sql = getDb();
   await ensurePresencaSchema(sql);
 
@@ -175,35 +181,50 @@ export async function submitPlanForClientApproval(planId: string): Promise<void>
            sent_for_approval_at = NOW(),
            updated_at = NOW()
      WHERE id = ${planId}::uuid
-     RETURNING id, project_id, title
+     RETURNING id, project_id, title, created_by
   `;
   if (!plan) throw new Error('Planejamento não encontrado.');
 
-  const [proj] = await sql`SELECT client_id FROM public.projects WHERE id = ${plan.project_id}::uuid LIMIT 1`;
-  if (proj?.client_id) {
-    try {
-      await notifyUserOnServer({
-        userId: String(proj.client_id),
-        title: `📅 Planejamento Disponível: ${plan.title}`,
-        message: 'Seu novo calendário editorial está pronto para visualização e aprovação no Atelier.',
-        type: 'action',
-        actionUrl: '/cockpit',
-      });
-    } catch { /* non-blocking */ }
-  }
+  const [proj] = await sql`
+    SELECT p.client_id, p.title AS project_title, pr.empresa, pr.nome
+      FROM public.projects p
+      LEFT JOIN public.profiles pr ON pr.id = p.client_id
+     WHERE p.id = ${plan.project_id}::uuid
+     LIMIT 1
+  `;
+
+  await notifyPlanSubmitted(
+    {
+      planId: String(plan.id),
+      projectId: String(plan.project_id),
+      planTitle: String(plan.title),
+      clientId: proj?.client_id ? String(proj.client_id) : null,
+      projectTitle: String(proj?.empresa || proj?.nome || proj?.project_title || 'Gestão de Marca'),
+      createdBy: plan.created_by ? String(plan.created_by) : null,
+    },
+    actor?.id || null,
+  );
+}
+
+export interface ApprovePlanOptions {
+  assignments?: Record<string, string | null | undefined>;
+  approvalChannel?: 'client' | 'internal';
+  approvalNote?: string;
 }
 
 export async function approvePlanAndGenerateDemands(
   planId: string,
   actor: { id: string; name: string; role: string },
+  options?: ApprovePlanOptions,
 ): Promise<{ createdCount: number; alreadyApproved: boolean }> {
   const sql = getDb();
   await ensurePresencaSchema(sql);
 
   const [plan] = await sql`
-    SELECT p.*, pr.client_id
+    SELECT p.*, pr.client_id, pr.title AS project_title, pf.empresa, pf.nome AS client_nome
     FROM public.ig_editorial_plans p
     JOIN public.projects pr ON pr.id = p.project_id
+    LEFT JOIN public.profiles pf ON pf.id = pr.client_id
     WHERE p.id = ${planId}::uuid
     LIMIT 1
   `;
@@ -221,6 +242,7 @@ export async function approvePlanAndGenerateDemands(
   }
 
   const orgId = await resolveOrgId(String(plan.project_id), actor.id);
+  const assignedByOwner = new Map<string, { count: number; titles: string[] }>();
   let createdCount = 0;
 
   for (const item of unlinked) {
@@ -236,6 +258,12 @@ export async function approvePlanAndGenerateDemands(
         ? `${toIsoDate(item.approval_date)}T18:00:00.000Z`
         : dueAt;
 
+    const rawAssignedOwner = options?.assignments?.[String(item.id)];
+    const explicitOwnerId =
+      typeof rawAssignedOwner === 'string' && rawAssignedOwner.trim()
+        ? rawAssignedOwner.trim()
+        : null;
+
     const created = await createItem(
       orgId,
       {
@@ -247,9 +275,19 @@ export async function approvePlanAndGenerateDemands(
         due_at: dueAt,
         internal_due_at: internalDueAt,
         client_visible: true,
+        owner_id: explicitOwnerId,
+        auto_route: explicitOwnerId ? false : true,
       },
       { id: actor.id, isManager: true, role: actor.role },
     );
+
+    if (created.owner_id) {
+      const ownerKey = String(created.owner_id);
+      const entry = assignedByOwner.get(ownerKey) || { count: 0, titles: [] };
+      entry.count += 1;
+      entry.titles.push(String(created.title));
+      assignedByOwner.set(ownerKey, entry);
+    }
 
     const itemLinks = normalizeExternalLinks(item.external_links);
     const deliverablesFromLinks = itemLinks.map(l => ({ label: l.title, url: l.url }));
@@ -309,14 +347,69 @@ export async function approvePlanAndGenerateDemands(
      WHERE id = ${planId}::uuid
   `;
 
-  try {
-    await NotificationEngine.notifyManagement(
-      '✅ Planejamento Editorial Aprovado',
-      `${actor.name} aprovou "${plan.title}". ${createdCount} demanda(s) criada(s) e roteada(s) no Tessera, JTBD e Analytics.`,
-      'success',
-      '/tessera',
-    );
-  } catch { /* non-blocking */ }
+  const channel: 'client' | 'internal' =
+    options?.approvalChannel || (actor.role === 'client' ? 'client' : 'internal');
+
+  await notifyPlanApproved({
+    ctx: {
+      planId,
+      projectId: String(plan.project_id),
+      planTitle: String(plan.title),
+      clientId: plan.client_id ? String(plan.client_id) : null,
+      projectTitle: String(plan.empresa || plan.client_nome || plan.project_title || 'Gestão de Marca'),
+      createdBy: plan.created_by ? String(plan.created_by) : null,
+    },
+    actorId: actor.id,
+    actorName: actor.name,
+    channel,
+    createdCount,
+    assignedByOwner,
+    approvalNote: options?.approvalNote,
+  });
 
   return { createdCount, alreadyApproved: false };
+}
+
+export async function requestPlanAdjustment(
+  planId: string,
+  actor: { id: string; name: string; role: string },
+  comment: string,
+  source: 'client' | 'internal' = 'client',
+): Promise<{ title: string; projectId: string }> {
+  const sql = getDb();
+  await ensurePresencaSchema(sql);
+
+  const [plan] = await sql`
+    UPDATE public.ig_editorial_plans
+       SET status = 'adjust_requested',
+           client_feedback = ${comment},
+           updated_at = NOW()
+     WHERE id = ${planId}::uuid
+     RETURNING id, project_id, title, created_by
+  `;
+  if (!plan) throw new Error('Planejamento não encontrado.');
+
+  const [proj] = await sql`
+    SELECT p.title AS project_title, pf.empresa, pf.nome
+      FROM public.projects p
+      LEFT JOIN public.profiles pf ON pf.id = p.client_id
+     WHERE p.id = ${plan.project_id}::uuid
+     LIMIT 1
+  `;
+
+  await notifyPlanFeedback({
+    ctx: {
+      planId: String(plan.id),
+      projectId: String(plan.project_id),
+      planTitle: String(plan.title),
+      projectTitle: String(proj?.empresa || proj?.nome || proj?.project_title || 'Gestão de Marca'),
+      createdBy: plan.created_by ? String(plan.created_by) : null,
+    },
+    actorId: actor.id,
+    actorName: actor.name,
+    source,
+    comment,
+  });
+
+  return { title: String(plan.title), projectId: String(plan.project_id) };
 }

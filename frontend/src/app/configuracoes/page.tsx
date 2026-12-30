@@ -13,6 +13,7 @@ import { useGlobalStore } from "../../contexts/GlobalStore";
 import { getProfileByIdAction, updateProfileAction } from "../actions/profiles";
 import { getProjectsAction } from "../actions/projects";
 import { BiometricPasskeySettings } from "@/components/auth/BiometricPasskeySettings";
+import { WebPushSettings } from "@/components/notifications/WebPushSettings";
 
 // Função para disparar os Toasts Globais
 const showToast = (message: string) => {
@@ -60,8 +61,8 @@ export default function ConfiguracoesPage() {
       ) {
         setActiveTab(tabParam);
       }
-    } catch {
-      // ignora URL inválida
+    } catch (err) {
+      console.warn('[Configuracoes] Parâmetro tab inválido:', err);
     }
   }, []);
 
@@ -663,6 +664,10 @@ export default function ConfiguracoesPage() {
                   </div>
 
                   <BiometricPasskeySettings />
+
+                  <div className="border-t border-[var(--color-atelier-grafite)]/10 pt-8">
+                    <WebPushSettings />
+                  </div>
 
                   <form onSubmit={handleChangePassword} className="flex flex-col gap-6 border-t border-[var(--color-atelier-grafite)]/10 pt-8 max-w-xl">
                     <div className="space-y-1">

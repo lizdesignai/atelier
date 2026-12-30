@@ -9,10 +9,12 @@ import {
   resolveConfiguredProviders,
   type OAuthStrategyKey,
 } from './oauthProviders';
+import { Lock } from 'lucide-react';
 import { ClerkEmailStep } from './ClerkEmailStep';
 import { ClerkOtpForm } from './ClerkOtpForm';
 import { ClerkSignedInSyncState } from './ClerkSignedInSyncState';
 import { PasskeyLoginButton } from './PasskeyLoginButton';
+import { PasswordLoginStep } from './PasswordLoginStep';
 import {
   BridgeSyncError,
   formatBridgeFailureMessage,
@@ -35,7 +37,7 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
   );
   const [email, setEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
-  const [flowMode, setFlowMode] = useState<'email' | 'otp'>('email');
+  const [flowMode, setFlowMode] = useState<'email' | 'otp' | 'password'>('email');
   const [otpOrigin, setOtpOrigin] = useState<'sign_in' | 'sign_up'>('sign_in');
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [busySubmit, setBusySubmit] = useState(false);
@@ -213,12 +215,16 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
     ? <>Sessão <span className="text-[var(--color-atelier-terracota)] italic">Ativa.</span></>
     : flowMode === 'email'
       ? <>Acesso ao <span className="text-[var(--color-atelier-terracota)] italic">Atelier.</span></>
-      : <>Código de <span className="text-[var(--color-atelier-terracota)] italic">Acesso.</span></>;
+      : flowMode === 'password'
+        ? <>Entrar com <span className="text-[var(--color-atelier-terracota)] italic">Senha.</span></>
+        : <>Código de <span className="text-[var(--color-atelier-terracota)] italic">Acesso.</span></>;
   const subtitle = showSignedInSync
     ? 'Estamos preparando seu acesso ao Studio Veronna.'
     : flowMode === 'email'
       ? 'Entre com sua conta Google ou acesse com seu e-mail.'
-      : `Enviamos um código de 6 dígitos para ${email.trim()}.`;
+      : flowMode === 'password'
+        ? 'Use seu e-mail e senha cadastrados no Atelier.'
+        : `Enviamos um código de 6 dígitos para ${email.trim()}.`;
 
   return (
     <div className="bg-[var(--panel-bg)] backdrop-blur-3xl border border-[var(--panel-border)] p-8 md:p-10 rounded-[2.75rem] shadow-[inset_0_1px_0_var(--color-glass-specular),0_30px_80px_rgba(13,29,48,0.16)] flex flex-col items-center">
@@ -272,7 +278,32 @@ export function ClerkLoginCard({ onSuccess }: { onSuccess: (destination: string)
                 onSuccess={onSuccess}
                 onError={setErrorMsg}
               />
+              <button
+                type="button"
+                disabled={busySubmit || Boolean(busyProvider)}
+                onClick={() => {
+                  setErrorMsg(null);
+                  setNoticeMsg(null);
+                  setFlowMode('password');
+                }}
+                className="w-full py-2 flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-[var(--color-atelier-grafite)]/65 hover:text-[var(--color-veronna-navy)] transition cursor-pointer disabled:opacity-50"
+              >
+                <Lock size={13} />
+                <span>Entrar com e-mail e senha</span>
+              </button>
             </div>
+          ) : flowMode === 'password' ? (
+            <PasswordLoginStep
+              email={email}
+              onChangeEmail={setEmail}
+              onSuccess={onSuccess}
+              onError={setErrorMsg}
+              showBackLink
+              onBackToClerk={() => {
+                setFlowMode('email');
+                setErrorMsg(null);
+              }}
+            />
           ) : (
             <ClerkOtpForm
               otpCode={otpCode}

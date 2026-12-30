@@ -101,7 +101,7 @@ export function MobileTeamDock({
           animate={{ y: 0, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 360, damping: 30 }}
           aria-label="Navegação mobile do Atelier"
-          className="pointer-events-auto relative flex items-center gap-1 p-1.5 rounded-full bg-[var(--panel-bg)] backdrop-blur-2xl border border-[var(--panel-border)] shadow-[inset_0_1px_0_var(--color-glass-specular),0_18px_44px_-12px_rgba(13,29,48,0.24)]"
+          className="pointer-events-auto relative max-w-[calc(100vw-1.5rem)] flex items-center gap-1 p-1.5 rounded-full bg-[var(--panel-bg)] backdrop-blur-2xl border border-[var(--panel-border)] shadow-[inset_0_1px_0_var(--color-glass-specular),0_18px_44px_-12px_rgba(13,29,48,0.24)]"
         >
           {items.map((item) => {
             const Icon = item.icon;

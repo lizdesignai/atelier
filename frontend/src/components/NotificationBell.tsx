@@ -4,9 +4,10 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, X, Info, CheckCircle2, AlertCircle, PlayCircle, Star } from "lucide-react";
+import { Bell, BellRing, CheckCheck, Info, CheckCircle2, AlertCircle, PlayCircle } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { NotificationEngine } from "../lib/NotificationEngine";
+import { isWebPushSupported, subscribeCurrentDevice } from "../lib/notifications/webPushClient";
 
 export default function NotificationBell() {
   const router = useRouter();
@@ -14,7 +15,30 @@ export default function NotificationBell() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
+  const [canPromptPush, setCanPromptPush] = useState(false);
+  const [enablingPush, setEnablingPush] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setCanPromptPush(isWebPushSupported() && Notification.permission === "default");
+  }, []);
+
+  const handleQuickEnablePush = async () => {
+    setEnablingPush(true);
+    try {
+      await subscribeCurrentDevice();
+      setCanPromptPush(false);
+      window.dispatchEvent(new CustomEvent("showToast", { detail: "Notificações push ativadas!" }));
+    } catch (err) {
+      window.dispatchEvent(
+        new CustomEvent("showToast", {
+          detail: err instanceof Error ? err.message : "Não foi possível ativar push.",
+        })
+      );
+    } finally {
+      setEnablingPush(false);
+    }
+  };
 
   // Fecha o dropdown ao clicar fora
   useEffect(() => {
@@ -172,50 +196,64 @@ export default function NotificationBell() {
             animate={{ opacity: 1, y: 0, scale: 1 }} 
             exit={{ opacity: 0, y: 10, scale: 0.95 }} 
             transition={{ duration: 0.2 }}
-            className="absolute top-[120%] right-0 w-[calc(100vw-2rem)] max-w-[340px] md:max-w-none md:w-[400px] glass-panel bg-white/90 backdrop-blur-2xl border border-white shadow-[0_30px_60px_rgba(0,0,0,0.15)] rounded-[2.5rem] flex flex-col z-[200] overflow-hidden"
+            className="absolute top-[120%] right-0 w-[min(380px,calc(100vw-1.5rem))] max-h-[calc(100dvh-6rem)] bg-[var(--color-atelier-creme)]/95 backdrop-blur-2xl border border-[var(--panel-border)] shadow-[0_30px_60px_rgba(13,29,48,0.22)] rounded-[2rem] flex flex-col z-[200] overflow-hidden"
           >
             
-            <div className="px-6 py-5 border-b border-[var(--color-atelier-grafite)]/5 flex justify-between items-center bg-white/50 shrink-0">
+            <div className="px-5 py-4 border-b border-[var(--panel-border)] flex justify-between items-center gap-2 shrink-0">
               <h3 className="font-elegant text-2xl text-[var(--color-atelier-grafite)]">Notificações</h3>
-              {unreadCount > 0 && (
-                <button 
-                  onClick={handleMarkAllAsRead}
-                  className="text-[11px] md:text-[9px] font-roboto font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/40 hover:text-[var(--color-atelier-terracota)] transition-colors flex items-center gap-1.5 bg-white px-4 py-2.5 md:px-3 md:py-1.5 rounded-full shadow-sm border border-[var(--color-atelier-grafite)]/5"
-                >
-                  <CheckCheck size={12} /> Marcar Lidas
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {canPromptPush && (
+                  <button
+                    type="button"
+                    disabled={enablingPush}
+                    onClick={handleQuickEnablePush}
+                    className="text-[10px] font-roboto font-bold uppercase tracking-wider text-[#FAF7F2] bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] transition-colors flex items-center gap-1 px-3 py-1.5 rounded-full cursor-pointer disabled:opacity-50"
+                  >
+                    <BellRing size={11} /> {enablingPush ? "Ativando..." : "Ativar Push"}
+                  </button>
+                )}
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllAsRead}
+                    className="text-[10px] font-roboto font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 hover:text-[var(--color-atelier-terracota)] transition-colors flex items-center gap-1.5 bg-[var(--color-atelier-grafite)]/[0.05] px-3 py-1.5 rounded-full border border-[var(--panel-border)] cursor-pointer"
+                  >
+                    <CheckCheck size={12} /> Ler
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="flex flex-col max-h-[400px] overflow-y-auto custom-scrollbar bg-gray-50/30">
+            <div className="flex flex-col max-h-[400px] overflow-y-auto overscroll-contain custom-scrollbar">
               {notifications.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 px-6 text-center opacity-60">
-                  <Bell size={32} className="text-[var(--color-atelier-grafite)]/20 mb-3" />
+                  <Bell size={32} className="text-[var(--color-atelier-grafite)]/25 mb-3" />
                   <p className="font-roboto text-[13px] font-medium text-[var(--color-atelier-grafite)]">Sem notificações de momento.</p>
                 </div>
               ) : (
                 notifications.map((notif) => (
                   <button 
                     key={notif.id}
+                    type="button"
                     onClick={() => handleNotificationClick(notif)}
                     className={`
-                      w-full text-left p-5 flex items-start gap-4 transition-all border-b border-[var(--color-atelier-grafite)]/5 relative
-                      ${!notif.is_read ? 'bg-white hover:bg-gray-50/80' : 'bg-transparent hover:bg-white/50 opacity-70'}
-                      ${notif.action_url ? 'cursor-pointer hover:shadow-md z-10' : 'cursor-default'}
+                      w-full text-left p-4 flex items-start gap-3.5 transition-all border-b border-[var(--color-atelier-grafite)]/[0.08] relative
+                      ${!notif.is_read ? 'bg-[var(--color-veronna-navy)]/[0.06] hover:bg-[var(--color-veronna-navy)]/[0.1]' : 'bg-transparent hover:bg-[var(--color-atelier-grafite)]/[0.04] opacity-75'}
+                      ${notif.action_url ? 'cursor-pointer z-10' : 'cursor-default'}
                     `}
                   >
                     {!notif.is_read && <div className="absolute left-0 top-0 h-full w-1 bg-[var(--color-atelier-terracota)]"></div>}
                     
-                    <div className="w-10 h-10 rounded-full bg-[var(--color-atelier-grafite)]/5 border border-white flex items-center justify-center shrink-0 shadow-inner mt-0.5">
+                    <div className="w-9 h-9 rounded-full bg-[var(--color-atelier-grafite)]/[0.06] border border-[var(--panel-border)] flex items-center justify-center shrink-0 mt-0.5">
                       {getIconForType(notif.type)}
                     </div>
                     
-                    <div className="flex flex-col flex-1 pr-2">
-                      <div className="flex justify-between items-start mb-1">
+                    <div className="flex flex-col flex-1 pr-1 min-w-0">
+                      <div className="flex justify-between items-start gap-2 mb-1">
                         <span className={`font-roboto text-[13px] leading-tight ${!notif.is_read ? 'font-bold text-[var(--color-atelier-grafite)]' : 'font-medium text-[var(--color-atelier-grafite)]/80'}`}>
                           {notif.title}
                         </span>
-                        <span className="font-roboto text-[9px] font-bold text-[var(--color-atelier-grafite)]/40 shrink-0 ml-2 mt-0.5">
+                        <span className="font-roboto text-[9px] font-bold text-[var(--color-atelier-grafite)]/45 shrink-0 mt-0.5">
                           {formatTime(notif.created_at)}
                         </span>
                       </div>
@@ -228,8 +266,8 @@ export default function NotificationBell() {
               )}
             </div>
 
-            <div className="p-3 bg-white/50 border-t border-white text-center shrink-0">
-              <span className="font-roboto text-[9px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/30">
+            <div className="p-2.5 border-t border-[var(--panel-border)] text-center shrink-0">
+              <span className="font-roboto text-[9px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/40">
                 Atelier Intelligence
               </span>
             </div>

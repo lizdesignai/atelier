@@ -2,7 +2,7 @@
 // Motor de Alertas Contábeis, Vencimentos, DAS e Notificações (Fase 7).
 
 import { getDb } from '../db';
-import { sendStudioEmail } from '../serverNotifications';
+import { sendWebPushToUsers } from '../notifications/webPushServer';
 import type { FinanceCapability } from '../rbac';
 
 export interface FinancialAlert {
@@ -223,34 +223,29 @@ export async function dispatchFinancialAlertNotifications(
     }
   }
 
-  // 3. Dispara e-mail consolidado via Resend para contadora e gestores quando houver novos alertas
+  // 3. Dispara Push em tempo real para contadora e gestores quando houver novos alertas (sem spam de e-mail interno)
   if (newlyDispatchedAlerts.length > 0) {
     try {
-      const recipientEmails = recipients
-        .map((r: any) => r.email)
+      const recipientIds = recipients
+        .map((r: any) => String(r.id))
         .filter(Boolean);
 
-      if (recipientEmails.length > 0) {
-        const alertLines = newlyDispatchedAlerts
-          .map(
-            (a) =>
-              `<div style="background-color:${a.priority === 'urgent' ? '#fef2f2' : '#faf9f6'}; border-left:3px solid ${a.priority === 'urgent' ? '#dc2626' : '#a45037'}; padding:10px 14px; border-radius:8px; margin-bottom:10px; text-align:left;">` +
-              `<strong>${a.title}</strong><br/><span style="font-size:13px; color:#52525b;">${a.message}</span></div>`
-          )
-          .join('');
-
-        await sendStudioEmail({
-          to: recipientEmails,
-          type: 'financial_alert',
-          templateData: {
-            subject: `[Financeiro] ${newlyDispatchedAlerts.length} alerta(s) operacional(is) — Studio Veronna`,
-            body: `Identificamos <strong>${newlyDispatchedAlerts.length} pendência(s) financeira(s)</strong> que requerem acompanhamento da gestão e contabilidade:<br/><br/>${alertLines}`,
-            link: '/admin/financeiro/alertas',
-          },
+      if (recipientIds.length > 0) {
+        const firstAlert = newlyDispatchedAlerts[0];
+        const isSingle = newlyDispatchedAlerts.length === 1;
+        await sendWebPushToUsers(recipientIds, {
+          title: isSingle
+            ? firstAlert.title
+            : `Financeiro: ${newlyDispatchedAlerts.length} lembretes de cobrança/pagamento`,
+          body: isSingle
+            ? firstAlert.message
+            : newlyDispatchedAlerts.map((a) => a.title).join(' · '),
+          url: firstAlert.actionUrl || '/admin/financeiro/receber',
+          tag: 'payment_reminder',
         });
       }
-    } catch (emailErr) {
-      console.warn('[FinanceAlerts] Falha ao enviar e-mail de alerta financeiro:', emailErr);
+    } catch (pushErr) {
+      console.warn('[FinanceAlerts] Falha ao enviar push de alerta financeiro:', pushErr);
     }
   }
 

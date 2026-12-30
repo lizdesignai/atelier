@@ -71,10 +71,16 @@ export async function POST(request: Request) {
       );
     }
 
+    const rememberMe =
+      typeof body?.rememberMe === 'boolean'
+        ? body.rememberMe
+        : payload.remember !== false;
+
     // Código válido — gerar sessão completa
     const sessionToken = await generateToken(
       { sub: user.id, email: user.email, role: user.role },
-      'session'
+      'session',
+      { rememberMe }
     );
 
     let redirectUrl = '/';
@@ -114,7 +120,7 @@ export async function POST(request: Request) {
       productType,
     });
 
-    response.cookies.set(COOKIE_NAME, sessionToken, getSessionCookieOptions());
+    response.cookies.set(COOKIE_NAME, sessionToken, getSessionCookieOptions(undefined, { rememberMe }));
 
     return response;
   } catch (error: any) {
