@@ -102,13 +102,31 @@ export function InternalPlanApprovalModal({
           assignments: normalizedAssignments,
           approvalNote: approvalNote.trim() || undefined,
         }),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(60000),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(json?.error || 'Não foi possível aprovar o planejamento.');
       }
-      onApproved(Number(json?.created_count || 0));
+      const createdCount = Number(json?.created_count || 0);
+      const failedCount = Number(json?.failed_count || 0);
+      const failedList = Array.isArray(json?.failed_items)
+        ? (json.failed_items as Array<{ title?: string; error?: string }>)
+        : [];
+      if (failedCount > 0) {
+        if (createdCount > 0) {
+          onApproved(createdCount);
+        }
+        const detail = failedList
+          .slice(0, 3)
+          .map((f) => `${f.title || 'Peça'}: ${f.error || 'erro'}`)
+          .join(' | ');
+        setErrorMsg(
+          `${createdCount} demanda(s) criada(s), mas ${failedCount} falhou(aram): ${detail}. Tente aprovar novamente para distribuir as pendentes.`
+        );
+        return;
+      }
+      onApproved(createdCount);
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Erro ao aprovar planejamento.');

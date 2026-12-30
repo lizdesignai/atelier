@@ -1,6 +1,8 @@
 import { getDb } from '@/lib/db';
 import { ensurePresencaSchema } from './schema';
 import { createItem } from '@/lib/tessera/tesseraItems';
+import { loadRoutingContext } from '@/lib/tessera/operationalDesk';
+import { evaluateAutoRouting } from '@/lib/tessera/operationalRouting';
 import { resolveExternalLink } from '@/lib/linkUtils';
 import {
   notifyPlanApproved,
@@ -25,8 +27,13 @@ function normalizeExternalLinks(raw: unknown): ExternalLinkEntry[] {
 
 function toIsoDate(val: unknown): string {
   if (!val) return '';
-  if (val instanceof Date) return val.toISOString().slice(0, 10);
-  return String(val).slice(0, 10);
+  if (val instanceof Date) {
+    return Number.isNaN(val.getTime()) ? '' : val.toISOString().slice(0, 10);
+  }
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
 }
 
 async function resolveOrgId(projectId: string, actorId: string): Promise<string> {
@@ -212,11 +219,24 @@ export interface ApprovePlanOptions {
   approvalNote?: string;
 }
 
+export interface ApprovePlanFailedItem {
+  id: string;
+  title: string;
+  error: string;
+}
+
+export interface ApprovePlanResult {
+  createdCount: number;
+  failedCount: number;
+  failedItems: ApprovePlanFailedItem[];
+  alreadyApproved: boolean;
+}
+
 export async function approvePlanAndGenerateDemands(
   planId: string,
   actor: { id: string; name: string; role: string },
   options?: ApprovePlanOptions,
-): Promise<{ createdCount: number; alreadyApproved: boolean }> {
+): Promise<ApprovePlanResult> {
   const sql = getDb();
   await ensurePresencaSchema(sql);
 
@@ -238,157 +258,221 @@ export async function approvePlanAndGenerateDemands(
 
   const unlinked = (items as any[]).filter(it => !it.linked_work_item_id);
   if (plan.status === 'approved' && unlinked.length === 0) {
-    return { createdCount: 0, alreadyApproved: true };
+    return { createdCount: 0, failedCount: 0, failedItems: [], alreadyApproved: true };
   }
 
   const orgId = await resolveOrgId(String(plan.project_id), actor.id);
   const assignedByOwner = new Map<string, { count: number; titles: string[] }>();
+  const failedItems: ApprovePlanFailedItem[] = [];
   let createdCount = 0;
 
-  for (const item of unlinked) {
-    const descParts = [
-      item.team_instructions ? `Instruções: ${item.team_instructions}` : '',
-      item.references_text ? `Referências: ${item.references_text}` : '',
-    ].filter(Boolean);
-
-    const dueAt = item.publish_date ? `${toIsoDate(item.publish_date)}T18:00:00.000Z` : null;
-    const internalDueAt = item.delivery_date
-      ? `${toIsoDate(item.delivery_date)}T18:00:00.000Z`
-      : item.approval_date
-        ? `${toIsoDate(item.approval_date)}T18:00:00.000Z`
-        : dueAt;
-
-    const rawAssignedOwner = options?.assignments?.[String(item.id)];
-    const explicitOwnerId =
-      typeof rawAssignedOwner === 'string' && rawAssignedOwner.trim()
-        ? rawAssignedOwner.trim()
-        : null;
-
-    const rawTitle = String(item.title || '').trim();
-    const safeTitle = (
-      rawTitle.length >= 3
-        ? rawTitle
-        : `${rawTitle || 'Peça'} · ${String(plan.title || 'Editorial')}`
-    ).slice(0, 200);
-
-    const created = await createItem(
-      orgId,
-      {
-        project_id: String(plan.project_id),
-        type: String(item.content_type || 'post_estatico'),
-        title: safeTitle,
-        description: descParts.join('\n\n') || null,
-        priority: 'medium',
-        due_at: dueAt,
-        internal_due_at: internalDueAt,
-        client_visible: true,
-        owner_id: explicitOwnerId,
-        auto_route: explicitOwnerId ? false : true,
-      },
-      { id: actor.id, isManager: true, role: actor.role },
-    );
-
-    if (created.owner_id) {
-      const ownerKey = String(created.owner_id);
-      const entry = assignedByOwner.get(ownerKey) || { count: 0, titles: [] };
-      entry.count += 1;
-      entry.titles.push(String(created.title));
-      assignedByOwner.set(ownerKey, entry);
-    }
-
-    const itemLinks = normalizeExternalLinks(item.external_links);
-    const deliverablesFromLinks = itemLinks.map(l => ({ label: l.title, url: l.url }));
-
-    await sql`
-      UPDATE public.tessera_work_items
-         SET metadata = COALESCE(metadata, '{}'::jsonb) || ${JSON.stringify({
-           caption: item.caption || '',
-           editorial_plan_id: planId,
-           editorial_plan_item_id: String(item.id),
-           approval_date: toIsoDate(item.approval_date),
-           references: item.references_text || '',
-           deliverables: deliverablesFromLinks,
-         })}::jsonb
-       WHERE id = ${created.id}::uuid
-    `;
-
-    await sql`
-      INSERT INTO public.tasks (
-        id, project_id, cycle_id, title, description, caption,
-        status, assigned_to, deadline, internal_deadline, ig_is_piece, ig_format,
-        ig_scheduled_for, ig_publish_status, type, task_type, stage, external_links, created_at, updated_at
-      ) VALUES (
-        ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.cycle_id || null},
-        ${created.title}, ${created.description || null}, ${item.caption || ''},
-        'pending', ${created.owner_id || null}, ${dueAt}, ${internalDueAt}, TRUE, ${created.type},
-        ${dueAt}, 'in_production', ${created.type}, ${created.type}, 'Produção', ${JSON.stringify(itemLinks)}::jsonb, NOW(), NOW()
-      )
-      ON CONFLICT (id) DO UPDATE SET
-        cycle_id = COALESCE(EXCLUDED.cycle_id, public.tasks.cycle_id),
-        caption = EXCLUDED.caption,
-        deadline = COALESCE(EXCLUDED.deadline, public.tasks.deadline),
-        internal_deadline = COALESCE(EXCLUDED.internal_deadline, public.tasks.internal_deadline),
-        ig_is_piece = TRUE,
-        ig_format = EXCLUDED.ig_format,
-        ig_scheduled_for = EXCLUDED.ig_scheduled_for,
-        ig_publish_status = COALESCE(public.tasks.ig_publish_status, EXCLUDED.ig_publish_status),
-        external_links = EXCLUDED.external_links,
-        updated_at = NOW()
-    `;
-
+  // Pré-carrega contexto de roteamento UMA única vez para todo o lote (evita N× queries pesadas).
+  const needsAutoRouting = unlinked.some((item) => {
+    const raw = options?.assignments?.[String(item.id)];
+    return !(typeof raw === 'string' && raw.trim());
+  });
+  let routingCtx: Awaited<ReturnType<typeof loadRoutingContext>> | null = null;
+  if (needsAutoRouting) {
     try {
-      await sql`
-        INSERT INTO public.social_posts (
-          task_id, project_id, client_id, title, caption, post_type, scheduled_for, external_links, status, created_at, updated_at
-        ) VALUES (
-          ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.client_id || null}, ${created.title}, ${item.caption || ''},
-          ${created.type}, ${dueAt}, ${JSON.stringify(itemLinks)}::jsonb, 'draft', NOW(), NOW()
-        )
-      `;
-    } catch (socialErr) {
-      console.warn('[editorialPlanService] Espelho social_posts ignorado:', socialErr);
+      routingCtx = await loadRoutingContext(orgId, String(plan.project_id));
+    } catch (routingLoadErr) {
+      console.warn('[editorialPlanService] Roteamento em lote indisponível; usando fallback por item:', routingLoadErr);
     }
-
-    await sql`
-      UPDATE public.ig_editorial_plan_items
-         SET linked_work_item_id = ${created.id}::uuid,
-             linked_task_id = ${created.id}::uuid,
-             updated_at = NOW()
-       WHERE id = ${item.id}::uuid
-    `;
-    createdCount += 1;
   }
 
-  await sql`
-    UPDATE public.ig_editorial_plans
-       SET status = 'approved',
-           approved_at = NOW(),
-           approved_by = ${actor.id}::uuid,
-           updated_at = NOW()
-     WHERE id = ${planId}::uuid
-  `;
+  for (const item of unlinked) {
+    try {
+      const descParts = [
+        item.team_instructions ? `Instruções: ${item.team_instructions}` : '',
+        item.references_text ? `Referências: ${item.references_text}` : '',
+      ].filter(Boolean);
 
-  const channel: 'client' | 'internal' =
-    options?.approvalChannel || (actor.role === 'client' ? 'client' : 'internal');
+      const pubIso = toIsoDate(item.publish_date);
+      const delIso = toIsoDate(item.delivery_date);
+      const appIso = toIsoDate(item.approval_date);
+      const dueAt = pubIso ? `${pubIso}T18:00:00.000Z` : null;
+      const internalDueAt = delIso
+        ? `${delIso}T18:00:00.000Z`
+        : appIso
+          ? `${appIso}T18:00:00.000Z`
+          : dueAt;
 
-  await notifyPlanApproved({
-    ctx: {
-      planId,
-      projectId: String(plan.project_id),
-      planTitle: String(plan.title),
-      clientId: plan.client_id ? String(plan.client_id) : null,
-      projectTitle: String(plan.empresa || plan.client_nome || plan.service_type || 'Gestão de Marca'),
-      createdBy: plan.created_by ? String(plan.created_by) : null,
-    },
-    actorId: actor.id,
-    actorName: actor.name,
-    channel,
+      const rawAssignedOwner = options?.assignments?.[String(item.id)];
+      let resolvedOwnerId: string | null =
+        typeof rawAssignedOwner === 'string' && rawAssignedOwner.trim()
+          ? rawAssignedOwner.trim()
+          : null;
+      let shouldAutoRoute = false;
+
+      if (!resolvedOwnerId) {
+        if (routingCtx) {
+          const decision = evaluateAutoRouting(
+            {
+              workType: String(item.content_type || 'post_estatico'),
+              estimateMinutes: 60,
+              projectId: String(plan.project_id),
+              clientId: routingCtx.clientId,
+              policy: routingCtx.policy,
+            },
+            routingCtx.candidates,
+          );
+          if (decision.mode === 'assign' && decision.candidate) {
+            resolvedOwnerId = decision.candidate.id;
+            decision.candidate.planned_minutes += 60;
+            decision.candidate.active_wip += 1;
+          }
+        } else {
+          shouldAutoRoute = true;
+        }
+      }
+
+      const rawTitle = String(item.title || '').trim();
+      const safeTitle = (
+        rawTitle.length >= 3
+          ? rawTitle
+          : `${rawTitle || 'Peça'} · ${String(plan.title || 'Editorial')}`
+      ).slice(0, 200);
+
+      const created = await createItem(
+        orgId,
+        {
+          project_id: String(plan.project_id),
+          type: String(item.content_type || 'post_estatico'),
+          title: safeTitle,
+          description: descParts.join('\n\n') || null,
+          priority: 'medium',
+          due_at: dueAt,
+          internal_due_at: internalDueAt,
+          client_visible: true,
+          owner_id: resolvedOwnerId,
+          auto_route: shouldAutoRoute,
+          skip_notifications: true,
+        },
+        { id: actor.id, isManager: true, role: actor.role },
+      );
+
+      if (created.owner_id) {
+        const ownerKey = String(created.owner_id);
+        const entry = assignedByOwner.get(ownerKey) || { count: 0, titles: [] };
+        entry.count += 1;
+        entry.titles.push(String(created.title));
+        assignedByOwner.set(ownerKey, entry);
+      }
+
+      const itemLinks = normalizeExternalLinks(item.external_links);
+      const deliverablesFromLinks = itemLinks.map(l => ({ label: l.title, url: l.url }));
+
+      await sql`
+        UPDATE public.tessera_work_items
+           SET metadata = COALESCE(metadata, '{}'::jsonb) || ${JSON.stringify({
+             caption: item.caption || '',
+             editorial_plan_id: planId,
+             editorial_plan_item_id: String(item.id),
+             approval_date: appIso,
+             references: item.references_text || '',
+             deliverables: deliverablesFromLinks,
+           })}::jsonb
+         WHERE id = ${created.id}::uuid
+      `;
+
+      await sql`
+        INSERT INTO public.tasks (
+          id, project_id, cycle_id, title, description, caption,
+          status, assigned_to, deadline, internal_deadline, ig_is_piece, ig_format,
+          ig_scheduled_for, ig_publish_status, type, task_type, stage, external_links, created_at, updated_at
+        ) VALUES (
+          ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.cycle_id || null},
+          ${created.title}, ${created.description || null}, ${item.caption || ''},
+          'pending', ${created.owner_id || null}, ${dueAt}, ${internalDueAt}, TRUE, ${created.type},
+          ${dueAt}, 'in_production', ${created.type}, ${created.type}, 'Produção', ${JSON.stringify(itemLinks)}::jsonb, NOW(), NOW()
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          cycle_id = COALESCE(EXCLUDED.cycle_id, public.tasks.cycle_id),
+          caption = EXCLUDED.caption,
+          deadline = COALESCE(EXCLUDED.deadline, public.tasks.deadline),
+          internal_deadline = COALESCE(EXCLUDED.internal_deadline, public.tasks.internal_deadline),
+          ig_is_piece = TRUE,
+          ig_format = EXCLUDED.ig_format,
+          ig_scheduled_for = EXCLUDED.ig_scheduled_for,
+          ig_publish_status = COALESCE(public.tasks.ig_publish_status, EXCLUDED.ig_publish_status),
+          external_links = EXCLUDED.external_links,
+          updated_at = NOW()
+      `;
+
+      try {
+        await sql`
+          INSERT INTO public.social_posts (
+            task_id, project_id, client_id, title, caption, post_type, scheduled_for, external_links, status, created_at, updated_at
+          ) VALUES (
+            ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.client_id || null}, ${created.title}, ${item.caption || ''},
+            ${created.type}, ${dueAt}, ${JSON.stringify(itemLinks)}::jsonb, 'draft', NOW(), NOW()
+          )
+        `;
+      } catch (socialErr) {
+        console.warn('[editorialPlanService] Espelho social_posts ignorado:', socialErr);
+      }
+
+      await sql`
+        UPDATE public.ig_editorial_plan_items
+           SET linked_work_item_id = ${created.id}::uuid,
+               linked_task_id = ${created.id}::uuid,
+               updated_at = NOW()
+         WHERE id = ${item.id}::uuid
+      `;
+      createdCount += 1;
+    } catch (itemErr) {
+      console.error('[editorialPlanService] Falha ao criar demanda do item:', item.id, itemErr);
+      failedItems.push({
+        id: String(item.id),
+        title: String(item.title || 'Peça'),
+        error: itemErr instanceof Error ? itemErr.message : String(itemErr),
+      });
+    }
+  }
+
+  if (createdCount === 0 && failedItems.length > 0) {
+    throw new Error(`Não foi possível criar as demandas: ${failedItems[0].error}`);
+  }
+
+  if (failedItems.length === 0) {
+    await sql`
+      UPDATE public.ig_editorial_plans
+         SET status = 'approved',
+             approved_at = NOW(),
+             approved_by = ${actor.id}::uuid,
+             updated_at = NOW()
+       WHERE id = ${planId}::uuid
+    `;
+  }
+
+  if (createdCount > 0) {
+    const channel: 'client' | 'internal' =
+      options?.approvalChannel || (actor.role === 'client' ? 'client' : 'internal');
+
+    await notifyPlanApproved({
+      ctx: {
+        planId,
+        projectId: String(plan.project_id),
+        planTitle: String(plan.title),
+        clientId: plan.client_id ? String(plan.client_id) : null,
+        projectTitle: String(plan.empresa || plan.client_nome || plan.service_type || 'Gestão de Marca'),
+        createdBy: plan.created_by ? String(plan.created_by) : null,
+      },
+      actorId: actor.id,
+      actorName: actor.name,
+      channel,
+      createdCount,
+      assignedByOwner,
+      approvalNote: options?.approvalNote,
+    });
+  }
+
+  return {
     createdCount,
-    assignedByOwner,
-    approvalNote: options?.approvalNote,
-  });
-
-  return { createdCount, alreadyApproved: false };
+    failedCount: failedItems.length,
+    failedItems,
+    alreadyApproved: false,
+  };
 }
 
 export async function requestPlanAdjustment(

@@ -24,6 +24,8 @@ describe('channelPolicy (Push-First vs E-mail)', () => {
       'payment_reminder',
       'financial_alert',
       'task_assigned',
+      'demand_sent',
+      'new_demand',
       'task_in_progress',
       'internal_review',
       'task_completed',

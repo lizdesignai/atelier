@@ -67,7 +67,7 @@ export function ClientEditorialCalendarModal({
       const res = await fetch(`/api/presenca/plans/${plan.id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(60000),
         body: JSON.stringify(action === 'approve' ? { action } : { action, comment: adjustComment.trim() }),
       });
       const json = await res.json().catch(() => ({}));

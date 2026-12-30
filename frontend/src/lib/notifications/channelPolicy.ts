@@ -11,6 +11,8 @@ export const PUSH_FIRST_EVENT_TYPES = new Set<string>([
   'financial_alert',
   // Ciclo de Demandas (início, atribuição, revisão, conclusão)
   'task_assigned',
+  'demand_sent',
+  'new_demand',
   'task_in_progress',
   'internal_review',
   'task_completed',

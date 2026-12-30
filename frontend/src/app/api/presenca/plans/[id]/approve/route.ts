@@ -6,6 +6,8 @@ import {
   requestPlanAdjustment,
 } from '@/lib/presenca/editorialPlanService';
 
+export const maxDuration = 60;
+
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
@@ -84,8 +86,10 @@ export async function POST(
 
     return NextResponse.json({
       ok: true,
-      status: 'approved',
+      status: result.failedCount === 0 ? 'approved' : 'partial',
       created_count: result.createdCount,
+      failed_count: result.failedCount,
+      failed_items: result.failedItems,
       already_approved: result.alreadyApproved,
     });
   } catch (error: any) {

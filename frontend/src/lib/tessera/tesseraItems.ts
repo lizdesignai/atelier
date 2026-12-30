@@ -234,6 +234,7 @@ export interface CreateInput {
   due_at?: unknown; internal_due_at?: unknown;
   estimate_minutes?: unknown; acceptance_criteria?: unknown; client_visible?: unknown; stage_id?: unknown;
   auto_route?: unknown; deliverables?: unknown; caption?: unknown; metadata?: unknown;
+  skip_notifications?: boolean;
 }
 
 const CREATE_METADATA_ALLOWLIST = new Set([
@@ -403,57 +404,59 @@ export async function createItem(orgId: string, input: CreateInput, actor: Actor
     ).catch(err => console.warn('[Tessera:createItem] Falha ao gravar auditoria auto_routed:', err));
   }
 
-  try {
-    const projectName = created.project_title || created.client_name || 'Studio Veronna';
-    const deadlineStr = created.internal_due_at || created.due_at || undefined;
-    if (created.owner_id) {
-      await notifyUserOnServer({
-        userId: created.owner_id,
-        title: `🎯 Nova Demanda: ${created.title}`,
-        message: `Uma nova demanda foi atribuída a você no projeto ${projectName}.`,
-        type: 'action',
-        actionUrl: '/tessera/focus',
-        emailTemplateType: 'task_assigned',
-        extraData: {
-          taskName: created.title,
-          projectName,
-          collaboratorName: created.owner_name || undefined,
-          deadline: deadlineStr,
-          extraInfo: created.description || undefined,
-          link: '/tessera/focus',
-        },
-      });
-      await notifyManagementOnServer({
-        title: `📋 Demanda Despachada: ${created.title}`,
-        message: `A demanda "${created.title}" (${projectName}) foi atribuída para ${created.owner_name || 'a equipe'}.`,
-        type: 'info',
-        actionUrl: '/tessera',
-        emailTemplateType: 'demand_sent',
-        extraData: {
-          taskName: created.title,
-          projectName,
-          collaboratorName: created.owner_name || undefined,
-          deadline: deadlineStr,
-          link: '/tessera',
-        },
-      });
-    } else {
-      await notifyManagementOnServer({
-        title: `📥 Nova Demanda na Inbox: ${created.title}`,
-        message: `O item "${created.title}" (${projectName}) foi criado na Inbox do Tessera e aguarda atribuição.`,
-        type: 'info',
-        actionUrl: '/tessera',
-        emailTemplateType: 'new_demand',
-        extraData: {
-          taskName: created.title,
-          projectName,
-          deadline: deadlineStr,
-          link: '/tessera',
-        },
-      });
+  if (!input.skip_notifications) {
+    try {
+      const projectName = created.project_title || created.client_name || 'Studio Veronna';
+      const deadlineStr = created.internal_due_at || created.due_at || undefined;
+      if (created.owner_id) {
+        await notifyUserOnServer({
+          userId: created.owner_id,
+          title: `🎯 Nova Demanda: ${created.title}`,
+          message: `Uma nova demanda foi atribuída a você no projeto ${projectName}.`,
+          type: 'action',
+          actionUrl: '/tessera/focus',
+          emailTemplateType: 'task_assigned',
+          extraData: {
+            taskName: created.title,
+            projectName,
+            collaboratorName: created.owner_name || undefined,
+            deadline: deadlineStr,
+            extraInfo: created.description || undefined,
+            link: '/tessera/focus',
+          },
+        });
+        await notifyManagementOnServer({
+          title: `📋 Demanda Despachada: ${created.title}`,
+          message: `A demanda "${created.title}" (${projectName}) foi atribuída para ${created.owner_name || 'a equipe'}.`,
+          type: 'info',
+          actionUrl: '/tessera',
+          emailTemplateType: 'demand_sent',
+          extraData: {
+            taskName: created.title,
+            projectName,
+            collaboratorName: created.owner_name || undefined,
+            deadline: deadlineStr,
+            link: '/tessera',
+          },
+        });
+      } else {
+        await notifyManagementOnServer({
+          title: `📥 Nova Demanda na Inbox: ${created.title}`,
+          message: `O item "${created.title}" (${projectName}) foi criado na Inbox do Tessera e aguarda atribuição.`,
+          type: 'info',
+          actionUrl: '/tessera',
+          emailTemplateType: 'new_demand',
+          extraData: {
+            taskName: created.title,
+            projectName,
+            deadline: deadlineStr,
+            link: '/tessera',
+          },
+        });
+      }
+    } catch (notifyErr) {
+      console.warn('[Tessera:createItem] Falha ao notificar:', notifyErr);
     }
-  } catch (notifyErr) {
-    console.warn('[Tessera:createItem] Falha ao notificar:', notifyErr);
   }
 
   return created;

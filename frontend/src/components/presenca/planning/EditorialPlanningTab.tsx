@@ -154,6 +154,8 @@ export function EditorialPlanningTab({ activeProjectId, currentProject }: { acti
     );
   }
 
+  const unlinkedCount = items.filter((it) => !it.linked_work_item_id).length;
+
   const initialModalItem: EditorialPlanItemInput | null =
     editingIndex !== null ? items[editingIndex]
       : prefillDate ? { title: '', caption: '', team_instructions: '', content_type: 'post_estatico', delivery_date: '', publish_date: prefillDate, approval_date: computeDefaultApprovalDate(prefillDate), references_text: '', external_links: [] }
@@ -255,9 +257,12 @@ export function EditorialPlanningTab({ activeProjectId, currentProject }: { acti
             <button type="button" disabled={saving || items.length === 0} onClick={() => handlePersist('submit_for_approval')} className="px-4 py-2.5 rounded-full bg-[var(--color-atelier-grafite)]/[0.04] hover:bg-[var(--color-atelier-grafite)]/[0.08] border border-[var(--color-veronna-navy)]/25 text-[10.5px] font-bold uppercase tracking-wider text-[var(--color-veronna-navy)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
               <Send size={12} /> Enviar para Aprovação
             </button>
-            {status !== 'approved' && (
+            {(status !== 'approved' || unlinkedCount > 0) && (
               <button type="button" disabled={saving || items.length === 0} onClick={() => handleOpenInternalApproval('approve')} className="px-5 py-2.5 rounded-full bg-[#1F513F] text-[#FAF7F2] text-[10.5px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
-                <Check size={13} /> Aprovar &amp; Distribuir
+                <Check size={13} />{' '}
+                {status === 'approved' && unlinkedCount > 0
+                  ? `Distribuir Pendentes (${unlinkedCount})`
+                  : 'Aprovar & Distribuir'}
               </button>
             )}
           </div>
