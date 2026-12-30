@@ -45,6 +45,7 @@ export default function ConfiguracoesPage() {
   });
 
   const [passwordData, setPasswordData] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+  const [hasPassword, setHasPassword] = useState(true);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   useEffect(() => {
@@ -81,6 +82,7 @@ export default function ConfiguracoesPage() {
         const currentProfile = profile || data.user;
 
         setUserRole(currentProfile.role || "client");
+        setHasPassword(data.user.has_password !== false);
         setFormData({
           nome: currentProfile.nome || "",
           email: currentProfile.email || data.user.email || "",
@@ -195,7 +197,7 @@ export default function ConfiguracoesPage() {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!passwordData.currentPassword) {
+    if (hasPassword && !passwordData.currentPassword) {
       showToast("A senha atual é obrigatória.");
       return;
     }
@@ -216,14 +218,15 @@ export default function ConfiguracoesPage() {
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
-          currentPassword: passwordData.currentPassword,
+          ...(hasPassword ? { currentPassword: passwordData.currentPassword } : {}),
           newPassword: passwordData.newPassword,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erro ao alterar senha");
 
-      showToast("Credenciais de segurança atualizadas com sucesso.");
+      setHasPassword(true);
+      showToast(data.message || "Credenciais de segurança atualizadas com sucesso.");
       setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (error) {
       const msg = error instanceof Error ? error.message : "Erro ao atualizar senha.";
@@ -708,24 +711,31 @@ export default function ConfiguracoesPage() {
                     <div className="space-y-1">
                       <span className="tess-eyebrow block">Credencial</span>
                       <h3 className="font-elegant text-2xl text-[var(--color-atelier-grafite)]">
-                        Redefinir senha
+                        {hasPassword ? "Redefinir senha" : "Definir senha de acesso"}
                       </h3>
+                      {!hasPassword && (
+                        <p className="text-[12px] text-[var(--color-atelier-grafite)]/60">
+                          Sua conta entrou via Google/Clerk e ainda não possui senha. Crie uma agora para acessar também por e-mail e senha.
+                        </p>
+                      )}
                     </div>
 
                     <div className="p-5 sm:p-6 rounded-3xl bg-[var(--color-atelier-grafite)]/[0.03] border border-[var(--panel-border)] flex flex-col gap-4">
-                      <div className="flex flex-col gap-1.5">
-                        <label className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 pl-1 flex items-center gap-1.5">
-                          <Lock size={13} /> Senha Atual
-                        </label>
-                        <input
-                          type="password"
-                          required
-                          autoComplete="current-password"
-                          value={passwordData.currentPassword}
-                          onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
-                          className={inputClass}
-                        />
-                      </div>
+                      {hasPassword && (
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 pl-1 flex items-center gap-1.5">
+                            <Lock size={13} /> Senha Atual
+                          </label>
+                          <input
+                            type="password"
+                            required
+                            autoComplete="current-password"
+                            value={passwordData.currentPassword}
+                            onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                            className={inputClass}
+                          />
+                        </div>
+                      )}
                       <div className="flex flex-col gap-1.5">
                         <label className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-grafite)]/60 pl-1 flex items-center gap-1.5">
                           <Lock size={13} /> Nova Senha
@@ -765,7 +775,7 @@ export default function ConfiguracoesPage() {
                         className="w-full sm:w-auto px-8 h-12 rounded-full font-bold uppercase tracking-[0.14em] text-[11px] flex items-center justify-center gap-2 transition bg-[var(--color-atelier-grafite)] text-[var(--color-atelier-creme)] hover:opacity-90 disabled:opacity-45 cursor-pointer"
                       >
                         {isChangingPassword ? <Loader2 size={15} className="animate-spin" /> : <KeyRound size={15} />}
-                        <span>{isChangingPassword ? "Salvando..." : "Redefinir Senha"}</span>
+                        <span>{isChangingPassword ? "Salvando..." : hasPassword ? "Redefinir Senha" : "Criar Senha"}</span>
                       </button>
                     </div>
                   </form>

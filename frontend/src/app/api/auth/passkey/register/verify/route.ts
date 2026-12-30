@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       expectedChallenge: stored.challenge,
       expectedOrigin,
       expectedRPID: rpID,
-      requireUserVerification: true,
+      requireUserVerification: false,
     });
 
     if (!verification.verified || !verification.registrationInfo) {

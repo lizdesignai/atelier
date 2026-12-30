@@ -2,17 +2,14 @@
 // PUT  /api/presenca/cycle - Fechar ou avançar ciclo
 
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { getAppPrincipal } from '@/lib/identity/principal';
 import { CycleEngine } from '@/lib/presenca/CycleEngine';
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const principal = await getAppPrincipal();
+    if (!principal) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    if (principal.role === 'client') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const body = await request.json();
     const { cycleId, ...updates } = body;
@@ -31,11 +28,9 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const principal = await getAppPrincipal();
+    if (!principal) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    if (principal.role === 'client') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const body = await request.json();
     const { projectId, action, learnings, nextDecision } = body;

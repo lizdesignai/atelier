@@ -264,12 +264,19 @@ export async function approvePlanAndGenerateDemands(
         ? rawAssignedOwner.trim()
         : null;
 
+    const rawTitle = String(item.title || '').trim();
+    const safeTitle = (
+      rawTitle.length >= 3
+        ? rawTitle
+        : `${rawTitle || 'Peça'} · ${String(plan.title || 'Editorial')}`
+    ).slice(0, 200);
+
     const created = await createItem(
       orgId,
       {
         project_id: String(plan.project_id),
         type: String(item.content_type || 'post_estatico'),
-        title: String(item.title),
+        title: safeTitle,
         description: descParts.join('\n\n') || null,
         priority: 'medium',
         due_at: dueAt,
@@ -308,25 +315,39 @@ export async function approvePlanAndGenerateDemands(
     await sql`
       INSERT INTO public.tasks (
         id, project_id, cycle_id, title, description, caption,
-        status, assigned_to, due_date, ig_is_piece, ig_format,
+        status, assigned_to, deadline, internal_deadline, ig_is_piece, ig_format,
         ig_scheduled_for, ig_publish_status, type, task_type, stage, external_links, created_at, updated_at
       ) VALUES (
         ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.cycle_id || null},
         ${created.title}, ${created.description || null}, ${item.caption || ''},
-        'pending', ${created.owner_id || null}, ${internalDueAt}, TRUE, ${created.type},
+        'pending', ${created.owner_id || null}, ${dueAt}, ${internalDueAt}, TRUE, ${created.type},
         ${dueAt}, 'in_production', ${created.type}, ${created.type}, 'Produção', ${JSON.stringify(itemLinks)}::jsonb, NOW(), NOW()
       )
-      ON CONFLICT (id) DO NOTHING
+      ON CONFLICT (id) DO UPDATE SET
+        cycle_id = COALESCE(EXCLUDED.cycle_id, public.tasks.cycle_id),
+        caption = EXCLUDED.caption,
+        deadline = COALESCE(EXCLUDED.deadline, public.tasks.deadline),
+        internal_deadline = COALESCE(EXCLUDED.internal_deadline, public.tasks.internal_deadline),
+        ig_is_piece = TRUE,
+        ig_format = EXCLUDED.ig_format,
+        ig_scheduled_for = EXCLUDED.ig_scheduled_for,
+        ig_publish_status = COALESCE(public.tasks.ig_publish_status, EXCLUDED.ig_publish_status),
+        external_links = EXCLUDED.external_links,
+        updated_at = NOW()
     `;
 
-    await sql`
-      INSERT INTO public.social_posts (
-        task_id, project_id, title, caption, post_type, scheduled_for, external_links, status, created_at, updated_at
-      ) VALUES (
-        ${created.id}::uuid, ${plan.project_id}::uuid, ${created.title}, ${item.caption || ''},
-        ${created.type}, ${dueAt}, ${JSON.stringify(itemLinks)}::jsonb, 'draft', NOW(), NOW()
-      )
-    `;
+    try {
+      await sql`
+        INSERT INTO public.social_posts (
+          task_id, project_id, client_id, title, caption, post_type, scheduled_for, external_links, status, created_at, updated_at
+        ) VALUES (
+          ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.client_id || null}, ${created.title}, ${item.caption || ''},
+          ${created.type}, ${dueAt}, ${JSON.stringify(itemLinks)}::jsonb, 'draft', NOW(), NOW()
+        )
+      `;
+    } catch (socialErr) {
+      console.warn('[editorialPlanService] Espelho social_posts ignorado:', socialErr);
+    }
 
     await sql`
       UPDATE public.ig_editorial_plan_items

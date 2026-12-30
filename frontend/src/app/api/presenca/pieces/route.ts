@@ -4,8 +4,7 @@
 // entre tasks, social_posts e tessera_work_items, notificando o cliente no /cockpit.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { getAppPrincipal } from '@/lib/identity/principal';
 import { getDb } from '@/lib/db';
 import { ensurePresencaSchema } from '@/lib/presenca/schema';
 import {
@@ -22,11 +21,9 @@ const VALID_ACTIONS = new Set<PieceLifecycleAction>([
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 });
+    const principal = await getAppPrincipal();
+    if (!principal) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
+    if (principal.role === 'client') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const body = await request.json();
     const action = body?.action as PieceLifecycleAction;
@@ -50,7 +47,7 @@ export async function POST(request: NextRequest) {
     const result = await executePieceLifecycle({
       action,
       taskIds,
-      actorId: payload.sub,
+      actorId: principal.profileId,
       actorName: body?.actorName || 'Direção Studio Veronna',
       asset: body?.asset || null,
     });

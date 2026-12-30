@@ -3,8 +3,7 @@
 // Atualiza atomicamente tasks, social_posts, content_feedback_pins e tessera_work_items (ADR-04).
 
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { getAppPrincipal } from '@/lib/identity/principal';
 import { getDb } from '@/lib/db';
 import { ensurePresencaSchema } from '@/lib/presenca/schema';
 import { NotificationEngine } from '@/lib/NotificationEngine';
@@ -33,11 +32,8 @@ function parseFeedbackThread(raw: unknown): any[] {
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const principal = await getAppPrincipal();
+    if (!principal) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
     const body = await request.json();
     const { taskId, action, adjustType, comment, actorId, actorName, actorRole } = body;
@@ -49,9 +45,9 @@ export async function POST(request: NextRequest) {
     const sql = getDb();
     await ensurePresencaSchema(sql);
     const now = new Date().toISOString();
-    const effectiveActorId = actorId || payload.sub;
-    const effectiveActorName = actorName || 'Cliente';
-    const effectiveRole = actorRole || 'client';
+    const effectiveActorId = actorId || principal.profileId;
+    const effectiveActorName = actorName || (principal.role === 'client' ? 'Cliente' : 'Equipe');
+    const effectiveRole = actorRole || principal.role || 'client';
 
     // 1. Tenta localizar em tasks; se não existir, verifica se é um social_post avulso (VisualFlow)
     let [task] = await sql`

@@ -121,8 +121,22 @@ export function EditorialPlanningTab({ activeProjectId, currentProject }: { acti
 
   const handleOpenInternalApproval = async (initialTab: 'approve' | 'feedback' = 'approve') => {
     const current = selectedPlanId ? plans.find((p) => p.id === selectedPlanId) ?? null : null;
+    const hasLocalChanges =
+      !current ||
+      items.some((i) => !i.id) ||
+      items.length !== current.items.length ||
+      title.trim() !== current.title.trim() ||
+      objectives !== current.objectives_goals ||
+      inspirations !== current.inspirations_references ||
+      items.some(
+        (it, idx) =>
+          it.title !== current.items[idx]?.title ||
+          it.publish_date !== current.items[idx]?.publish_date ||
+          it.content_type !== current.items[idx]?.content_type
+      );
+
     let targetPlan = current;
-    if (!targetPlan || (status !== 'awaiting_approval' && items.some((i) => !i.id))) {
+    if (hasLocalChanges) {
       targetPlan = await handlePersist('save');
     }
     if (!targetPlan) return;

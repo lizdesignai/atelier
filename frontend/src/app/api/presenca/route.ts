@@ -3,19 +3,15 @@
 // enriquecido com social_posts (espelho exato do Cockpit), tessera_work_items e elegibilidade real de síntese.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { getAppPrincipal } from '@/lib/identity/principal';
 import { getDb } from '@/lib/db';
 import { CycleEngine } from '@/lib/presenca/CycleEngine';
 import { evaluateSynthesisEligibility } from '@/lib/presenca/synthesisEligibility';
 
 export async function GET(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const principal = await getAppPrincipal();
+    if (!principal) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get('projectId');

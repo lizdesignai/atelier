@@ -29,7 +29,7 @@ export async function POST(request: Request) {
 
     // Buscar usuário no banco
     const users = await sql`
-      SELECT id, email, nome, role, password_hash, mfa_enabled, mfa_secret, avatar_url, empresa, cargo
+      SELECT id, email, nome, role, password_hash, mfa_enabled, mfa_secret, avatar_url, empresa, cargo, contract_status
       FROM profiles
       WHERE LOWER(TRIM(email)) = ${cleanEmail}
       ORDER BY
@@ -52,6 +52,13 @@ export async function POST(request: Request) {
     }
 
     const user = users[0];
+
+    if (user.contract_status === 'dismissed') {
+      return NextResponse.json(
+        { error: 'Conta desativada. Contacte a gestão do Atelier.' },
+        { status: 403 }
+      );
+    }
 
     // Verificar se o usuário tem senha configurada
     if (!user.password_hash) {

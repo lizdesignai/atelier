@@ -91,7 +91,29 @@ async function runMigration(sql: Sql) {
   await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS estimated_minutes INTEGER DEFAULT 60`;
   await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN DEFAULT false`;
   await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS urgency BOOLEAN DEFAULT false`;
+  await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS deadline TIMESTAMPTZ`;
+  await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS internal_deadline TIMESTAMPTZ`;
+  await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS caption TEXT`;
+  await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS external_links JSONB NOT NULL DEFAULT '[]'::jsonb`;
+  await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS media_assets JSONB NOT NULL DEFAULT '[]'::jsonb`;
+  await sql`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS attachment_url TEXT`;
   await sql`CREATE INDEX IF NOT EXISTS idx_tasks_cycle ON tasks(cycle_id) WHERE cycle_id IS NOT NULL`;
+
+  // 3b. Garantia defensiva de colunas esperadas em social_posts (espelho Cockpit/VisualFlow)
+  try {
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS task_id UUID`;
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS client_id UUID`;
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS title TEXT`;
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS caption TEXT`;
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS post_type VARCHAR(40)`;
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS scheduled_for TIMESTAMPTZ`;
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS external_links JSONB NOT NULL DEFAULT '[]'::jsonb`;
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS media_assets JSONB NOT NULL DEFAULT '[]'::jsonb`;
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS image_url TEXT`;
+    await sql`ALTER TABLE IF EXISTS public.social_posts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`;
+  } catch (socialSchemaErr) {
+    console.warn('[presenca/schema] Aviso ao alinhar colunas de social_posts:', socialSchemaErr);
+  }
 
   // 4. Biblioteca de materiais: arquivo vinculável à peça que o utiliza
   await sql`ALTER TABLE project_assets ADD COLUMN IF NOT EXISTS task_id UUID`;

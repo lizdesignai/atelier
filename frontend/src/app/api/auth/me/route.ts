@@ -131,7 +131,8 @@ export async function GET() {
     let users = await sql`
       SELECT id, email, nome, role, avatar_url, empresa, cargo,
              mfa_enabled, current_status, instagram, skills,
-             cover_url, nif, endereco, created_at
+             cover_url, nif, endereco, created_at,
+             (password_hash IS NOT NULL AND LENGTH(TRIM(password_hash)) > 0) AS has_password
       FROM profiles
       WHERE id = ${profileId}
       LIMIT 1
@@ -169,7 +170,8 @@ export async function GET() {
         users = await sql`
           SELECT id, email, nome, role, avatar_url, empresa, cargo,
                  mfa_enabled, current_status, instagram, skills,
-                 cover_url, nif, endereco, created_at
+                 cover_url, nif, endereco, created_at,
+                 (password_hash IS NOT NULL AND LENGTH(TRIM(password_hash)) > 0) AS has_password
           FROM profiles
           WHERE id = ${profileId}
           LIMIT 1
@@ -225,6 +227,7 @@ export async function GET() {
         empresa: user.empresa,
         cargo: user.cargo,
         mfa_enabled: user.mfa_enabled || false,
+        has_password: Boolean(user.has_password),
         current_status: user.current_status,
         instagram: user.instagram,
         skills: user.skills,

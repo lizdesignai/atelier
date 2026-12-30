@@ -1,20 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { getAppPrincipal } from '@/lib/identity/principal';
 import { getDb } from '@/lib/db';
 import { CycleEngine } from '@/lib/presenca/CycleEngine';
 import { loadClientTagsMap } from '@/lib/clients/clientDossierQueries';
 
 export async function GET(_request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('atelier_session')?.value;
-    if (!token) {
+    const principal = await getAppPrincipal();
+    if (!principal) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session') {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
     try {
@@ -24,7 +18,7 @@ export async function GET(_request: NextRequest) {
     }
 
     const sql = getDb();
-    const isClient = payload.role === 'client';
+    const isClient = principal.role === 'client';
 
     const projects = isClient
       ? await sql`
@@ -79,7 +73,7 @@ export async function GET(_request: NextRequest) {
             )
           )
           AND p.status IN ('active', 'delivered', 'archived', 'completed', 'paused')
-          AND p.client_id = ${payload.sub}
+          AND p.client_id = ${principal.profileId}
           ORDER BY 
             CASE WHEN p.status = 'active' THEN 0 WHEN p.status = 'paused' THEN 1 ELSE 2 END,
             COALESCE(pr.nome, pr.empresa, p.id::text) ASC,

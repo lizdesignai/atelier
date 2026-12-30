@@ -89,6 +89,10 @@ export function normalizeWorkItemType(raw: unknown): WorkItemType | null {
     report: 'relatorio',
     approval: 'aprovacao',
     scheduling: 'agendamento',
+    reels: 'reel',
+    stories: 'story',
+    static: 'post_estatico',
+    post: 'post_estatico',
   };
   const mapped = aliasMap[cleaned] || cleaned;
   return (CANONICAL_WORK_ITEM_TYPES as readonly string[]).includes(mapped)

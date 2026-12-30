@@ -3,8 +3,7 @@
 // Chamado via cron, webhook de faturamento ou manual pelo admin.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { getAppPrincipal } from '@/lib/identity/principal';
 import { CycleEngine } from '@/lib/presenca/CycleEngine';
 
 export async function GET(request: NextRequest) {
@@ -25,13 +24,9 @@ async function handleSync(request: NextRequest) {
     if (authHeader && authHeader.replace('Bearer ', '') === cronSecret) {
       isAuthorized = true;
     } else {
-      const cookieStore = await cookies();
-      const token = cookieStore.get('atelier_session')?.value;
-      if (token) {
-        const payload = await verifyToken(token);
-        if (payload.type === 'session') {
-          isAuthorized = true;
-        }
+      const principal = await getAppPrincipal();
+      if (principal && principal.role !== 'client') {
+        isAuthorized = true;
       }
     }
 

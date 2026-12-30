@@ -130,6 +130,22 @@ describe('editorialPlanService (Aprovação Interna, Distribuição e Notificaç
     );
 
     expect(res).toEqual({ createdCount: 3, alreadyApproved: false });
+
+    const executedQueries = mockSql.mock.calls.map(([strings]) =>
+      Array.isArray(strings) ? strings.join(' ') : String(strings)
+    );
+    const taskInserts = executedQueries.filter((q) => /INSERT INTO public\.tasks/i.test(q));
+    expect(taskInserts.length).toBe(3);
+    for (const q of taskInserts) {
+      expect(q).not.toMatch(/\bdue_date\b/);
+      expect(q).toMatch(/\bdeadline\b/);
+      expect(q).toMatch(/\binternal_deadline\b/);
+      expect(q).toMatch(/ON CONFLICT \(id\) DO UPDATE SET/i);
+    }
+    expect(
+      executedQueries.some((q) => /pr\.title|p\.title\b/.test(q) && /FROM public\.projects/i.test(q))
+    ).toBe(false);
+
     expect(mockCreateItem).toHaveBeenNthCalledWith(
       1,
       'org-1',

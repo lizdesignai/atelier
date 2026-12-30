@@ -24,6 +24,7 @@ export function ClientEditorialCalendarModal({
   const [showAdjustBox, setShowAdjustBox] = useState(false);
   const [adjustComment, setAdjustComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -61,16 +62,21 @@ export function ClientEditorialCalendarModal({
   const submitDecision = async (action: 'approve' | 'request_adjust') => {
     if (action === 'request_adjust' && !adjustComment.trim()) return;
     setSubmitting(true);
+    setErrorMsg(null);
     try {
       const res = await fetch(`/api/presenca/plans/${plan.id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify(action === 'approve' ? { action } : { action, comment: adjustComment.trim() }),
       });
-      if (!res.ok) throw new Error('Falha ao atualizar planejamento.');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'Falha ao atualizar planejamento.');
       if (action === 'approve') onApproved();
       else onAdjustRequested();
       onClose();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao enviar decisão. Tente novamente.');
     } finally {
       setSubmitting(false);
     }
@@ -90,6 +96,11 @@ export function ClientEditorialCalendarModal({
         </div>
 
         <div className="p-6 overflow-y-auto space-y-5 custom-scrollbar">
+          {errorMsg && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+              {errorMsg}
+            </div>
+          )}
           {(plan.objectives_goals || plan.inspirations_references) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               {plan.objectives_goals && (

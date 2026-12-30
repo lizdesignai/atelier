@@ -90,7 +90,7 @@ export async function POST(request: Request) {
         counter: Number(record.counter) || 0,
         transports: (record.transports || undefined) as AuthenticatorTransport[] | undefined,
       },
-      requireUserVerification: true,
+      requireUserVerification: false,
     });
 
     if (!verification.verified) {
@@ -107,6 +107,7 @@ export async function POST(request: Request) {
     const sessionToken = await generateToken(
       { sub: record.user_id, email: record.email, role: record.role },
       'session',
+      { rememberMe: true },
     );
     const redirectUrl = await resolvePostLoginRedirect(sql, {
       id: record.user_id,
