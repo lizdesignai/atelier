@@ -29,6 +29,7 @@ export function WebPushSettings() {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [iosNeedsInstall, setIosNeedsInstall] = useState(false);
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [publicKey, setPublicKey] = useState<string | null>(null);
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [currentEndpoint, setCurrentEndpoint] = useState<string | null>(null);
   const [devices, setDevices] = useState<PushSubscriptionItem[]>([]);
@@ -42,19 +43,20 @@ export function WebPushSettings() {
     setLoading(true);
     try {
       const [cfgRes, listRes, endpoint] = await Promise.all([
-        fetch('/api/push/config', { credentials: 'include' }),
-        fetch('/api/push/subscriptions', { credentials: 'include' }),
+        fetch('/api/push/config', { credentials: 'include', signal: AbortSignal.timeout(10000) }),
+        fetch('/api/push/subscriptions', { credentials: 'include', signal: AbortSignal.timeout(10000) }),
         getCurrentEndpoint().catch(() => null),
       ]);
       const cfg = await cfgRes.json().catch(() => ({}));
       const list = await listRes.json().catch(() => ({}));
       setConfigured(Boolean(cfg?.configured));
+      setPublicKey(typeof cfg?.publicKey === 'string' ? cfg.publicKey : null);
       setCurrentEndpoint(endpoint);
       if (listRes.ok && Array.isArray(list?.subscriptions)) {
         setDevices(list.subscriptions as PushSubscriptionItem[]);
       }
-    } catch {
-      // mantém estado atual
+    } catch (err) {
+      console.warn('[WebPushSettings] Falha ao sincronizar dispositivos:', err);
     } finally {
       setLoading(false);
     }
@@ -74,7 +76,7 @@ export function WebPushSettings() {
     setBusySubscribe(true);
     setErrorMsg(null);
     try {
-      await subscribeCurrentDevice();
+      await subscribeCurrentDevice({ publicKey });
       setPermission(Notification.permission);
       notify('Notificações push ativadas neste dispositivo.');
       await loadState();
@@ -94,6 +96,7 @@ export function WebPushSettings() {
       const res = await fetch('/api/push/test', {
         method: 'POST',
         credentials: 'include',
+        signal: AbortSignal.timeout(15000),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -123,6 +126,7 @@ export function WebPushSettings() {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
+          signal: AbortSignal.timeout(10000),
           body: JSON.stringify({ id: item.id }),
         });
         if (!res.ok) {
@@ -158,7 +162,7 @@ export function WebPushSettings() {
 
       {iosNeedsInstall && (
         <div className="rounded-2xl border border-[var(--color-veronna-navy)]/20 bg-[var(--color-veronna-navy)]/[0.06] px-4 py-3 text-[12px] leading-relaxed text-[var(--color-atelier-grafite)]/80">
-          No iPhone/iPad, toque em <strong>Compartilhar → Adicionar à Tela de Início</strong> e abra o Atelier pelo ícone para ativar notificações push.
+          No iPhone/iPad, toque em <strong>Compartilhar → Adicionar à Tela de Início</strong> e abra o Atelier pelo ícone instalado para ativar as notificações push.
         </div>
       )}
 
@@ -174,8 +178,8 @@ export function WebPushSettings() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        {supported === false ? (
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
+        {iosNeedsInstall && supported === false ? null : supported === false ? (
           <div className="inline-flex items-center gap-2 text-[12px] text-[var(--color-atelier-grafite)]/60">
             <BellOff size={15} />
             <span>Este navegador não suporta notificações push.</span>
@@ -185,7 +189,7 @@ export function WebPushSettings() {
             type="button"
             disabled={busySubscribe || configured === false || permission === 'denied'}
             onClick={handleEnable}
-            className="h-11 px-5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-bold uppercase tracking-[0.16em] inline-flex items-center gap-2 hover:bg-[var(--color-veronna-royal)] transition disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto min-h-[46px] px-5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-bold uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 hover:bg-[var(--color-veronna-royal)] transition disabled:opacity-50 cursor-pointer"
           >
             {busySubscribe ? <Loader2 size={14} className="animate-spin" /> : <Bell size={14} />}
             <span>
@@ -199,7 +203,7 @@ export function WebPushSettings() {
             type="button"
             disabled={busyTest || configured === false}
             onClick={handleTest}
-            className="h-11 px-5 rounded-full border border-[var(--panel-border)] bg-[var(--color-atelier-grafite)]/[0.04] text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--color-atelier-grafite)] inline-flex items-center gap-2 hover:bg-[var(--color-atelier-grafite)]/[0.08] transition disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto min-h-[46px] px-5 rounded-full border border-[var(--panel-border)] bg-[var(--color-atelier-grafite)]/[0.04] text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--color-atelier-grafite)] inline-flex items-center justify-center gap-2 hover:bg-[var(--color-atelier-grafite)]/[0.08] transition disabled:opacity-50 cursor-pointer"
           >
             {busyTest ? <Loader2 size={14} className="animate-spin" /> : <Send size={13} />}
             <span>Enviar teste</span>

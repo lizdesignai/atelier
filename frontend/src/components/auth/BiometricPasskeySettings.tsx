@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Fingerprint, Loader2, ScanFace, Smartphone, Trash2 } from 'lucide-react';
 import {
   isPlatformBiometricAvailable,
+  isWebAuthnUsable,
   registerBiometricPasskey,
   type RegisteredPasskeyItem,
 } from '@/lib/auth/passkeyClient';
@@ -23,7 +24,9 @@ function formatDatePt(iso: string | null | undefined): string {
 }
 
 export function BiometricPasskeySettings() {
-  const [supported, setSupported] = useState<boolean | null>(null);
+  const [webAuthnUsable, setWebAuthnUsable] = useState<boolean | null>(null);
+  const [platformReady, setPlatformReady] = useState<boolean | null>(null);
+  const [isInsecureHttp, setIsInsecureHttp] = useState(false);
   const [passkeys, setPasskeys] = useState<RegisteredPasskeyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyRegister, setBusyRegister] = useState(false);
@@ -33,13 +36,16 @@ export function BiometricPasskeySettings() {
   const loadPasskeys = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/passkey', { credentials: 'include' });
+      const res = await fetch('/api/auth/passkey', {
+        credentials: 'include',
+        signal: AbortSignal.timeout(10000),
+      });
       const data = await res.json().catch(() => ({}));
       if (res.ok && Array.isArray(data?.passkeys)) {
         setPasskeys(data.passkeys as RegisteredPasskeyItem[]);
       }
-    } catch {
-      // mantém estado atual
+    } catch (err) {
+      console.warn('[BiometricPasskeySettings] Falha ao carregar passkeys:', err);
     } finally {
       setLoading(false);
     }
@@ -47,12 +53,16 @@ export function BiometricPasskeySettings() {
 
   useEffect(() => {
     let active = true;
+    const insecure = typeof window !== 'undefined' && !window.isSecureContext;
+    setIsInsecureHttp(insecure);
+    setWebAuthnUsable(isWebAuthnUsable());
+
     isPlatformBiometricAvailable()
       .then((ok) => {
-        if (active) setSupported(ok);
+        if (active) setPlatformReady(ok);
       })
       .catch(() => {
-        if (active) setSupported(false);
+        if (active) setPlatformReady(false);
       });
     void loadPasskeys();
     return () => {
@@ -84,6 +94,7 @@ export function BiometricPasskeySettings() {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
+        signal: AbortSignal.timeout(10000),
         body: JSON.stringify({ id }),
       });
       if (!res.ok) {
@@ -118,11 +129,21 @@ export function BiometricPasskeySettings() {
         </p>
       )}
 
-      {supported === false && (
+      {isInsecureHttp && (
+        <p className="border-l-2 border-[var(--color-veronna-bordo)]/60 pl-3 py-1 text-[12px] leading-relaxed text-[var(--color-veronna-bordo)]">
+          Conexão não segura (HTTP). No celular, acesse via <strong>HTTPS</strong> (<code>atelier.studioveronna.com.br</code>) para ativar Face ID / Impressão Digital.
+        </p>
+      )}
+
+      {!isInsecureHttp && webAuthnUsable === false && (
         <p className="border-l-2 border-[var(--color-veronna-navy)]/40 pl-3 py-1 text-[12px] leading-relaxed text-[var(--color-atelier-grafite)]/70">
-          Este navegador ou conexão não oferece biometria nativa. No celular, acesse via{' '}
-          <strong>HTTPS</strong> (<code>atelier.studioveronna.com.br</code>) ou em{' '}
-          <code>localhost</code>.
+          Este navegador não oferece suporte a Passkey / biometria nativa. No celular, tente abrir pelo Safari (iOS) ou Chrome (Android) em <strong>HTTPS</strong>.
+        </p>
+      )}
+
+      {webAuthnUsable === true && platformReady === false && (
+        <p className="border-l-2 border-[var(--color-veronna-navy)]/35 pl-3 py-1 text-[11.5px] leading-relaxed text-[var(--color-atelier-grafite)]/65">
+          O navegador não confirmou automaticamente um leitor biométrico local, mas você ainda pode tocar abaixo para tentar cadastrar pelo gerenciador de chaves do sistema.
         </p>
       )}
 
@@ -165,23 +186,23 @@ export function BiometricPasskeySettings() {
         )}
       </div>
 
-      {supported !== false && (
+      {webAuthnUsable !== false && !isInsecureHttp && (
         <button
           type="button"
-          disabled={busyRegister || supported === null}
+          disabled={busyRegister || webAuthnUsable === null}
           onClick={() => void handleRegister()}
-          className="min-h-[46px] px-6 rounded-full bg-[var(--color-veronna-navy)] dark:bg-[var(--tess-accent)] text-[#FAF7F2] dark:text-[var(--tess-on-accent)] text-[12px] font-semibold inline-flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+          className="w-full sm:w-auto min-h-[46px] px-6 rounded-full bg-[var(--color-veronna-navy)] dark:bg-[var(--tess-accent)] text-[#FAF7F2] dark:text-[var(--tess-on-accent)] text-[12px] font-semibold inline-flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-50 cursor-pointer"
         >
           {busyRegister ? (
             <Loader2 size={15} className="animate-spin" />
           ) : (
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 shrink-0">
               <ScanFace size={15} strokeWidth={1.7} />
               <Fingerprint size={15} strokeWidth={1.7} />
             </span>
           )}
-          <span>
-            {busyRegister ? 'Aguardando biometria...' : 'Ativar Face ID / Digital neste dispositivo'}
+          <span className="truncate">
+            {busyRegister ? 'Aguardando biometria...' : 'Ativar Face ID / Digital'}
           </span>
         </button>
       )}

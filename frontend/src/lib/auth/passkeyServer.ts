@@ -64,8 +64,8 @@ export function resolveRpConfig(request: Request): RpConfig {
       if (originUrl.hostname.toLowerCase() === hostname) {
         expectedOrigin = originUrl.origin;
       }
-    } catch {
-      // mantém expectedOrigin derivado do host
+    } catch (err) {
+      console.warn('[passkeyServer] Origin header inválido, mantendo host:', err);
     }
   }
 
@@ -79,19 +79,38 @@ export function resolveRpConfig(request: Request): RpConfig {
 export async function getAuthenticatedSessionUser(): Promise<SessionIdentity | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
-  if (!token) return null;
 
-  try {
-    const payload = await verifyToken(token);
-    if (payload.type !== 'session' || !payload.sub) return null;
-    return {
-      sub: String(payload.sub),
-      email: String(payload.email || ''),
-      role: String(payload.role || 'client'),
-    };
-  } catch {
-    return null;
+  if (token) {
+    try {
+      const payload = await verifyToken(token);
+      if (payload.type === 'session' && payload.sub) {
+        return {
+          sub: String(payload.sub),
+          email: String(payload.email || ''),
+          role: String(payload.role || 'client'),
+        };
+      }
+    } catch (err) {
+      console.warn('[passkeyServer] Cookie atelier_session inválido; tentando sessão Clerk:', err);
+    }
   }
+
+  // Fallback para sessões Clerk ativas sem cookie atelier_session sincronizado
+  try {
+    const { getAppPrincipal } = await import('@/lib/identity/principal');
+    const principal = await getAppPrincipal();
+    if (principal?.profileId) {
+      return {
+        sub: String(principal.profileId),
+        email: String(principal.email || ''),
+        role: String(principal.role || 'client'),
+      };
+    }
+  } catch (err) {
+    console.warn('[passkeyServer] Fallback getAppPrincipal indisponível:', err);
+  }
+
+  return null;
 }
 
 export async function storeChallenge(

@@ -39,10 +39,15 @@ describe('editorialPlanService (Aprovação Interna, Distribuição e Notificaç
         { id: 'plan-1', project_id: 'proj-1', title: 'Pauta Janeiro', created_by: 'creator-1' },
       ])
       .mockResolvedValueOnce([
-        { client_id: 'client-1', project_title: 'Marca A', empresa: 'Marca A', nome: 'Ana' },
+        { client_id: 'client-1', service_type: 'Gestão de Instagram', empresa: 'Marca A', nome: 'Ana' },
       ]);
 
     await submitPlanForClientApproval('plan-1', { id: 'actor-1', role: 'gestor' });
+
+    const executedQueries = mockSql.mock.calls.map(([strings]) =>
+      Array.isArray(strings) ? strings.join(' ') : String(strings)
+    );
+    expect(executedQueries.some((q) => /pr\.title|p\.title\b/.test(q) && /FROM public\.projects/i.test(q))).toBe(false);
 
     expect(mockNotifyUser).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -71,6 +76,7 @@ describe('editorialPlanService (Aprovação Interna, Distribuição e Notificaç
           status: 'awaiting_approval',
           created_by: 'creator-1',
           client_id: 'client-1',
+          service_type: 'Gestão de Instagram',
           empresa: 'Marca A',
         },
       ])
@@ -167,7 +173,7 @@ describe('editorialPlanService (Aprovação Interna, Distribuição e Notificaç
       .mockResolvedValueOnce([
         { id: 'plan-1', project_id: 'proj-1', title: 'Pauta Janeiro', created_by: 'creator-1' },
       ])
-      .mockResolvedValueOnce([{ project_title: 'Marca A', empresa: 'Marca A', nome: 'Ana' }]);
+      .mockResolvedValueOnce([{ service_type: 'Gestão de Instagram', empresa: 'Marca A', nome: 'Ana' }]);
 
     await requestPlanAdjustment(
       'plan-1',

@@ -186,7 +186,7 @@ export async function submitPlanForClientApproval(
   if (!plan) throw new Error('Planejamento não encontrado.');
 
   const [proj] = await sql`
-    SELECT p.client_id, p.title AS project_title, pr.empresa, pr.nome
+    SELECT p.client_id, p.service_type, pr.empresa, pr.nome
       FROM public.projects p
       LEFT JOIN public.profiles pr ON pr.id = p.client_id
      WHERE p.id = ${plan.project_id}::uuid
@@ -199,7 +199,7 @@ export async function submitPlanForClientApproval(
       projectId: String(plan.project_id),
       planTitle: String(plan.title),
       clientId: proj?.client_id ? String(proj.client_id) : null,
-      projectTitle: String(proj?.empresa || proj?.nome || proj?.project_title || 'Gestão de Marca'),
+      projectTitle: String(proj?.empresa || proj?.nome || proj?.service_type || 'Gestão de Marca'),
       createdBy: plan.created_by ? String(plan.created_by) : null,
     },
     actor?.id || null,
@@ -221,7 +221,7 @@ export async function approvePlanAndGenerateDemands(
   await ensurePresencaSchema(sql);
 
   const [plan] = await sql`
-    SELECT p.*, pr.client_id, pr.title AS project_title, pf.empresa, pf.nome AS client_nome
+    SELECT p.*, pr.client_id, pr.service_type, pf.empresa, pf.nome AS client_nome
     FROM public.ig_editorial_plans p
     JOIN public.projects pr ON pr.id = p.project_id
     LEFT JOIN public.profiles pf ON pf.id = pr.client_id
@@ -356,7 +356,7 @@ export async function approvePlanAndGenerateDemands(
       projectId: String(plan.project_id),
       planTitle: String(plan.title),
       clientId: plan.client_id ? String(plan.client_id) : null,
-      projectTitle: String(plan.empresa || plan.client_nome || plan.project_title || 'Gestão de Marca'),
+      projectTitle: String(plan.empresa || plan.client_nome || plan.service_type || 'Gestão de Marca'),
       createdBy: plan.created_by ? String(plan.created_by) : null,
     },
     actorId: actor.id,
@@ -390,7 +390,7 @@ export async function requestPlanAdjustment(
   if (!plan) throw new Error('Planejamento não encontrado.');
 
   const [proj] = await sql`
-    SELECT p.title AS project_title, pf.empresa, pf.nome
+    SELECT p.service_type, pf.empresa, pf.nome
       FROM public.projects p
       LEFT JOIN public.profiles pf ON pf.id = p.client_id
      WHERE p.id = ${plan.project_id}::uuid
@@ -402,7 +402,7 @@ export async function requestPlanAdjustment(
       planId: String(plan.id),
       projectId: String(plan.project_id),
       planTitle: String(plan.title),
-      projectTitle: String(proj?.empresa || proj?.nome || proj?.project_title || 'Gestão de Marca'),
+      projectTitle: String(proj?.empresa || proj?.nome || proj?.service_type || 'Gestão de Marca'),
       createdBy: plan.created_by ? String(plan.created_by) : null,
     },
     actorId: actor.id,

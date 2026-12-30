@@ -17,9 +17,13 @@ export interface RegisteredPasskeyItem {
   created_at: string;
 }
 
+export function isWebAuthnUsable(): boolean {
+  if (typeof window === 'undefined') return false;
+  return Boolean(window.isSecureContext && browserSupportsWebAuthn());
+}
+
 export async function isPlatformBiometricAvailable(): Promise<boolean> {
-  if (typeof window === 'undefined' || !window.isSecureContext) return false;
-  if (!browserSupportsWebAuthn()) return false;
+  if (!isWebAuthnUsable()) return false;
   try {
     if (
       typeof PublicKeyCredential !== 'undefined' &&
@@ -28,7 +32,8 @@ export async function isPlatformBiometricAvailable(): Promise<boolean> {
       return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
     }
     return false;
-  } catch {
+  } catch (err) {
+    console.warn('[passkeyClient] Falha ao consultar autenticador de plataforma:', err);
     return false;
   }
 }

@@ -9,6 +9,11 @@ export interface PushSubscriptionItem {
   last_used_at: string | null;
 }
 
+export interface SubscribeDeviceOptions {
+  deviceLabel?: string;
+  publicKey?: string | null;
+}
+
 export function isWebPushSupported(): boolean {
   if (typeof window === 'undefined') return false;
   return (
@@ -24,7 +29,7 @@ export function isIosStandaloneNeeded(): boolean {
   const isIos = /iPad|iPhone|iPod/.test(ua);
   const isStandalone =
     window.matchMedia?.('(display-mode: standalone)').matches ||
-    (window.navigator as any).standalone === true;
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
   return isIos && !isStandalone;
 }
 
@@ -50,29 +55,42 @@ export function detectDeviceLabel(): string {
   return 'Navegador Web';
 }
 
+async function resolveAtelierRegistration(): Promise<ServiceWorkerRegistration | undefined> {
+  if (!('serviceWorker' in navigator)) return undefined;
+  return (
+    (await navigator.serviceWorker.getRegistration('/')) ||
+    (await navigator.serviceWorker.getRegistration('/sw.js')) ||
+    (await navigator.serviceWorker.getRegistration())
+  );
+}
+
 export async function getCurrentEndpoint(): Promise<string | null> {
   if (!isWebPushSupported()) return null;
-  const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+  const registration = await resolveAtelierRegistration();
   if (!registration) return null;
   const existing = await registration.pushManager.getSubscription();
   return existing?.endpoint || null;
 }
 
 export async function subscribeCurrentDevice(
-  deviceLabel?: string
+  deviceLabelOrOptions?: string | SubscribeDeviceOptions
 ): Promise<PushSubscriptionItem> {
   if (!isWebPushSupported()) {
+    if (isIosStandaloneNeeded()) {
+      throw new Error(
+        'No iPhone/iPad, adicione o Atelier à Tela de Início (Compartilhar → Adicionar à Tela de Início) e abra pelo ícone.'
+      );
+    }
     throw new Error('Este navegador não suporta notificações push.');
   }
 
-  const configRes = await fetch('/api/push/config', { credentials: 'include' });
-  const config = await configRes.json().catch(() => ({}));
-  if (!configRes.ok || !config?.configured || !config?.publicKey) {
-    throw new Error(
-      'Notificações push ainda não foram configuradas no servidor (chaves VAPID ausentes).'
-    );
-  }
+  const options: SubscribeDeviceOptions =
+    typeof deviceLabelOrOptions === 'string'
+      ? { deviceLabel: deviceLabelOrOptions }
+      : deviceLabelOrOptions || {};
 
+  // CRÍTICO (iOS/Safari): solicitar permissão IMEDIATAMENTE dentro do gesto do usuário,
+  // antes de qualquer await de rede ou registro do Service Worker.
   const permission =
     Notification.permission === 'granted'
       ? 'granted'
@@ -84,11 +102,26 @@ export async function subscribeCurrentDevice(
     );
   }
 
+  let publicKey = options.publicKey?.trim() || null;
+  if (!publicKey) {
+    const configRes = await fetch('/api/push/config', {
+      credentials: 'include',
+      signal: AbortSignal.timeout(10000),
+    });
+    const config = await configRes.json().catch(() => ({}));
+    if (!configRes.ok || !config?.configured || !config?.publicKey) {
+      throw new Error(
+        'Notificações push ainda não foram configuradas no servidor (chaves VAPID ausentes).'
+      );
+    }
+    publicKey = String(config.publicKey).trim();
+  }
+
   const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
   await navigator.serviceWorker.ready;
 
   const existing = await registration.pushManager.getSubscription();
-  const appServerKey = urlBase64ToUint8Array(config.publicKey);
+  const appServerKey = urlBase64ToUint8Array(publicKey);
   const subscription =
     existing ||
     (await registration.pushManager.subscribe({
@@ -101,10 +134,11 @@ export async function subscribeCurrentDevice(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
+    signal: AbortSignal.timeout(15000),
     body: JSON.stringify({
       endpoint: json.endpoint,
       keys: json.keys,
-      deviceLabel: deviceLabel || detectDeviceLabel(),
+      deviceLabel: options.deviceLabel || detectDeviceLabel(),
     }),
   });
   const body = await res.json().catch(() => ({}));
@@ -119,10 +153,12 @@ export async function unsubscribeCurrentDevice(endpoint?: string): Promise<void>
   if (!targetEndpoint) return;
 
   if (isWebPushSupported()) {
-    const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+    const registration = await resolveAtelierRegistration();
     const existing = await registration?.pushManager.getSubscription();
     if (existing && existing.endpoint === targetEndpoint) {
-      await existing.unsubscribe().catch(() => {});
+      await existing.unsubscribe().catch((err) => {
+        console.warn('[WebPush] Falha ao desinscrever pushManager:', err);
+      });
     }
   }
 
@@ -130,6 +166,7 @@ export async function unsubscribeCurrentDevice(endpoint?: string): Promise<void>
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
+    signal: AbortSignal.timeout(10000),
     body: JSON.stringify({ endpoint: targetEndpoint }),
   });
 }

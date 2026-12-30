@@ -51,9 +51,8 @@ export async function POST(request: Request) {
       })),
       authenticatorSelection: {
         authenticatorAttachment: 'platform',
-        residentKey: 'required',
-        requireResidentKey: true,
-        userVerification: 'required',
+        residentKey: 'preferred',
+        userVerification: 'preferred',
       },
     });
 
