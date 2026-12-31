@@ -21,6 +21,7 @@ import {
 import type { ClientPortfolioRow, CrmTag } from "@/lib/clients/types";
 import { ClientAvatar } from "./ClientAvatar";
 import { ClientHealthBadge, ClientTagBadge } from "./ClientTagBadge";
+import { ClientPortfolioMobileList } from "./mobile/ClientPortfolioMobileList";
 
 export type ClientSortKey = "name" | "health" | "revenue" | "hours" | "ehr";
 export type SortDirection = "asc" | "desc";
@@ -99,11 +100,33 @@ export function ClientPortfolioTable({
 }) {
   const [openPickerClientId, setOpenPickerClientId] = useState<string | null>(null);
 
+  const mobileList = (
+    <div className="md:hidden">
+      <ClientPortfolioMobileList
+        clients={clients}
+        legacySpecialRows={legacySpecialRows}
+        viewMode={viewMode}
+        onFilterByTag={onFilterByTag}
+        onToggleClientTag={onToggleClientTag}
+        onOpenSettings={onOpenSettings}
+        onOpenTrello={onOpenTrello}
+        onGenerateAccess={onGenerateAccess}
+        onCreateFromBriefing={onCreateFromBriefing}
+        onEditProject={onEditProject}
+        onContractAction={onContractAction}
+        onConvertLead={onConvertLead}
+        onStartLeadProject={onStartLeadProject}
+      />
+    </div>
+  );
+
   if (viewMode !== "clients") {
     return (
-      <div className="flex-1 min-h-0 rounded-2xl bg-white/75 backdrop-blur-xs border border-black/[0.06] overflow-y-auto custom-scrollbar shadow-2xs">
+      <>
+        {mobileList}
+        <div className="hidden md:block flex-1 min-h-0 rounded-2xl bg-[var(--panel-bg)] backdrop-blur-xs border border-[var(--panel-border)] overflow-y-auto custom-scrollbar shadow-2xs">
         <table className="w-full text-left text-xs">
-          <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur-md border-b border-black/[0.06] text-[10px] uppercase tracking-wider text-gray-500">
+          <thead className="sticky top-0 z-10 bg-[var(--color-atelier-creme)]/95 backdrop-blur-md border-b border-[var(--panel-border)] text-[10px] uppercase tracking-wider text-[var(--color-atelier-grafite)]/60">
             <tr>
               <th className="py-2.5 px-4">{viewMode === "agencies" ? "Agência Parceira" : "Contato"}</th>
               <th className="py-2.5 px-4">Serviço</th>
@@ -121,7 +144,7 @@ export function ClientPortfolioTable({
               </tr>
             ) : (
               legacySpecialRows.map((row) => (
-                <tr key={row.id} className="hover:bg-white/90 transition">
+                <tr key={row.id} className="hover:bg-[var(--color-atelier-creme)]/60 dark:hover:bg-white/[0.04] transition">
                   <td className="py-2.5 px-4 font-semibold text-[var(--color-veronna-navy)]">
                     <div className="flex items-center gap-2.5">
                       <ClientAvatar name={row.profiles?.empresa || row.profiles?.nome || "Contato"} size="sm" />
@@ -190,13 +213,16 @@ export function ClientPortfolioTable({
           </tbody>
         </table>
       </div>
+      </>
     );
   }
 
   return (
-    <div className="flex-1 min-h-0 rounded-2xl bg-white/75 backdrop-blur-xs border border-black/[0.06] overflow-y-auto custom-scrollbar shadow-2xs">
+    <>
+      {mobileList}
+      <div className="hidden md:block flex-1 min-h-0 rounded-2xl bg-[var(--panel-bg)] backdrop-blur-xs border border-[var(--panel-border)] overflow-y-auto custom-scrollbar shadow-2xs">
       <table className="w-full text-left text-xs">
-        <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur-md border-b border-black/[0.06] text-[10px]">
+        <thead className="sticky top-0 z-10 bg-[var(--color-atelier-creme)]/95 backdrop-blur-md border-b border-[var(--panel-border)] text-[10px]">
           <tr>
             <th className="py-2.5 px-4">
               <SortHeader label="Cliente" sortKey="name" activeKey={sortKey} direction={sortDirection} onSort={onSort} />
@@ -232,7 +258,7 @@ export function ClientPortfolioTable({
               const availableTags = allTags.filter((t) => !assignedIds.has(t.id));
 
               return (
-                <tr key={c.clientId} className="hover:bg-white/90 transition">
+                <tr key={c.clientId} className="hover:bg-[var(--color-atelier-creme)]/60 dark:hover:bg-white/[0.04] transition">
                   <td className="py-2.5 px-4">
                     <div className="flex items-start gap-3">
                       <ClientAvatar name={displayName} avatarUrl={c.avatarUrl} size="md" />
@@ -280,9 +306,9 @@ export function ClientPortfolioTable({
                                 <span>Tag</span>
                               </button>
                               {isPickerOpen && (
-                                <div className="absolute left-0 top-full mt-1 z-30 w-48 rounded-xl bg-white border border-black/10 shadow-lg p-1.5 flex flex-col gap-1">
+                                <div className="absolute left-0 top-full mt-1 z-30 w-48 rounded-xl bg-[var(--panel-bg)] border border-[var(--panel-border)] shadow-lg p-1.5 flex flex-col gap-1 backdrop-blur-md">
                                   {availableTags.length === 0 ? (
-                                    <span className="text-[10px] text-gray-400 px-2 py-1">Todas atribuídas</span>
+                                    <span className="text-[10px] text-[var(--color-atelier-grafite)]/50 px-2 py-1">Todas atribuídas</span>
                                   ) : (
                                     availableTags.map((t) => (
                                       <button
@@ -292,10 +318,10 @@ export function ClientPortfolioTable({
                                           onToggleClientTag(c, t.id);
                                           setOpenPickerClientId(null);
                                         }}
-                                        className="w-full text-left px-2 py-1 rounded-lg hover:bg-[#FAF7F2] flex items-center gap-1.5 text-[11px]"
+                                        className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--color-atelier-creme)]/80 dark:hover:bg-white/[0.08] flex items-center gap-1.5 text-[11px]"
                                       >
                                         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: t.color }} />
-                                        <span className="truncate font-medium text-gray-700">{t.name}</span>
+                                        <span className="truncate font-medium text-[var(--color-atelier-grafite)]">{t.name}</span>
                                       </button>
                                     ))
                                   )}
@@ -397,5 +423,6 @@ export function ClientPortfolioTable({
         </tbody>
       </table>
     </div>
+    </>
   );
 }

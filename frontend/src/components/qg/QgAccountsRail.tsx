@@ -82,7 +82,7 @@ export function QgAccountsRail({
               value={searchTerm}
               onChange={e => onChangeSearch(e.target.value)}
               placeholder="Buscar nome, marca, @..."
-              className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-white/70 dark:bg-white/[0.06] border border-[var(--color-atelier-grafite)]/10 text-xs text-[var(--color-atelier-grafite)] outline-none focus:border-[var(--color-atelier-terracota)]/50"
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.06] border border-[var(--panel-border)] text-base sm:text-xs text-[var(--color-atelier-grafite)] outline-none focus:border-[var(--color-atelier-terracota)]/50"
             />
             {searchTerm && (
               <button
@@ -98,7 +98,7 @@ export function QgAccountsRail({
           <select
             value={serviceFilter}
             onChange={e => onChangeServiceFilter(e.target.value as QgServiceFilter)}
-            className="px-2 py-1.5 rounded-xl bg-white/70 dark:bg-white/[0.06] border border-[var(--color-atelier-grafite)]/10 text-[10.5px] font-semibold text-[var(--color-atelier-grafite)] outline-none"
+            className="px-2 py-1.5 rounded-xl bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.06] border border-[var(--panel-border)] text-base sm:text-[10.5px] font-semibold text-[var(--color-atelier-grafite)] outline-none"
           >
             <option value="all">Todos</option>
             <option value="idv">IDV</option>
@@ -107,7 +107,7 @@ export function QgAccountsRail({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-[var(--color-atelier-grafite)]/[0.06]">
+      <div className="lg:flex-1 lg:overflow-y-auto custom-scrollbar divide-y divide-[var(--color-atelier-grafite)]/[0.06]">
         {accounts.length === 0 ? (
           <div className="p-6 text-center text-xs italic text-[var(--color-atelier-grafite)]/55">
             Nenhum contato neste filtro.

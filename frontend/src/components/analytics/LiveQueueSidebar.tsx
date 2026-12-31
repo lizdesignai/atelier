@@ -129,7 +129,7 @@ export const LiveQueueSidebar: React.FC<LiveQueueSidebarProps> = ({
 
         <div className="relative flex items-center">
           <Search className="w-3.5 h-3.5 text-[var(--color-atelier-grafite)]/45 absolute left-3 pointer-events-none" />
-          <input type="text" value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar demanda, cliente ou dono..." className="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs bg-white/70 dark:bg-white/[0.06] [.theme-veronna_&]:bg-white/[0.07] border border-[var(--color-atelier-grafite)]/10 text-[var(--color-atelier-grafite)] placeholder:text-[var(--color-atelier-grafite)]/40 outline-none focus:border-[var(--color-atelier-terracota)]/40" />
+          <input type="text" value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar demanda, cliente ou dono..." className="w-full pl-8 pr-7 py-1.5 rounded-xl text-base sm:text-xs bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.06] border border-[var(--panel-border)] text-[var(--color-atelier-grafite)] placeholder:text-[var(--color-atelier-grafite)]/40 outline-none focus:border-[var(--color-atelier-terracota)]/40" />
           {query && <button type="button" onClick={() => setQuery('')} className="absolute right-2.5 text-[var(--color-atelier-grafite)]/45"><X className="w-3 h-3" /></button>}
         </div>
 
@@ -188,7 +188,7 @@ export const LiveQueueSidebar: React.FC<LiveQueueSidebarProps> = ({
       </div>
 
       {/* Cards Editoriais da Fila Global */}
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2">
+      <div className="p-2.5 space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar">
         {openItems.length === 0 ? (
           <p className="text-xs italic text-[var(--color-atelier-grafite)]/50 text-center py-10">
             Nenhuma demanda corresponde a este filtro.

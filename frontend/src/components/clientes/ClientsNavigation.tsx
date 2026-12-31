@@ -30,8 +30,8 @@ export function ClientsNavigation() {
     pathname === "/admin/clientes" || pathname.startsWith("/admin/clientes/rentabilidade");
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-      <nav className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+      <nav className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap max-w-full pb-0.5 sm:pb-0">
         {CLIENTS_NAV_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive =
@@ -43,10 +43,10 @@ export function ClientsNavigation() {
             <Link
               key={tab.href}
               href={tab.href}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+              className={`shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
                 isActive
-                  ? "bg-[var(--color-veronna-navy)] text-white shadow-2xs"
-                  : "bg-white/60 text-[var(--color-atelier-grafite)]/75 hover:bg-white hover:text-[var(--color-veronna-navy)] border border-black/[0.06]"
+                  ? "bg-[var(--tess-accent)] text-[var(--tess-on-accent)] shadow-2xs"
+                  : "bg-[var(--panel-bg)] text-[var(--color-atelier-grafite)]/75 hover:text-[var(--color-atelier-grafite)] border border-[var(--panel-border)]"
               }`}
             >
               <Icon size={13} />
@@ -57,19 +57,19 @@ export function ClientsNavigation() {
       </nav>
 
       {showPeriod && (
-        <div className="relative flex items-center gap-1.5">
+        <div className="relative flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
             onClick={() => setPeriodOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/75 hover:bg-white border border-black/[0.08] text-xs font-semibold text-[var(--color-veronna-navy)] transition shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--panel-bg)] border border-[var(--panel-border)] text-xs font-semibold text-[var(--color-atelier-grafite)] transition shadow-2xs cursor-pointer"
           >
-            <Calendar size={12} className="text-[var(--color-veronna-bordo)]" />
+            <Calendar size={12} className="text-[var(--tess-bordo)]" />
             <span>{PERIOD_LABELS[period]}</span>
             <ChevronDown size={12} className={`transition-transform ${periodOpen ? "rotate-180" : ""}`} />
           </button>
 
           {periodOpen && (
-            <div className="inline-flex items-center gap-1 bg-white/95 backdrop-blur-md p-1 rounded-xl border border-black/[0.08] shadow-sm">
+            <div className="inline-flex items-center gap-1 bg-[var(--panel-bg)] backdrop-blur-md p-1 rounded-full border border-[var(--panel-border)] shadow-sm overflow-x-auto no-scrollbar">
               {(Object.entries(PERIOD_LABELS) as [CrmPeriod, string][]).map(([k, lbl]) => (
                 <button
                   key={k}
@@ -78,10 +78,10 @@ export function ClientsNavigation() {
                     setPeriod(k);
                     setPeriodOpen(false);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
                     period === k
-                      ? "bg-[var(--color-veronna-navy)] text-white"
-                      : "text-gray-600 hover:text-[var(--color-veronna-navy)]"
+                      ? "bg-[var(--tess-accent)] text-[var(--tess-on-accent)]"
+                      : "text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]"
                   }`}
                 >
                   {lbl}

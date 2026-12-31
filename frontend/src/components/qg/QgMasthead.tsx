@@ -33,18 +33,15 @@ export function QgMasthead({
 }: QgMastheadProps) {
   return (
     <header className="shrink-0 space-y-2.5">
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3">
-        <div>
-          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-atelier-terracota)] block">
-            Studio Veronna · Mesa Comercial
-          </span>
-          <h1 className="font-elegant text-3xl sm:text-[2.35rem] text-[var(--color-atelier-grafite)] tracking-tight leading-none mt-1">
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-2.5 sm:gap-3">
+        <div className="pr-12 xl:pr-0">
+          <h1 className="font-elegant text-2xl sm:text-[2.35rem] text-[var(--color-atelier-grafite)] tracking-tight leading-none">
             QG da <span className="text-[var(--color-veronna-bordo)] italic">Liziane.</span>
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 p-1 rounded-full bg-[var(--panel-bg)] backdrop-blur-xl border border-[var(--panel-border)]">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar flex-nowrap max-w-full pb-0.5 xl:pb-0">
+          <div className="shrink-0 flex items-center gap-1 p-1 rounded-full bg-[var(--panel-bg)] backdrop-blur-xl border border-[var(--panel-border)]">
             {VIEWS.map(v => {
               const active = activeView === v.id;
               const badge =
@@ -58,7 +55,7 @@ export function QgMasthead({
                   key={v.id}
                   type="button"
                   onClick={() => onChangeView(v.id)}
-                  className={`relative px-3 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition z-10 cursor-pointer ${
+                  className={`shrink-0 whitespace-nowrap relative px-3 py-1.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition z-10 cursor-pointer ${
                     active ? 'text-[#FAF7F2]' : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
                   }`}
                 >
@@ -85,12 +82,14 @@ export function QgMasthead({
             })}
           </div>
 
-          <QgFormsLinksMenu />
+          <div className="shrink-0">
+            <QgFormsLinksMenu />
+          </div>
 
           <button
             type="button"
             onClick={onOpenNewMeeting}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] hover:opacity-90 transition text-xs font-semibold cursor-pointer"
+            className="shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] hover:opacity-90 transition text-xs font-semibold cursor-pointer"
           >
             <Calendar size={12} />
             <span>Reunião</span>
@@ -101,7 +100,8 @@ export function QgMasthead({
             onClick={onRefresh}
             disabled={isLoading}
             title="Atualizar dados"
-            className="w-8 h-8 flex items-center justify-center rounded-full border border-[var(--panel-border)] bg-[var(--panel-bg)] text-[var(--color-atelier-grafite)] hover:border-[var(--color-atelier-terracota)]/50 transition cursor-pointer"
+            aria-label="Atualizar dados"
+            className="shrink-0 w-8 h-8 flex items-center justify-center rounded-full border border-[var(--panel-border)] bg-[var(--panel-bg)] text-[var(--color-atelier-grafite)] hover:border-[var(--color-atelier-terracota)]/50 transition cursor-pointer"
           >
             <RefreshCw size={13} className={isLoading ? 'animate-spin text-[var(--color-atelier-terracota)]' : ''} />
           </button>
@@ -170,7 +170,7 @@ function TelemetryPill({
         <span className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--color-atelier-terracota)]">
           {label}
         </span>
-        <span className="text-[11px] text-[var(--color-atelier-grafite)]/60">{sub}</span>
+        <span className="hidden sm:inline text-[11px] text-[var(--color-atelier-grafite)]/60">{sub}</span>
       </span>
     </button>
   );

@@ -10,21 +10,18 @@ export const metadata = {
 export default function ClientsLayout({ children }: { children: ReactNode }) {
   return (
     <ClientsPeriodProvider>
-      <div className="flex flex-col gap-2.5 w-full max-w-[1600px] mx-auto h-full min-h-0 overflow-hidden px-1 md:px-2 pb-1">
-        <div className="flex flex-col gap-2 pb-2 border-b border-black/[0.06] shrink-0">
-          <div className="flex items-baseline gap-2.5">
-            <span className="text-[10px] text-[var(--color-veronna-bordo)] tracking-widest uppercase font-bold">
-              Clientes
-            </span>
-            <h1 className="font-elegant text-2xl text-[var(--color-veronna-navy)] tracking-tight font-medium leading-none">
-              Carteira &amp; Contas
+      <div className="flex flex-col gap-2.5 w-full max-w-[1600px] mx-auto min-h-full lg:h-full lg:min-h-0 overflow-y-auto lg:overflow-hidden px-2 md:px-2 pb-24 lg:pb-1">
+        <div className="flex flex-col gap-2 pb-2 border-b border-[var(--color-atelier-grafite)]/10 shrink-0">
+          <div className="flex items-baseline gap-2.5 pr-12 sm:pr-0">
+            <h1 className="font-elegant text-2xl sm:text-[1.85rem] text-[var(--color-atelier-grafite)] tracking-tight font-medium leading-none">
+              Carteira &amp; <span className="italic text-[var(--tess-accent-text)]">Contas.</span>
             </h1>
           </div>
 
           <ClientsNavigation />
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden w-full">{children}</div>
+        <div className="flex-1 lg:min-h-0 flex flex-col lg:overflow-hidden w-full">{children}</div>
       </div>
     </ClientsPeriodProvider>
   );

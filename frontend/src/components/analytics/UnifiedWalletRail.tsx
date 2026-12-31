@@ -90,7 +90,7 @@ export const UnifiedWalletRail: React.FC<UnifiedWalletRailProps> = ({
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Filtrar carteira..."
-            className="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs bg-white/70 dark:bg-white/[0.06] [.theme-veronna_&]:bg-white/[0.07] border border-[var(--color-atelier-grafite)]/10 text-[var(--color-atelier-grafite)] placeholder:text-[var(--color-atelier-grafite)]/40 outline-none focus:border-[var(--color-atelier-terracota)]/40"
+            className="w-full pl-8 pr-7 py-1.5 rounded-xl text-base sm:text-xs bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.06] border border-[var(--panel-border)] text-[var(--color-atelier-grafite)] placeholder:text-[var(--color-atelier-grafite)]/40 outline-none focus:border-[var(--color-atelier-terracota)]/40"
           />
           {query && (
             <button type="button" onClick={() => setQuery('')} className="absolute right-2.5 text-[var(--color-atelier-grafite)]/45">
@@ -100,7 +100,7 @@ export const UnifiedWalletRail: React.FC<UnifiedWalletRailProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-2 space-y-1.5">
+      <div className="p-2 space-y-1.5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar">
         {filtered.length === 0 ? (
           <p className="text-xs italic text-[var(--color-atelier-grafite)]/50 text-center py-8">
             Nenhuma conta encontrada.

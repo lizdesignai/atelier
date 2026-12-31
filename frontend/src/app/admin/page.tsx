@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { AtelierEditorialLoader } from '@/components/shared/AtelierEditorialLoader';
 import { AccessCredentialsModal } from '@/components/clientes/AccessCredentialsModal';
 import { NewProjectModal } from '@/components/clientes/NewProjectModal';
 import { QgAccountsRail } from '@/components/qg/QgAccountsRail';
@@ -30,7 +30,7 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-76px)] max-w-[1540px] mx-auto px-3 sm:px-6 pt-3 pb-4 gap-3 overflow-hidden">
+    <div className="flex flex-col min-h-full lg:h-[calc(100vh-76px)] max-w-[1540px] mx-auto px-2.5 sm:px-6 pt-2 sm:pt-3 pb-24 lg:pb-4 gap-3 overflow-y-auto lg:overflow-hidden">
       <QgMasthead
         summary={qg.summary}
         activeView={qg.activeView}
@@ -46,72 +46,48 @@ export default function AdminDashboard() {
       />
 
       {qg.isLoading ? (
-        <div className="flex-1 flex items-center justify-center rounded-[1.75rem] bg-[var(--panel-bg)] border border-[var(--panel-border)]">
-          <Loader2 size={26} className="animate-spin text-[var(--color-atelier-terracota)]" />
-        </div>
+        <AtelierEditorialLoader fullHeight />
       ) : qg.activeView === 'mesa' ? (
-        <>
-          <div className="flex lg:hidden items-center gap-1 p-1 rounded-2xl bg-[var(--panel-bg)] border border-[var(--panel-border)] shrink-0">
-            <button
-              type="button"
-              onClick={() => setMobilePane('rail')}
-              className={`flex-1 py-1.5 rounded-xl text-[11px] font-semibold ${
-                mobilePane === 'rail' ? 'bg-[var(--color-veronna-navy)] text-[#FAF7F2]' : 'text-[var(--color-atelier-grafite)]/70'
-              }`}
-            >
-              Carteira ({qg.railAccounts.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobilePane('dossier')}
-              className={`flex-1 py-1.5 rounded-xl text-[11px] font-semibold truncate ${
-                mobilePane === 'dossier' ? 'bg-[var(--color-veronna-navy)] text-[#FAF7F2]' : 'text-[var(--color-atelier-grafite)]/70'
-              }`}
-            >
-              {qg.selectedAccount?.nome || 'Dossiê'}
-            </button>
+        <div className="flex-1 lg:min-h-0 flex gap-3 lg:overflow-hidden">
+          <div className={`${mobilePane === 'rail' ? 'flex w-full' : 'hidden'} lg:flex lg:w-auto lg:min-h-0`}>
+            <QgAccountsRail
+              accounts={qg.railAccounts}
+              totalCount={qg.accounts.length}
+              selectedKey={qg.selectedAccount?.key || ''}
+              railFilter={qg.railFilter}
+              serviceFilter={qg.serviceFilter}
+              searchTerm={qg.searchTerm}
+              onSelectAccount={acc => {
+                qg.selectAccount(acc);
+                setMobilePane('dossier');
+              }}
+              onChangeRailFilter={qg.setRailFilter}
+              onChangeServiceFilter={qg.setServiceFilter}
+              onChangeSearch={qg.setSearchTerm}
+            />
           </div>
 
-          <div className="flex-1 min-h-0 flex gap-3 overflow-hidden">
-            <div className={`${mobilePane === 'rail' ? 'flex w-full' : 'hidden'} lg:flex lg:w-auto min-h-0`}>
-              <QgAccountsRail
-                accounts={qg.railAccounts}
-                totalCount={qg.accounts.length}
-                selectedKey={qg.selectedAccount?.key || ''}
-                railFilter={qg.railFilter}
-                serviceFilter={qg.serviceFilter}
-                searchTerm={qg.searchTerm}
-                onSelectAccount={acc => {
-                  qg.selectAccount(acc);
-                  setMobilePane('dossier');
-                }}
-                onChangeRailFilter={qg.setRailFilter}
-                onChangeServiceFilter={qg.setServiceFilter}
-                onChangeSearch={qg.setSearchTerm}
-              />
-            </div>
-
-            <div className={`${mobilePane === 'dossier' ? 'flex' : 'hidden'} lg:flex flex-1 min-w-0 min-h-0`}>
-              <QgDossierPane
-                account={qg.selectedAccount}
-                selectedTouchpointId={qg.selectedTouchpointId}
-                team={qg.bridge.team}
-                viewerId={qg.bridge.viewer?.id}
-                isMutating={qg.isMutating}
-                isGeneratingPDF={qg.isGeneratingPDF}
-                onSelectTouchpoint={qg.setSelectedTouchpointId}
-                onCreateProject={qg.openCreateProjectForAccount}
-                onOpenMeeting={acc => qg.openMeetingModal(acc)}
-                onCreateTask={qg.createFollowupTask}
-                onDownloadFormularioPdf={qg.downloadFormularioPdf}
-                onDownloadBriefingPdf={qg.downloadBriefingPdf}
-                onDownloadMapaPdf={qg.downloadMapaPdf}
-              />
-            </div>
+          <div className={`${mobilePane === 'dossier' ? 'flex' : 'hidden'} lg:flex flex-1 min-w-0 lg:min-h-0`}>
+            <QgDossierPane
+              account={qg.selectedAccount}
+              selectedTouchpointId={qg.selectedTouchpointId}
+              team={qg.bridge.team}
+              viewerId={qg.bridge.viewer?.id}
+              isMutating={qg.isMutating}
+              isGeneratingPDF={qg.isGeneratingPDF}
+              onSelectTouchpoint={qg.setSelectedTouchpointId}
+              onCreateProject={qg.openCreateProjectForAccount}
+              onOpenMeeting={acc => qg.openMeetingModal(acc)}
+              onCreateTask={qg.createFollowupTask}
+              onDownloadFormularioPdf={qg.downloadFormularioPdf}
+              onDownloadBriefingPdf={qg.downloadBriefingPdf}
+              onDownloadMapaPdf={qg.downloadMapaPdf}
+              onBackToRail={() => setMobilePane('rail')}
+            />
           </div>
-        </>
+        </div>
       ) : (
-        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1">
+        <div className="flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar pr-1">
           {qg.activeView === 'agenda' && (
             <QgAgendaFollowupsView
               bridge={qg.bridge}

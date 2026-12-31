@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowLeft,
   ArrowUpRight,
   Calendar,
   CheckCircle2,
@@ -33,6 +34,7 @@ interface QgDossierPaneProps {
   onDownloadFormularioPdf: (form: any) => void;
   onDownloadBriefingPdf: (brief: any) => void;
   onDownloadMapaPdf: (mapa: any) => void;
+  onBackToRail?: () => void;
 }
 
 export function QgDossierPane({
@@ -49,6 +51,7 @@ export function QgDossierPane({
   onDownloadFormularioPdf,
   onDownloadBriefingPdf,
   onDownloadMapaPdf,
+  onBackToRail,
 }: QgDossierPaneProps) {
   const [showTaskComposer, setShowTaskComposer] = useState(false);
 
@@ -73,9 +76,19 @@ export function QgDossierPane({
   };
 
   return (
-    <section className="flex-1 min-w-0 min-h-0 flex flex-col rounded-[1.75rem] bg-[var(--panel-bg)] backdrop-blur-2xl border border-[var(--panel-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_38px_-16px_rgba(13,29,48,0.12)] overflow-hidden">
+    <section className="flex-1 min-w-0 lg:min-h-0 flex flex-col rounded-[1.75rem] bg-[var(--panel-bg)] backdrop-blur-2xl border border-[var(--panel-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_38px_-16px_rgba(13,29,48,0.12)] overflow-hidden">
       <div className="shrink-0 p-4 sm:p-5 border-b border-[var(--color-atelier-grafite)]/10 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        {onBackToRail && (
+          <button
+            type="button"
+            onClick={onBackToRail}
+            className="lg:hidden inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--tess-accent-text)] cursor-pointer"
+          >
+            <ArrowLeft size={14} />
+            <span>Carteira comercial</span>
+          </button>
+        )}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-3">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="w-11 h-11 rounded-2xl bg-[var(--color-veronna-navy)] text-[#FAF7F2] flex items-center justify-center font-elegant text-2xl shrink-0">
               {account.nome.charAt(0).toUpperCase()}
@@ -117,11 +130,11 @@ export function QgDossierPane({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap max-w-full pb-0.5 sm:pb-0">
             <button
               type="button"
               onClick={() => onCreateProject(account)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90 transition cursor-pointer"
+              className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90 transition cursor-pointer"
             >
               <FolderPlus size={12} />
               <span>{account.activeProjects.length > 0 && !account.missingBriefingService ? 'Novo Projeto' : 'Criar Projeto'}</span>
@@ -130,10 +143,10 @@ export function QgDossierPane({
             <button
               type="button"
               onClick={() => setShowTaskComposer(v => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-semibold transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-semibold transition cursor-pointer ${
                 showTaskComposer
                   ? 'bg-[var(--color-atelier-grafite)] text-[#FAF7F2] border-[var(--color-atelier-grafite)]'
-                  : 'bg-white/75 dark:bg-white/[0.06] border-[var(--panel-border)] text-[var(--color-atelier-grafite)]'
+                  : 'bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.06] border-[var(--panel-border)] text-[var(--color-atelier-grafite)]'
               }`}
             >
               <CheckSquare size={12} />
@@ -143,7 +156,7 @@ export function QgDossierPane({
             <button
               type="button"
               onClick={() => onOpenMeeting(account)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/75 dark:bg-white/[0.06] border border-[var(--panel-border)] text-[11px] font-semibold text-[var(--color-atelier-grafite)] hover:border-[var(--color-atelier-terracota)]/50 transition cursor-pointer"
+              className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.06] border border-[var(--panel-border)] text-[11px] font-semibold text-[var(--color-atelier-grafite)] hover:border-[var(--color-atelier-terracota)]/50 transition cursor-pointer"
             >
               <Calendar size={12} />
               <span>Reunião</span>
@@ -154,7 +167,7 @@ export function QgDossierPane({
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold hover:opacity-90 transition"
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold hover:opacity-90 transition"
               >
                 <MessageCircle size={12} />
                 <span>WhatsApp</span>
@@ -252,7 +265,7 @@ export function QgDossierPane({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5">
+      <div className="p-4 sm:p-5 lg:flex-1 lg:overflow-y-auto custom-scrollbar">
         {!activeTp ? (
           <p className="py-10 text-center text-xs italic text-[var(--color-atelier-grafite)]/55">
             Nenhum documento detalhado selecionado.

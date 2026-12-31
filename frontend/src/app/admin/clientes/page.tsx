@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, Building, Compass, Plus, Search, Tag, Users } from "lucide-react";
+import { Building, Compass, Plus, Search, Tag, Users } from "lucide-react";
+import { AtelierEditorialLoader } from "@/components/shared/AtelierEditorialLoader";
 import { dbDelete, dbUpdate } from "@/lib/dbClient";
 import { useGlobalStore } from "@/contexts/GlobalStore";
 import { NotificationEngine } from "@/lib/NotificationEngine";
@@ -95,11 +96,6 @@ export default function BaseClientesPage() {
     setInitialServiceForProject(service);
     setIsNewProjectOpen(true);
   };
-
-  const pendingBriefingClients = useMemo(
-    () => (overview?.clients || []).filter((c) => Boolean(c.pendingBriefingAlert)),
-    [overview],
-  );
 
   const filteredAndSortedClients = useMemo(() => {
     if (!overview) return [];
@@ -233,98 +229,84 @@ export default function BaseClientesPage() {
   const totalHealth = Math.max(1, (s?.healthyCount || 0) + (s?.attentionCount || 0) + (s?.criticalCount || 0));
 
   return (
-    <div className="flex flex-col gap-2.5 flex-1 min-h-0 overflow-hidden w-full">
+    <div className="flex flex-col gap-2.5 lg:flex-1 lg:min-h-0 lg:overflow-hidden w-full">
       {/* INDICADORES SOLTOS SOBRE O FUNDO EDITORIAL (SEM CAIXA) */}
-      <div className="flex flex-wrap items-center justify-between gap-4 px-1 py-0.5 shrink-0">
-        <div className="flex flex-wrap items-center gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-0.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-5">
           <div className="flex items-baseline gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Mensalidade</span>
-            <span className="font-elegant text-xl font-semibold text-[var(--color-veronna-navy)] tabular-nums leading-none">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-atelier-grafite)]/55">Mensalidade</span>
+            <span className="font-elegant text-xl font-semibold text-[var(--color-atelier-grafite)] tabular-nums leading-none">
               {s ? formatBRL(s.totalMrr) : "—"}
             </span>
-            <span className="text-[11px] font-medium text-gray-500 tabular-nums">
+            <span className="text-[11px] font-medium text-[var(--color-atelier-grafite)]/55 tabular-nums">
               {s ? `· ${s.activeClientsCount} ativos` : ""}
             </span>
           </div>
 
-          <span className="h-4 w-px bg-black/10 hidden sm:block" />
+          <span className="h-4 w-px bg-[var(--color-atelier-grafite)]/15 hidden sm:block" />
 
           <div className="flex items-baseline gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">Valor / Hora</span>
-            <span className="font-elegant text-xl font-semibold text-[#1F513F] tabular-nums leading-none">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-atelier-grafite)]/55">Valor / Hora</span>
+            <span className="font-elegant text-xl font-semibold text-[#1F513F] dark:text-emerald-400 tabular-nums leading-none">
               {s?.avgEffectiveHourlyRate ? `${formatBRL(s.avgEffectiveHourlyRate)}/h` : "—"}
             </span>
-            <span className="text-[11px] font-medium text-gray-500 tabular-nums">
+            <span className="text-[11px] font-medium text-[var(--color-atelier-grafite)]/55 tabular-nums">
               {s ? `· ${s.totalRealHours}h` : ""}
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="w-24 h-1.5 rounded-full bg-black/10 overflow-hidden flex">
+          <div className="w-20 sm:w-24 h-1.5 rounded-full bg-[var(--color-atelier-grafite)]/12 overflow-hidden flex">
             <div style={{ width: `${((s?.healthyCount || 0) / totalHealth) * 100}%` }} className="bg-[#1F513F] transition-all" />
             <div style={{ width: `${((s?.attentionCount || 0) / totalHealth) * 100}%` }} className="bg-amber-500 transition-all" />
             <div style={{ width: `${((s?.criticalCount || 0) / totalHealth) * 100}%` }} className="bg-[#640606] transition-all" />
           </div>
           <div className="flex items-center gap-2.5 text-[11px] tabular-nums">
-            <button type="button" onClick={() => setHealthFilter(healthFilter === "saudavel" ? "all" : "saudavel")} className={`font-semibold transition ${healthFilter === "saudavel" ? "underline text-[#1F513F]" : "text-[#1F513F]/85 hover:text-[#1F513F]"}`}>
+            <button type="button" onClick={() => setHealthFilter(healthFilter === "saudavel" ? "all" : "saudavel")} className={`font-semibold transition cursor-pointer ${healthFilter === "saudavel" ? "underline text-[#1F513F] dark:text-emerald-300" : "text-[#1F513F]/85 dark:text-emerald-400/85"}`}>
               {s?.healthyCount ?? 0} em dia
             </button>
-            <button type="button" onClick={() => setHealthFilter(healthFilter === "atencao" ? "all" : "atencao")} className={`font-semibold transition ${healthFilter === "atencao" ? "underline text-amber-800" : "text-amber-700 hover:text-amber-800"}`}>
+            <button type="button" onClick={() => setHealthFilter(healthFilter === "atencao" ? "all" : "atencao")} className={`font-semibold transition cursor-pointer ${healthFilter === "atencao" ? "underline text-amber-800 dark:text-amber-300" : "text-amber-700 dark:text-amber-400"}`}>
               {s?.attentionCount ?? 0} atenção
             </button>
-            <button type="button" onClick={() => setHealthFilter(healthFilter === "critico" ? "all" : "critico")} className={`font-semibold transition ${healthFilter === "critico" ? "underline text-[#640606]" : "text-[#640606]/85 hover:text-[#640606]"}`}>
+            <button type="button" onClick={() => setHealthFilter(healthFilter === "critico" ? "all" : "critico")} className={`font-semibold transition cursor-pointer ${healthFilter === "critico" ? "underline text-[var(--tess-bordo)]" : "text-[var(--tess-bordo)]/85"}`}>
               {s?.criticalCount ?? 0} urgentes
             </button>
           </div>
         </div>
       </div>
 
-      {/* ALERTA DE BRIEFING RESPONDIDO SEM PROJETO ATIVO (SOLTO NO FUNDO) */}
-      {pendingBriefingClients.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-0.5 shrink-0 text-xs">
-          <div className="flex items-center gap-2 text-amber-900 font-medium">
-            <AlertTriangle size={13} className="text-amber-700 shrink-0" />
-            <span>
-              <strong>{pendingBriefingClients.length}</strong> cliente(s) já responderam o Briefing sem projeto ativo:
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {pendingBriefingClients.slice(0, 4).map((c) => (
-              <button
-                key={c.clientId}
-                type="button"
-                onClick={() => openNewProject(c.clientId, c.pendingBriefingAlert?.serviceType)}
-                className="px-2.5 py-1 rounded-full bg-amber-900/90 text-white text-[11px] font-semibold hover:bg-amber-800 transition"
-              >
-                + Criar para {c.empresa || c.nome}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* LINHA ÚNICA: BUSCA + FILTROS + AÇÕES */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[260px]">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+      {/* BARRA ENXUTA: LINHA 1 (BUSCA + NOVO PROJETO) / LINHA 2 (TRILHO HORIZONTAL ÚNICO NO MOBILE) */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 lg:flex-1 lg:max-w-sm">
+          <div className="relative flex-1 min-w-0">
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-atelier-grafite)]/45" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar cliente, marca ou serviço..."
-              className="w-full bg-white/80 border border-black/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs outline-none focus:border-[var(--color-veronna-navy)]"
+              className="w-full bg-[var(--panel-bg)] border border-[var(--panel-border)] rounded-full pl-8 pr-3 py-1.5 text-base sm:text-xs text-[var(--color-atelier-grafite)] outline-none focus:border-[var(--tess-accent)]"
             />
           </div>
 
+          <button
+            type="button"
+            onClick={() => openNewProject()}
+            className="lg:hidden shrink-0 inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-[var(--tess-accent)] text-[var(--tess-on-accent)] text-[11px] font-semibold shadow-2xs cursor-pointer"
+          >
+            <Plus size={13} /> Projeto
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap lg:flex-wrap pb-0.5 lg:pb-0">
           {([["clients", "Clientes"], ["leads", "Leads"], ["agencies", "Agências"]] as const).map(([m, lbl]) => (
-            <button key={m} type="button" onClick={() => setViewMode(m)} className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition ${viewMode === m ? "bg-[var(--color-veronna-navy)] text-white" : "bg-white/75 text-gray-600 border border-black/[0.08]"}`}>
+            <button key={m} type="button" onClick={() => setViewMode(m)} className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-[11px] font-semibold transition cursor-pointer ${viewMode === m ? "bg-[var(--tess-accent)] text-[var(--tess-on-accent)]" : "bg-[var(--panel-bg)] text-[var(--color-atelier-grafite)]/70 border border-[var(--panel-border)]"}`}>
               {lbl}
             </button>
           ))}
 
           {viewMode === "clients" && (
-            <select value={healthFilter} onChange={(e) => setHealthFilter(e.target.value as any)} className="bg-white/80 border border-black/[0.08] rounded-xl px-2.5 py-1.5 text-[11px] font-medium">
+            <select value={healthFilter} onChange={(e) => setHealthFilter(e.target.value as any)} className="shrink-0 bg-[var(--panel-bg)] border border-[var(--panel-border)] rounded-full px-2.5 py-1.5 text-base sm:text-[11px] font-medium text-[var(--color-atelier-grafite)] outline-none">
               <option value="all">Todas Situações</option>
               <option value="saudavel">Em dia</option>
               <option value="atencao">Atenção</option>
@@ -333,35 +315,35 @@ export default function BaseClientesPage() {
           )}
 
           {selectedTagId && overview && (
-            <ClientTagBadge
-              tag={overview.tags.find((t) => t.id === selectedTagId) || { id: selectedTagId, name: "Filtro", slug: "filtro", color: "#142C48", description: null }}
-              onRemove={() => setSelectedTagId("")}
-            />
+            <div className="shrink-0">
+              <ClientTagBadge
+                tag={overview.tags.find((t) => t.id === selectedTagId) || { id: selectedTagId, name: "Filtro", slug: "filtro", color: "#142C48", description: null }}
+                onRemove={() => setSelectedTagId("")}
+              />
+            </div>
           )}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={() => setIsTagsModalOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-black/[0.08] bg-white/75 hover:bg-white text-[11px] font-medium text-[var(--color-veronna-navy)]">
-            <Tag size={12} className="text-[var(--color-veronna-bordo)]" /> Etiquetas
+          <button type="button" onClick={() => setIsTagsModalOpen(true)} className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[var(--panel-border)] bg-[var(--panel-bg)] text-[11px] font-medium text-[var(--color-atelier-grafite)] cursor-pointer">
+            <Tag size={12} className="text-[var(--tess-bordo)]" /> Etiquetas
           </button>
-          <button type="button" onClick={() => setIsConsultoriaOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-black/[0.08] bg-white/75 hover:bg-white text-[11px] font-medium text-[var(--color-veronna-navy)]">
-            <Compass size={12} className="text-[var(--color-veronna-bordo)]" /> Consultoria
+          <button type="button" onClick={() => setIsConsultoriaOpen(true)} className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[var(--panel-border)] bg-[var(--panel-bg)] text-[11px] font-medium text-[var(--color-atelier-grafite)] cursor-pointer">
+            <Compass size={12} className="text-[var(--tess-bordo)]" /> Consultoria
           </button>
-          <button type="button" onClick={() => setIsAgencyOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-black/[0.08] bg-white/75 hover:bg-white text-[11px] font-medium text-[var(--color-veronna-navy)]">
+          <button type="button" onClick={() => setIsAgencyOpen(true)} className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[var(--panel-border)] bg-[var(--panel-bg)] text-[11px] font-medium text-[var(--color-atelier-grafite)] cursor-pointer">
             <Building size={12} /> + Agência
           </button>
-          <button type="button" onClick={() => setIsNovoClienteOpen(true)} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-black/[0.08] bg-white/75 hover:bg-white text-[11px] font-medium text-[var(--color-veronna-navy)]">
+          <button type="button" onClick={() => setIsNovoClienteOpen(true)} className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[var(--panel-border)] bg-[var(--panel-bg)] text-[11px] font-medium text-[var(--color-atelier-grafite)] cursor-pointer">
             <Users size={12} /> + Cliente
           </button>
-          <button type="button" onClick={() => openNewProject()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-navy)]/90 text-white text-[11px] font-semibold shadow-2xs">
+          <button type="button" onClick={() => openNewProject()} className="hidden lg:inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--tess-accent)] text-[var(--tess-on-accent)] text-[11px] font-semibold shadow-2xs cursor-pointer">
             <Plus size={13} /> Novo Projeto
           </button>
         </div>
       </div>
 
-      {/* CAIXA DE CLIENTES COM SCROLL EXCLUSIVO */}
+      {/* CARTEIRA (CARDS EDITORIAIS NO MOBILE / TABELA NO DESKTOP) */}
       {loading ? (
-        <div className="flex-1 flex items-center justify-center text-xs text-gray-500">Carregando clientes...</div>
+        <AtelierEditorialLoader fullHeight />
       ) : (
         <ClientPortfolioTable
           clients={filteredAndSortedClients}

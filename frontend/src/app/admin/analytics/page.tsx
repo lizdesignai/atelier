@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { AtelierEditorialLoader } from '@/components/shared/AtelierEditorialLoader';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { AnalyticsHeader } from '@/components/analytics/AnalyticsHeader';
 import { AgencyTrelloDrawer } from '@/components/analytics/AgencyTrelloDrawer';
@@ -31,14 +31,7 @@ export default function AnalyticsPage() {
   const [projectToFinalize, setProjectToFinalize] = useState<WalletEntity | null>(null);
 
   if (hub.isLoading && !hub.payload) {
-    return (
-      <div className="flex h-[calc(100vh-80px)] items-center justify-center gap-3">
-        <Loader2 className="w-6 h-6 animate-spin text-[var(--color-atelier-terracota)]" />
-        <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--color-atelier-grafite)]/60">
-          Sincronizando Operação em Tempo Real
-        </span>
-      </div>
-    );
+    return <AtelierEditorialLoader fullHeight />;
   }
 
   if (!hub.payload) {
@@ -67,7 +60,7 @@ export default function AnalyticsPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-76px)] max-w-[1540px] mx-auto px-3 sm:px-6 pt-3 pb-4 gap-3 overflow-hidden">
+    <div className="flex flex-col min-h-full lg:h-[calc(100vh-76px)] max-w-[1540px] mx-auto px-2.5 sm:px-6 pt-2 sm:pt-3 pb-24 lg:pb-4 gap-3 overflow-y-auto lg:overflow-hidden">
       {hub.banner && (
         <div
           className={`shrink-0 px-4 py-2 rounded-xl border text-xs font-medium ${
@@ -100,15 +93,15 @@ export default function AnalyticsPage() {
 
       <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--panel-bg)] border border-[var(--panel-border)] lg:hidden shrink-0">
         {([
-          { id: 'wallet', label: `Carteira (${hub.wallet.length})` },
-          { id: 'entity', label: 'Projeto' },
+          { id: 'wallet', label: `Carteira (${hub.activeWallet.length})` },
+          { id: 'entity', label: 'Conta' },
           { id: 'queue', label: `Fila (${openDemandsCount})` },
         ] as const).map(tab => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setMobilePane(tab.id)}
-            className={`py-1.5 rounded-xl text-[11px] font-semibold transition ${
+            className={`py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
               mobilePane === tab.id
                 ? 'bg-[var(--color-veronna-navy)] text-[#FAF7F2]'
                 : 'text-[var(--color-atelier-grafite)]/70'
@@ -119,8 +112,8 @@ export default function AnalyticsPage() {
         ))}
       </div>
 
-      <div className="flex-1 min-h-0 flex gap-3.5 overflow-hidden">
-        <div className={`${mobilePane === 'wallet' ? 'flex w-full' : 'hidden'} lg:flex lg:w-auto min-h-0`}>
+      <div className="flex-1 lg:min-h-0 flex gap-3.5 lg:overflow-hidden">
+        <div className={`${mobilePane === 'wallet' ? 'flex w-full' : 'hidden'} lg:flex lg:w-auto lg:min-h-0`}>
           <UnifiedWalletRail
             wallet={hub.activeWallet}
             finalizedCount={hub.finalizedWallet.length}
@@ -135,7 +128,7 @@ export default function AnalyticsPage() {
           />
         </div>
 
-        <div className={`${mobilePane === 'entity' ? 'flex' : 'hidden'} lg:flex flex-1 min-w-0 min-h-0`}>
+        <div className={`${mobilePane === 'entity' ? 'flex' : 'hidden'} lg:flex flex-1 min-w-0 lg:min-h-0`}>
           <EntityOperationsPane
             entity={hub.selectedEntity}
             workItems={payload.workItems}
@@ -160,10 +153,11 @@ export default function AnalyticsPage() {
             onOpenAgencyDrawer={() => setAgencyDrawerOpen(true)}
             onRequestFinalizeProject={setProjectToFinalize}
             onReactivateProject={hub.reactivateProject}
+            onBackToWallet={() => setMobilePane('wallet')}
           />
         </div>
 
-        <div className={`${mobilePane === 'queue' ? 'flex w-full' : 'hidden'} lg:flex lg:w-auto min-h-0`}>
+        <div className={`${mobilePane === 'queue' ? 'flex w-full' : 'hidden'} lg:flex lg:w-auto lg:min-h-0`}>
           <LiveQueueSidebar
             workItems={payload.workItems}
             team={payload.team}

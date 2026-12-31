@@ -3,7 +3,7 @@
 
 import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { Archive, ArrowUpRight, Building2, Calendar, Loader2, Plus, RotateCcw, Sparkles, Trello } from 'lucide-react';
+import { Archive, ArrowLeft, ArrowUpRight, Building2, Calendar, Loader2, Plus, RefreshCw, RotateCcw, Trello } from 'lucide-react';
 import { ClientAvatar } from '@/components/clientes/ClientAvatar';
 import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
 import type { TesseraWorkItem } from '@/lib/tessera/types';
@@ -30,6 +30,7 @@ interface EntityOperationsPaneProps {
   onOpenAgencyDrawer: () => void;
   onRequestFinalizeProject: (entity: WalletEntity) => void;
   onReactivateProject: (entity: WalletEntity) => void;
+  onBackToWallet?: () => void;
 }
 
 export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
@@ -51,6 +52,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
   onOpenAgencyDrawer,
   onRequestFinalizeProject,
   onReactivateProject,
+  onBackToWallet,
 }) => {
   const entitySubclients = useMemo(
     () => (entity?.kind === 'agency' ? subclients.filter(s => s.agency_id === entity.id) : []),
@@ -95,9 +97,19 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
   }
 
   return (
-    <section className="flex-1 min-w-0 min-h-0 flex flex-col rounded-[1.75rem] bg-[var(--panel-bg)] backdrop-blur-2xl border border-[var(--panel-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_38px_-16px_rgba(13,29,48,0.12)] overflow-hidden">
-      <div className="shrink-0 p-4 border-b border-[var(--color-atelier-grafite)]/10 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="flex-1 min-w-0 lg:min-h-0 flex flex-col rounded-[1.75rem] bg-[var(--panel-bg)] backdrop-blur-2xl border border-[var(--panel-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_14px_38px_-16px_rgba(13,29,48,0.12)] overflow-hidden">
+      <div className="shrink-0 p-3.5 sm:p-4 border-b border-[var(--color-atelier-grafite)]/10 space-y-3">
+        {onBackToWallet && (
+          <button
+            type="button"
+            onClick={onBackToWallet}
+            className="lg:hidden inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--tess-accent-text)] cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Trocar conta</span>
+          </button>
+        )}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
             {entity.kind === 'agency' ? (
               <span className="w-10 h-10 rounded-2xl bg-[var(--color-veronna-navy)] text-[#FAF7F2] flex items-center justify-center shrink-0">
@@ -141,7 +153,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap max-w-full pb-0.5 sm:pb-0">
             {entity.kind === 'project' && (
               <>
                 <Link
@@ -152,7 +164,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                         ? `/admin/lancamentos?project_id=${entity.id}`
                         : `/admin/gerenciamento?projectId=${entity.id}`
                   }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/75 dark:bg-white/[0.06] border border-[var(--color-atelier-grafite)]/12 text-[11px] font-semibold text-[var(--color-atelier-terracota)] hover:border-[var(--color-atelier-terracota)]/40 transition"
+                  className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--color-atelier-creme)]/80 dark:bg-white/[0.06] border border-[var(--panel-border)] text-[11px] font-semibold text-[var(--color-atelier-terracota)] hover:border-[var(--color-atelier-terracota)]/40 transition"
                 >
                   {entity.isIdv
                     ? 'Trilha IDV'
@@ -165,7 +177,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                 {entity.client_id && (
                   <Link
                     href={`/admin/clientes/${entity.client_id}`}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/75 dark:bg-white/[0.06] border border-[var(--color-atelier-grafite)]/12 text-[11px] font-semibold text-[var(--color-atelier-grafite)]/80 hover:border-[var(--color-atelier-terracota)]/40 transition"
+                    className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--color-atelier-creme)]/80 dark:bg-white/[0.06] border border-[var(--panel-border)] text-[11px] font-semibold text-[var(--color-atelier-grafite)]/80 hover:border-[var(--color-atelier-terracota)]/40 transition"
                   >
                     Dossiê CRM <ArrowUpRight className="w-3 h-3" />
                   </Link>
@@ -176,9 +188,9 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                     type="button"
                     disabled={isMutating}
                     onClick={() => onAutoDeploy(entity)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold hover:bg-emerald-500/20 disabled:opacity-50"
+                    className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold hover:bg-emerald-500/20 disabled:opacity-50"
                   >
-                    {isMutating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                    {isMutating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
                     {entity.isIdv ? 'Sincronizar Trilha' : 'Sincronizar Ciclo'}
                   </button>
                 )}
@@ -189,7 +201,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
               <button
                 type="button"
                 onClick={onOpenAgencyDrawer}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/75 dark:bg-white/[0.06] border border-[var(--color-atelier-grafite)]/15 text-[11px] font-semibold text-[var(--color-atelier-grafite)] hover:border-[#0079BF]/50"
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-atelier-creme)]/80 dark:bg-white/[0.06] border border-[var(--panel-border)] text-[11px] font-semibold text-[var(--color-atelier-grafite)] hover:border-[#0079BF]/50"
               >
                 <Trello className="w-3.5 h-3.5 text-[#0079BF]" />
                 Trello &amp; Subclientes ({entitySubclients.length})
@@ -201,7 +213,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                 type="button"
                 disabled={isMutating}
                 onClick={() => onRequestFinalizeProject(entity)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-bordo)]/10 border border-[var(--color-veronna-bordo)]/30 text-[var(--color-veronna-bordo)] dark:bg-rose-500/15 dark:border-rose-400/30 dark:text-rose-200 text-[11px] font-semibold hover:bg-[var(--color-veronna-bordo)]/20 disabled:opacity-50 transition cursor-pointer"
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-bordo)]/10 border border-[var(--color-veronna-bordo)]/30 text-[var(--color-veronna-bordo)] dark:bg-rose-500/15 dark:border-rose-400/30 dark:text-rose-200 text-[11px] font-semibold hover:bg-[var(--color-veronna-bordo)]/20 disabled:opacity-50 transition cursor-pointer"
               >
                 <Archive className="w-3 h-3" />
                 Finalizar
@@ -213,7 +225,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
                 type="button"
                 disabled={isMutating}
                 onClick={() => void onReactivateProject(entity)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
               >
                 {isMutating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
                 Reativar Projeto
@@ -224,7 +236,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
               <button
                 type="button"
                 onClick={onOpenComposerForEntity}
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90"
+                className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--color-veronna-navy)] text-[#FAF7F2] text-[11px] font-semibold hover:opacity-90"
               >
                 <Plus className="w-3 h-3" /> Demanda
               </button>
@@ -293,7 +305,7 @@ export const EntityOperationsPane: React.FC<EntityOperationsPaneProps> = ({
         )}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4">
+      <div className="p-3 sm:p-4 lg:flex-1 lg:min-h-0 lg:overflow-y-auto custom-scrollbar">
         <EntityStageGroupsList
           groups={groups}
           isBulkMode={isBulkMode}
