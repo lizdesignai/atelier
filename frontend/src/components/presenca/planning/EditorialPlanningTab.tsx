@@ -344,6 +344,9 @@ export function EditorialPlanningTab({ activeProjectId, currentProject }: { acti
             showToast('Feedback registrado e equipe notificada.');
             void loadPlans(approvalPlanSnapshot.id);
           }}
+          onRefresh={() => {
+            void loadPlans(approvalPlanSnapshot.id);
+          }}
         />
       )}
 

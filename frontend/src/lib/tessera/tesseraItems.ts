@@ -235,6 +235,8 @@ export interface CreateInput {
   estimate_minutes?: unknown; acceptance_criteria?: unknown; client_visible?: unknown; stage_id?: unknown;
   auto_route?: unknown; deliverables?: unknown; caption?: unknown; metadata?: unknown;
   skip_notifications?: boolean;
+  skip_atelier_sync?: boolean;
+  minimal_return?: boolean;
 }
 
 const CREATE_METADATA_ALLOWLIST = new Set([
@@ -244,6 +246,10 @@ const CREATE_METADATA_ALLOWLIST = new Set([
   'trello_card_id',
   'trello_url',
   'source_origin',
+  'editorial_plan_id',
+  'editorial_plan_item_id',
+  'approval_date',
+  'references',
 ]);
 
 function sanitizeCreateMetadata(raw: unknown): Record<string, string> {
@@ -271,39 +277,52 @@ export async function createItem(orgId: string, input: CreateInput, actor: Actor
     if (ownerId && ownerId !== actor.id) throw forbidden('Apenas gestores atribuem itens a outras pessoas.');
     if (priority === 'urgent') throw forbidden('Apenas gestores definem prioridade urgente.');
   }
-  await assertMember(orgId, ownerId, 'owner_id');
   const reviewerId = input.reviewer_id === undefined || input.reviewer_id === '' ? null : input.reviewer_id;
-  await assertMember(orgId, reviewerId, 'reviewer_id');
 
-  let projectId: string | null = null;
-  if (input.project_id) {
-    if (!isUuid(input.project_id)) throw badRequest('project_id inválido.');
-    const p = await sqlClient().query(`SELECT 1 FROM public.projects WHERE id = $1::uuid LIMIT 1;`, [input.project_id]);
-    if (!p.length) throw badRequest('Projeto não encontrado.');
-    projectId = input.project_id;
-  }
+  const projectCheck = input.project_id
+    ? (async () => {
+        if (!isUuid(input.project_id)) throw badRequest('project_id inválido.');
+        const p = await sqlClient().query(`SELECT 1 FROM public.projects WHERE id = $1::uuid LIMIT 1;`, [input.project_id]);
+        if (!p.length) throw badRequest('Projeto não encontrado.');
+        return input.project_id as string;
+      })()
+    : Promise.resolve(null);
 
-  let agencyId: string | null = null;
-  if (input.agency_id) {
-    if (!isUuid(input.agency_id)) throw badRequest('agency_id inválido.');
-    const ag = await sqlClient().query(`SELECT 1 FROM public.agencies WHERE id = $1::uuid LIMIT 1;`, [input.agency_id]);
-    if (!ag.length) throw badRequest('Agência não encontrada.');
-    agencyId = input.agency_id;
-  }
+  const agencyCheck = input.agency_id
+    ? (async () => {
+        if (!isUuid(input.agency_id)) throw badRequest('agency_id inválido.');
+        const ag = await sqlClient().query(`SELECT 1 FROM public.agencies WHERE id = $1::uuid LIMIT 1;`, [input.agency_id]);
+        if (!ag.length) throw badRequest('Agência não encontrada.');
+        return input.agency_id as string;
+      })()
+    : Promise.resolve(null);
 
-  let subclientId: string | null = null;
-  if (input.subclient_id) {
-    if (!isUuid(input.subclient_id)) throw badRequest('subclient_id inválido.');
-    const sc = await sqlClient().query(
-      `SELECT agency_id FROM public.agency_subclients WHERE id = $1::uuid LIMIT 1;`,
-      [input.subclient_id],
-    );
-    if (!sc.length) throw badRequest('Subcliente não encontrado.');
-    subclientId = input.subclient_id;
-    if (!agencyId && sc[0]?.agency_id) {
-      agencyId = String(sc[0].agency_id);
-    }
-  }
+  const subclientCheck = input.subclient_id
+    ? (async () => {
+        if (!isUuid(input.subclient_id)) throw badRequest('subclient_id inválido.');
+        const sc = await sqlClient().query(
+          `SELECT agency_id FROM public.agency_subclients WHERE id = $1::uuid LIMIT 1;`,
+          [input.subclient_id],
+        );
+        if (!sc.length) throw badRequest('Subcliente não encontrado.');
+        return {
+          id: input.subclient_id as string,
+          agencyId: sc[0]?.agency_id ? String(sc[0].agency_id) : null,
+        };
+      })()
+    : Promise.resolve(null);
+
+  const [, , resolvedProjectId, resolvedAgencyId, resolvedSubclient] = await Promise.all([
+    assertMember(orgId, ownerId, 'owner_id'),
+    assertMember(orgId, reviewerId, 'reviewer_id'),
+    projectCheck,
+    agencyCheck,
+    subclientCheck,
+  ]);
+
+  const projectId = resolvedProjectId;
+  const subclientId = resolvedSubclient?.id ?? null;
+  const agencyId = resolvedAgencyId ?? resolvedSubclient?.agencyId ?? null;
 
   const parsedDeliverables = input.deliverables !== undefined ? parseDeliverables(input.deliverables) : [];
   const captionText = typeof input.caption === 'string' && input.caption.trim()
@@ -368,7 +387,7 @@ export async function createItem(orgId: string, input: CreateInput, actor: Actor
      aud AS (
        INSERT INTO public.tessera_audit_events (organization_id, entity_type, entity_id, action, actor_id, changes)
        SELECT organization_id, 'work_item', id, 'create', $12::uuid, to_jsonb(ins) FROM ins)
-     SELECT id FROM ins;`,
+     SELECT * FROM ins;`,
     [
       orgId, projectId, agencyId, subclientId, type, title,
       typeof input.description === 'string' ? input.description.slice(0, 8000) : null,
@@ -380,9 +399,11 @@ export async function createItem(orgId: string, input: CreateInput, actor: Actor
       autoRoutedOwnerName ? `Criação com roteamento automático (${autoRoutedOwnerName})` : 'Criação',
     ],
   );
-  const created = await fetchItem(orgId, (rows[0] as { id: string }).id);
+  const created = input.minimal_return
+    ? (rows[0] as TesseraWorkItem)
+    : await fetchItem(orgId, (rows[0] as { id: string }).id);
 
-  if (parsedDeliverables.length > 0 || captionText) {
+  if (!input.skip_atelier_sync && (parsedDeliverables.length > 0 || captionText)) {
     await syncDeliverablesToAtelier(created);
   }
 

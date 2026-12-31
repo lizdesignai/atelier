@@ -77,8 +77,8 @@ export async function notifyPlanApproved(params: {
   const originLabel = channel === 'internal' ? 'aprovação interna' : 'aprovação do cliente';
   const noteSuffix = approvalNote?.trim() ? ` Nota: ${approvalNote.trim()}` : '';
 
-  try {
-    await notifyManagementOnServer({
+  const tasks: Array<Promise<unknown>> = [
+    notifyManagementOnServer({
       title: `Planejamento aprovado · ${ctx.planTitle}`,
       message: `${actorName} concluiu a ${originLabel} de "${ctx.planTitle}" (${projectLabel}). ${createdCount} demanda(s) criada(s) e distribuída(s).${noteSuffix}`,
       type: 'success',
@@ -90,18 +90,16 @@ export async function notifyPlanApproved(params: {
         collaboratorName: actorName,
         link,
       },
-    });
-  } catch {
-    /* non-blocking */
-  }
+    }),
+  ];
 
   const notifiedUsers = new Set<string>();
   for (const [ownerId, info] of assignedByOwner.entries()) {
     notifiedUsers.add(ownerId);
-    try {
-      const sample = info.titles.slice(0, 2).join(', ');
-      const extra = info.count > 2 ? ` e mais ${info.count - 2}` : '';
-      await notifyUserOnServer({
+    const sample = info.titles.slice(0, 2).join(', ');
+    const extra = info.count > 2 ? ` e mais ${info.count - 2}` : '';
+    tasks.push(
+      notifyUserOnServer({
         userId: ownerId,
         title: `${info.count} nova(s) demanda(s) · ${ctx.planTitle}`,
         message: `Planejamento "${ctx.planTitle}" (${projectLabel}) aprovado. Distribuídas para você: ${sample}${extra}.`,
@@ -113,15 +111,13 @@ export async function notifyPlanApproved(params: {
           projectName: projectLabel,
           link: '/tessera/focus',
         },
-      });
-    } catch {
-      /* non-blocking */
-    }
+      }),
+    );
   }
 
   if (ctx.createdBy && ctx.createdBy !== actorId && !notifiedUsers.has(ctx.createdBy)) {
-    try {
-      await notifyUserOnServer({
+    tasks.push(
+      notifyUserOnServer({
         userId: String(ctx.createdBy),
         title: `Planejamento aprovado · ${ctx.planTitle}`,
         message: `${actorName} aprovou "${ctx.planTitle}" (${originLabel}). ${createdCount} demanda(s) distribuída(s) no Tessera.`,
@@ -133,11 +129,11 @@ export async function notifyPlanApproved(params: {
           projectName: projectLabel,
           link,
         },
-      });
-    } catch {
-      /* non-blocking */
-    }
+      }),
+    );
   }
+
+  await Promise.allSettled(tasks);
 }
 
 export async function notifyPlanFeedback(params: {

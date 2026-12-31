@@ -878,12 +878,14 @@ export async function notifyManagementOnServer(params: {
 
     const link = extraData.link || actionUrl || '/admin/fio';
 
-    for (const manager of filteredManagers) {
-      await sql`
-        INSERT INTO notifications (user_id, title, message, type, action_url, is_read)
-        VALUES (${manager.id}, ${title}, ${message}, ${type}, ${link}, false)
-      `;
-    }
+    await Promise.all(
+      filteredManagers.map(
+        (manager) => sql`
+          INSERT INTO notifications (user_id, title, message, type, action_url, is_read)
+          VALUES (${manager.id}, ${title}, ${message}, ${type}, ${link}, false)
+        `
+      )
+    );
 
     const channels = resolveNotificationChannels({
       eventType: emailTemplateType,

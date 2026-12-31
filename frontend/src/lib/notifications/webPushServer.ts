@@ -97,7 +97,7 @@ export async function sendWebPushToUsers(
             keys: { p256dh: sub.p256dh, auth: sub.auth },
           },
           serialized,
-          { TTL: 86400 }
+          { TTL: 86400, timeout: 8000 }
         );
         return sub.id;
       })

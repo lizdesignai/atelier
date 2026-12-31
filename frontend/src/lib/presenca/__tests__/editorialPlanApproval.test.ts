@@ -164,13 +164,25 @@ describe('editorialPlanService (Aprovação Interna, Distribuição e Notificaç
     expect(mockCreateItem).toHaveBeenNthCalledWith(
       1,
       'org-1',
-      expect.objectContaining({ owner_id: 'collab-1', auto_route: false, skip_notifications: true }),
+      expect.objectContaining({
+        owner_id: 'collab-1',
+        auto_route: false,
+        skip_notifications: true,
+        skip_atelier_sync: true,
+        minimal_return: true,
+      }),
       expect.anything()
     );
     expect(mockCreateItem).toHaveBeenNthCalledWith(
       3,
       'org-1',
-      expect.objectContaining({ owner_id: null, auto_route: false, skip_notifications: true }),
+      expect.objectContaining({
+        owner_id: null,
+        auto_route: false,
+        skip_notifications: true,
+        skip_atelier_sync: true,
+        minimal_return: true,
+      }),
       expect.anything()
     );
 

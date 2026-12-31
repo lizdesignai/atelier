@@ -28,6 +28,7 @@ interface InternalPlanApprovalModalProps {
   onClose: () => void;
   onApproved: (createdCount: number) => void;
   onFeedbackSent: () => void;
+  onRefresh?: () => void;
 }
 
 export function InternalPlanApprovalModal({
@@ -40,6 +41,7 @@ export function InternalPlanApprovalModal({
   onClose,
   onApproved,
   onFeedbackSent,
+  onRefresh,
 }: InternalPlanApprovalModalProps) {
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState<'approve' | 'feedback'>(initialTab);
@@ -102,7 +104,7 @@ export function InternalPlanApprovalModal({
           assignments: normalizedAssignments,
           approvalNote: approvalNote.trim() || undefined,
         }),
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(90000),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -129,7 +131,16 @@ export function InternalPlanApprovalModal({
       onApproved(createdCount);
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao aprovar planejamento.');
+      const errName = (err as { name?: string } | null)?.name || '';
+      const rawMsg = err instanceof Error ? err.message : 'Erro ao aprovar planejamento.';
+      if (errName === 'TimeoutError' || errName === 'AbortError' || /timed out|timeout/i.test(rawMsg)) {
+        setErrorMsg(
+          'A aprovação demorou mais que o esperado, mas pode ter concluído em segundo plano. Recarregando pauta para conferir...'
+        );
+        onRefresh?.();
+      } else {
+        setErrorMsg(rawMsg);
+      }
     } finally {
       setBusy(false);
     }

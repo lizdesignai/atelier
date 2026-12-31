@@ -280,154 +280,177 @@ export async function approvePlanAndGenerateDemands(
     }
   }
 
-  for (const item of unlinked) {
-    try {
-      const descParts = [
-        item.team_instructions ? `Instruções: ${item.team_instructions}` : '',
-        item.references_text ? `Referências: ${item.references_text}` : '',
-      ].filter(Boolean);
+  // Passo A: resolve roteamento em memória na ordem correta de carga/WIP.
+  const preparedItems = unlinked.map((item) => {
+    const descParts = [
+      item.team_instructions ? `Instruções: ${item.team_instructions}` : '',
+      item.references_text ? `Referências: ${item.references_text}` : '',
+    ].filter(Boolean);
 
-      const pubIso = toIsoDate(item.publish_date);
-      const delIso = toIsoDate(item.delivery_date);
-      const appIso = toIsoDate(item.approval_date);
-      const dueAt = pubIso ? `${pubIso}T18:00:00.000Z` : null;
-      const internalDueAt = delIso
-        ? `${delIso}T18:00:00.000Z`
-        : appIso
-          ? `${appIso}T18:00:00.000Z`
-          : dueAt;
+    const pubIso = toIsoDate(item.publish_date);
+    const delIso = toIsoDate(item.delivery_date);
+    const appIso = toIsoDate(item.approval_date);
+    const dueAt = pubIso ? `${pubIso}T18:00:00.000Z` : null;
+    const internalDueAt = delIso
+      ? `${delIso}T18:00:00.000Z`
+      : appIso
+        ? `${appIso}T18:00:00.000Z`
+        : dueAt;
 
-      const rawAssignedOwner = options?.assignments?.[String(item.id)];
-      let resolvedOwnerId: string | null =
-        typeof rawAssignedOwner === 'string' && rawAssignedOwner.trim()
-          ? rawAssignedOwner.trim()
-          : null;
-      let shouldAutoRoute = false;
+    const rawAssignedOwner = options?.assignments?.[String(item.id)];
+    let resolvedOwnerId: string | null =
+      typeof rawAssignedOwner === 'string' && rawAssignedOwner.trim()
+        ? rawAssignedOwner.trim()
+        : null;
+    let shouldAutoRoute = false;
 
-      if (!resolvedOwnerId) {
-        if (routingCtx) {
-          const decision = evaluateAutoRouting(
-            {
-              workType: String(item.content_type || 'post_estatico'),
-              estimateMinutes: 60,
-              projectId: String(plan.project_id),
-              clientId: routingCtx.clientId,
-              policy: routingCtx.policy,
-            },
-            routingCtx.candidates,
-          );
-          if (decision.mode === 'assign' && decision.candidate) {
-            resolvedOwnerId = decision.candidate.id;
-            decision.candidate.planned_minutes += 60;
-            decision.candidate.active_wip += 1;
-          }
-        } else {
-          shouldAutoRoute = true;
+    if (!resolvedOwnerId) {
+      if (routingCtx) {
+        const decision = evaluateAutoRouting(
+          {
+            workType: String(item.content_type || 'post_estatico'),
+            estimateMinutes: 60,
+            projectId: String(plan.project_id),
+            clientId: routingCtx.clientId,
+            policy: routingCtx.policy,
+          },
+          routingCtx.candidates,
+        );
+        if (decision.mode === 'assign' && decision.candidate) {
+          resolvedOwnerId = decision.candidate.id;
+          decision.candidate.planned_minutes += 60;
+          decision.candidate.active_wip += 1;
         }
+      } else {
+        shouldAutoRoute = true;
       }
-
-      const rawTitle = String(item.title || '').trim();
-      const safeTitle = (
-        rawTitle.length >= 3
-          ? rawTitle
-          : `${rawTitle || 'Peça'} · ${String(plan.title || 'Editorial')}`
-      ).slice(0, 200);
-
-      const created = await createItem(
-        orgId,
-        {
-          project_id: String(plan.project_id),
-          type: String(item.content_type || 'post_estatico'),
-          title: safeTitle,
-          description: descParts.join('\n\n') || null,
-          priority: 'medium',
-          due_at: dueAt,
-          internal_due_at: internalDueAt,
-          client_visible: true,
-          owner_id: resolvedOwnerId,
-          auto_route: shouldAutoRoute,
-          skip_notifications: true,
-        },
-        { id: actor.id, isManager: true, role: actor.role },
-      );
-
-      if (created.owner_id) {
-        const ownerKey = String(created.owner_id);
-        const entry = assignedByOwner.get(ownerKey) || { count: 0, titles: [] };
-        entry.count += 1;
-        entry.titles.push(String(created.title));
-        assignedByOwner.set(ownerKey, entry);
-      }
-
-      const itemLinks = normalizeExternalLinks(item.external_links);
-      const deliverablesFromLinks = itemLinks.map(l => ({ label: l.title, url: l.url }));
-
-      await sql`
-        UPDATE public.tessera_work_items
-           SET metadata = COALESCE(metadata, '{}'::jsonb) || ${JSON.stringify({
-             caption: item.caption || '',
-             editorial_plan_id: planId,
-             editorial_plan_item_id: String(item.id),
-             approval_date: appIso,
-             references: item.references_text || '',
-             deliverables: deliverablesFromLinks,
-           })}::jsonb
-         WHERE id = ${created.id}::uuid
-      `;
-
-      await sql`
-        INSERT INTO public.tasks (
-          id, project_id, cycle_id, title, description, caption,
-          status, assigned_to, deadline, internal_deadline, ig_is_piece, ig_format,
-          ig_scheduled_for, ig_publish_status, type, task_type, stage, external_links, created_at, updated_at
-        ) VALUES (
-          ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.cycle_id || null},
-          ${created.title}, ${created.description || null}, ${item.caption || ''},
-          'pending', ${created.owner_id || null}, ${dueAt}, ${internalDueAt}, TRUE, ${created.type},
-          ${dueAt}, 'in_production', ${created.type}, ${created.type}, 'Produção', ${JSON.stringify(itemLinks)}::jsonb, NOW(), NOW()
-        )
-        ON CONFLICT (id) DO UPDATE SET
-          cycle_id = COALESCE(EXCLUDED.cycle_id, public.tasks.cycle_id),
-          caption = EXCLUDED.caption,
-          deadline = COALESCE(EXCLUDED.deadline, public.tasks.deadline),
-          internal_deadline = COALESCE(EXCLUDED.internal_deadline, public.tasks.internal_deadline),
-          ig_is_piece = TRUE,
-          ig_format = EXCLUDED.ig_format,
-          ig_scheduled_for = EXCLUDED.ig_scheduled_for,
-          ig_publish_status = COALESCE(public.tasks.ig_publish_status, EXCLUDED.ig_publish_status),
-          external_links = EXCLUDED.external_links,
-          updated_at = NOW()
-      `;
-
-      try {
-        await sql`
-          INSERT INTO public.social_posts (
-            task_id, project_id, client_id, title, caption, post_type, scheduled_for, external_links, status, created_at, updated_at
-          ) VALUES (
-            ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.client_id || null}, ${created.title}, ${item.caption || ''},
-            ${created.type}, ${dueAt}, ${JSON.stringify(itemLinks)}::jsonb, 'draft', NOW(), NOW()
-          )
-        `;
-      } catch (socialErr) {
-        console.warn('[editorialPlanService] Espelho social_posts ignorado:', socialErr);
-      }
-
-      await sql`
-        UPDATE public.ig_editorial_plan_items
-           SET linked_work_item_id = ${created.id}::uuid,
-               linked_task_id = ${created.id}::uuid,
-               updated_at = NOW()
-         WHERE id = ${item.id}::uuid
-      `;
-      createdCount += 1;
-    } catch (itemErr) {
-      console.error('[editorialPlanService] Falha ao criar demanda do item:', item.id, itemErr);
-      failedItems.push({
-        id: String(item.id),
-        title: String(item.title || 'Peça'),
-        error: itemErr instanceof Error ? itemErr.message : String(itemErr),
-      });
     }
+
+    const rawTitle = String(item.title || '').trim();
+    const safeTitle = (
+      rawTitle.length >= 3
+        ? rawTitle
+        : `${rawTitle || 'Peça'} · ${String(plan.title || 'Editorial')}`
+    ).slice(0, 200);
+
+    const itemLinks = normalizeExternalLinks(item.external_links);
+    const deliverablesFromLinks = itemLinks
+      .filter(l => /^https?:\/\//i.test(l.url) || l.url.startsWith('/'))
+      .map(l => ({ label: l.title, url: l.url }));
+
+    return {
+      item,
+      safeTitle,
+      description: descParts.join('\n\n') || null,
+      dueAt,
+      internalDueAt,
+      appIso,
+      resolvedOwnerId,
+      shouldAutoRoute,
+      itemLinks,
+      deliverablesFromLinks,
+    };
+  });
+
+  // Passo B: cria e vincula em chunks paralelos de 6 itens (~6–10× mais rápido no Neon serverless).
+  const BATCH_SIZE = 6;
+  for (let start = 0; start < preparedItems.length; start += BATCH_SIZE) {
+    const chunk = preparedItems.slice(start, start + BATCH_SIZE);
+    await Promise.all(
+      chunk.map(async (prep) => {
+        const { item } = prep;
+        try {
+          const created = await createItem(
+            orgId,
+            {
+              project_id: String(plan.project_id),
+              type: String(item.content_type || 'post_estatico'),
+              title: prep.safeTitle,
+              description: prep.description,
+              priority: 'medium',
+              due_at: prep.dueAt,
+              internal_due_at: prep.internalDueAt,
+              client_visible: true,
+              owner_id: prep.resolvedOwnerId,
+              auto_route: prep.shouldAutoRoute,
+              caption: item.caption || undefined,
+              deliverables: prep.deliverablesFromLinks.length > 0 ? prep.deliverablesFromLinks : undefined,
+              metadata: {
+                editorial_plan_id: planId,
+                editorial_plan_item_id: String(item.id),
+                ...(prep.appIso ? { approval_date: prep.appIso } : {}),
+                ...(item.references_text ? { references: String(item.references_text) } : {}),
+              },
+              skip_notifications: true,
+              skip_atelier_sync: true,
+              minimal_return: true,
+            },
+            { id: actor.id, isManager: true, role: actor.role },
+          );
+
+          if (created.owner_id) {
+            const ownerKey = String(created.owner_id);
+            const entry = assignedByOwner.get(ownerKey) || { count: 0, titles: [] };
+            entry.count += 1;
+            entry.titles.push(String(created.title));
+            assignedByOwner.set(ownerKey, entry);
+          }
+
+          await Promise.all([
+            sql`
+              INSERT INTO public.tasks (
+                id, project_id, cycle_id, title, description, caption,
+                status, assigned_to, deadline, internal_deadline, ig_is_piece, ig_format,
+                ig_scheduled_for, ig_publish_status, type, task_type, stage, external_links, created_at, updated_at
+              ) VALUES (
+                ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.cycle_id || null},
+                ${created.title}, ${created.description || null}, ${item.caption || ''},
+                'pending', ${created.owner_id || null}, ${prep.dueAt}, ${prep.internalDueAt}, TRUE, ${created.type},
+                ${prep.dueAt}, 'in_production', ${created.type}, ${created.type}, 'Produção', ${JSON.stringify(prep.itemLinks)}::jsonb, NOW(), NOW()
+              )
+              ON CONFLICT (id) DO UPDATE SET
+                cycle_id = COALESCE(EXCLUDED.cycle_id, public.tasks.cycle_id),
+                caption = EXCLUDED.caption,
+                deadline = COALESCE(EXCLUDED.deadline, public.tasks.deadline),
+                internal_deadline = COALESCE(EXCLUDED.internal_deadline, public.tasks.internal_deadline),
+                ig_is_piece = TRUE,
+                ig_format = EXCLUDED.ig_format,
+                ig_scheduled_for = EXCLUDED.ig_scheduled_for,
+                ig_publish_status = COALESCE(public.tasks.ig_publish_status, EXCLUDED.ig_publish_status),
+                external_links = EXCLUDED.external_links,
+                updated_at = NOW()
+            `,
+            Promise.resolve(
+              sql`
+                INSERT INTO public.social_posts (
+                  task_id, project_id, client_id, title, caption, post_type, scheduled_for, external_links, status, created_at, updated_at
+                ) VALUES (
+                  ${created.id}::uuid, ${plan.project_id}::uuid, ${plan.client_id || null}, ${created.title}, ${item.caption || ''},
+                  ${created.type}, ${prep.dueAt}, ${JSON.stringify(prep.itemLinks)}::jsonb, 'draft', NOW(), NOW()
+                )
+              `
+            ).catch((socialErr) => {
+              console.warn('[editorialPlanService] Espelho social_posts ignorado:', socialErr);
+            }),
+            sql`
+              UPDATE public.ig_editorial_plan_items
+                 SET linked_work_item_id = ${created.id}::uuid,
+                     linked_task_id = ${created.id}::uuid,
+                     updated_at = NOW()
+               WHERE id = ${item.id}::uuid
+            `,
+          ]);
+          createdCount += 1;
+        } catch (itemErr) {
+          console.error('[editorialPlanService] Falha ao criar demanda do item:', item.id, itemErr);
+          failedItems.push({
+            id: String(item.id),
+            title: String(item.title || 'Peça'),
+            error: itemErr instanceof Error ? itemErr.message : String(itemErr),
+          });
+        }
+      }),
+    );
   }
 
   if (createdCount === 0 && failedItems.length > 0) {

@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local database snapshots
 /db/snapshots/
+
+# local agent harness files
+/.agents/
