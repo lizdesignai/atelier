@@ -108,20 +108,28 @@ export function useCaptureJourney() {
     setYearMonth(ym);
     setLoadingMonth(true);
     try {
-      const res = await fetch(`/api/bookings/availability/month?service=content_capture&month=${ym}`);
+      const staffQuery = staffId ? `&staffId=${encodeURIComponent(staffId)}` : '';
+      const res = await fetch(
+        `/api/bookings/availability/month?service=content_capture&month=${ym}${staffQuery}`,
+        { signal: AbortSignal.timeout(10000) },
+      );
       const d = await res.json().catch(() => ({}));
       setMonthDays((d.days || []) as MonthDay[]);
     } finally {
       setLoadingMonth(false);
     }
-  }, []);
+  }, [staffId]);
 
   const chooseDate = async (d: string) => {
     setDate(d);
     setTime(null);
     setLoadingTimes(true);
     try {
-      const res = await fetch(`/api/bookings/availability?service=content_capture&date=${d}`);
+      const staffQuery = staffId ? `&staffId=${encodeURIComponent(staffId)}` : '';
+      const res = await fetch(
+        `/api/bookings/availability?service=content_capture&date=${d}${staffQuery}`,
+        { signal: AbortSignal.timeout(10000) },
+      );
       const data = await res.json().catch(() => ({}));
       setTimes(data.slots || []);
     } finally {

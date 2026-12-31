@@ -12,13 +12,15 @@ export async function GET(request: NextRequest) {
 
   const serviceCode = request.nextUrl.searchParams.get('service');
   const date = request.nextUrl.searchParams.get('date');
+  const staffId = request.nextUrl.searchParams.get('staffId') || null;
   if (!serviceCode || !date) {
     return NextResponse.json({ error: 'Serviço e data são obrigatórios.' }, { status: 400 });
   }
   try {
-    const result = await getAvailability(user, serviceCode, date);
+    const result = await getAvailability(user, serviceCode, date, { staffId });
     return NextResponse.json(result);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Não foi possível consultar horários.' }, { status: 400 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Não foi possível consultar horários.';
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

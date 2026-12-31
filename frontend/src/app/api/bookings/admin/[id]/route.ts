@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth-server';
-import { decideBooking, reassignBookingStaff } from '@/lib/bookings/operations';
+import { decideBooking, reassignBookingStaff, rescheduleBooking } from '@/lib/bookings/operations';
 
 function canManage(role?: string) { return role === 'admin' || role === 'gestor'; }
 
@@ -16,6 +16,16 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         return NextResponse.json({ error: 'Especialista inválido.' }, { status: 400 });
       }
       const booking = await reassignBookingStaff(id, body.assignedStaffId, user.sub);
+      return NextResponse.json({ booking });
+    }
+
+    if (body.action === 'reschedule') {
+      const booking = await rescheduleBooking(id, {
+        startsAt: String(body.startsAt || ''),
+        actor: user,
+        isAdmin: true,
+        note: typeof body.note === 'string' ? body.note.slice(0, 1000) : undefined,
+      });
       return NextResponse.json({ booking });
     }
 

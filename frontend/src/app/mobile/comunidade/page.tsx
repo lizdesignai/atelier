@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 export default function ComunidadeMobilePage() {
-  return <div>MOBILE View: /comunidade</div>;
+  redirect("/comunidade");
 }

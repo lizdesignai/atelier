@@ -3,7 +3,9 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { getDb } from '@/lib/db';
 import { decryptCalendarToken, encryptCalendarToken } from './crypto';
-import { createStudioGoogleEvent } from './googleStudioCalendar';
+import { deleteStudioGoogleEvent, upsertStudioGoogleEvent } from './googleStudioCalendar';
+
+const CALENDAR_FETCH_TIMEOUT_MS = 8000;
 
 export type CalendarProvider = 'google' | 'microsoft';
 type Connection = { id: string; profile_id: string; provider: CalendarProvider; account_email: string; calendar_id: string; access_token_encrypted: string; refresh_token_encrypted: string | null; token_expires_at: string | null };
@@ -44,7 +46,7 @@ async function exchangeCode(provider: CalendarProvider, code: string) {
   const { clientId, clientSecret } = credentials(provider);
   const endpoint = provider === 'google' ? 'https://oauth2.googleapis.com/token' : 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
   const body = new URLSearchParams({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: callback(provider), grant_type: 'authorization_code' });
-  const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, cache: 'no-store' });
+  const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, cache: 'no-store', signal: AbortSignal.timeout(CALENDAR_FETCH_TIMEOUT_MS) });
   const data = await response.json();
   if (!response.ok || !data.access_token) throw new Error(data.error_description || 'Não foi possível autorizar o calendário.');
   return data as { access_token: string; refresh_token?: string; expires_in?: number };
@@ -52,7 +54,7 @@ async function exchangeCode(provider: CalendarProvider, code: string) {
 
 async function identity(provider: CalendarProvider, token: string) {
   const url = provider === 'google' ? 'https://www.googleapis.com/oauth2/v3/userinfo' : 'https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName';
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(CALENDAR_FETCH_TIMEOUT_MS) });
   const data = await response.json();
   const email = provider === 'google' ? data.email : (data.mail || data.userPrincipalName);
   if (!response.ok || !email) throw new Error('Não foi possível identificar a conta do calendário.');
@@ -84,7 +86,7 @@ async function validToken(connection: Connection): Promise<string> {
   const { clientId, clientSecret } = credentials(connection.provider);
   const endpoint = connection.provider === 'google' ? 'https://oauth2.googleapis.com/token' : 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
   const body = new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: 'refresh_token', refresh_token: decryptCalendarToken(connection.refresh_token_encrypted) });
-  const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, cache: 'no-store' }); const data = await response.json();
+  const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, cache: 'no-store', signal: AbortSignal.timeout(CALENDAR_FETCH_TIMEOUT_MS) }); const data = await response.json();
   if (!response.ok || !data.access_token) throw new Error(data.error_description || 'Não foi possível renovar a conexão.');
   const sql = getDb(); const expires = new Date(Date.now() + Number(data.expires_in || 3600) * 1000).toISOString();
   await sql`UPDATE calendar_connections SET access_token_encrypted = ${encryptCalendarToken(data.access_token)}, refresh_token_encrypted = ${data.refresh_token ? encryptCalendarToken(data.refresh_token) : connection.refresh_token_encrypted}, token_expires_at = ${expires}, status = 'active', last_error = NULL, updated_at = NOW() WHERE id = ${connection.id}`;
@@ -96,8 +98,8 @@ export async function externalBusy(profileIds: string[], startsAt: string, endsA
   const connections = await sql`SELECT * FROM calendar_connections WHERE profile_id = ANY(${profileIds}) AND status = 'active'` as Connection[];
   await Promise.all(connections.map(async (connection) => { try {
     const token = await validToken(connection); let busy: Busy[] = [];
-    if (connection.provider === 'google') { const r = await fetch('https://www.googleapis.com/calendar/v3/freeBusy', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ timeMin: startsAt, timeMax: endsAt, timeZone: 'America/Sao_Paulo', items: [{ id: connection.calendar_id }] }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || 'Falha ao consultar Google Calendar.'); busy = d.calendars?.[connection.calendar_id]?.busy || []; }
-    else { const r = await fetch('https://graph.microsoft.com/v1.0/me/calendar/getSchedule', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ schedules: [connection.account_email], startTime: { dateTime: startsAt, timeZone: 'UTC' }, endTime: { dateTime: endsAt, timeZone: 'UTC' }, availabilityViewInterval: 30 }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || 'Falha ao consultar Outlook.'); busy = (d.value?.[0]?.scheduleItems || []).map((x: any) => ({ starts_at: new Date(`${x.start.dateTime}Z`).toISOString(), ends_at: new Date(`${x.end.dateTime}Z`).toISOString() })); }
+    if (connection.provider === 'google') { const r = await fetch('https://www.googleapis.com/calendar/v3/freeBusy', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ timeMin: startsAt, timeMax: endsAt, timeZone: 'America/Sao_Paulo', items: [{ id: connection.calendar_id }] }), signal: AbortSignal.timeout(CALENDAR_FETCH_TIMEOUT_MS) }); const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || 'Falha ao consultar Google Calendar.'); busy = d.calendars?.[connection.calendar_id]?.busy || []; }
+    else { const r = await fetch('https://graph.microsoft.com/v1.0/me/calendar/getSchedule', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ schedules: [connection.account_email], startTime: { dateTime: startsAt, timeZone: 'UTC' }, endTime: { dateTime: endsAt, timeZone: 'UTC' }, availabilityViewInterval: 30 }), signal: AbortSignal.timeout(CALENDAR_FETCH_TIMEOUT_MS) }); const d = await r.json(); if (!r.ok) throw new Error(d.error?.message || 'Falha ao consultar Outlook.'); busy = (d.value?.[0]?.scheduleItems || []).map((x: any) => ({ starts_at: new Date(`${x.start.dateTime}Z`).toISOString(), ends_at: new Date(`${x.end.dateTime}Z`).toISOString() })); }
     result.set(connection.profile_id, busy.map((x: any) => ({ starts_at: x.start || x.starts_at, ends_at: x.end || x.ends_at })));
   } catch (error: any) {
     // Falhar fechado: se a agenda conectada não pode ser consultada, não oferecemos
@@ -124,9 +126,9 @@ export async function syncConfirmedBookingToCalendars(bookingId: string) {
   const booking = rows[0];
   if (!booking) return;
 
-  // 1. Agenda Central do Studio (OAuth2 Google ou Service Account fallback)
+  // 1. Agenda Central do Studio (OAuth2 Google ou Service Account fallback — PATCH idempotente)
   try {
-    await createStudioGoogleEvent(booking);
+    await upsertStudioGoogleEvent(booking);
   } catch (err) {
     console.error('[Calendar] Falha ao sincronizar Agenda Central Google:', err);
   }
@@ -138,22 +140,31 @@ export async function syncConfirmedBookingToCalendars(bookingId: string) {
     WHERE profile_id = ${booking.assigned_staff_id} AND status = 'active' AND provider = 'microsoft'
   ` as Connection[];
   await Promise.all(connections.map(async (connection) => { try {
-    const existing = await sql`SELECT id FROM booking_calendar_events WHERE booking_id = ${booking.id} AND connection_id = ${connection.id} AND sync_status = 'synced' AND external_event_id IS NOT NULL LIMIT 1`;
-    if (existing[0]) return;
+    const existing = await sql`SELECT external_event_id FROM booking_calendar_events WHERE booking_id = ${booking.id} AND connection_id = ${connection.id} AND sync_status = 'synced' AND external_event_id IS NOT NULL LIMIT 1` as Array<{ external_event_id?: string }>;
     const token = await validToken(connection); const title = `${booking.service_code === 'content_capture' ? 'Captação' : 'Agenda'} — ${booking.client_name}`;
     const body = { subject: title, body: { contentType: 'text', content: `Reserva Atelier ${booking.booking_code}\n${booking.client_notes || ''}` }, location: { displayName: [booking.location_name, booking.location_address].filter(Boolean).join(' — ') }, start: { dateTime: booking.starts_at, timeZone: 'UTC' }, end: { dateTime: booking.ends_at, timeZone: 'UTC' } };
-    const url = 'https://graph.microsoft.com/v1.0/me/calendar/events';
-    const response = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const event = await response.json(); if (!response.ok) throw new Error(event.error?.message || 'Falha ao criar evento externo.');
-    await sql`INSERT INTO booking_calendar_events (booking_id, connection_id, external_event_id, external_event_url, sync_status, synced_at, last_error, updated_at) VALUES (${booking.id}, ${connection.id}, ${event.id}, ${event.webLink || null}, 'synced', NOW(), NULL, NOW()) ON CONFLICT (booking_id, connection_id) DO UPDATE SET external_event_id = EXCLUDED.external_event_id, external_event_url = EXCLUDED.external_event_url, sync_status = 'synced', synced_at = NOW(), last_error = NULL, updated_at = NOW()`;
+    const existingId = existing[0]?.external_event_id;
+    const url = existingId ? `https://graph.microsoft.com/v1.0/me/events/${encodeURIComponent(existingId)}` : 'https://graph.microsoft.com/v1.0/me/calendar/events';
+    let response = await fetch(url, { method: existingId ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(CALENDAR_FETCH_TIMEOUT_MS) });
+    if (existingId && response.status === 404) {
+      response = await fetch('https://graph.microsoft.com/v1.0/me/calendar/events', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(CALENDAR_FETCH_TIMEOUT_MS) });
+    }
+    const event = await response.json(); if (!response.ok) throw new Error(event.error?.message || 'Falha ao sincronizar evento externo.');
+    await sql`INSERT INTO booking_calendar_events (booking_id, connection_id, external_event_id, external_event_url, sync_status, synced_at, last_error, updated_at) VALUES (${booking.id}, ${connection.id}, ${event.id || existingId}, ${event.webLink || null}, 'synced', NOW(), NULL, NOW()) ON CONFLICT (booking_id, connection_id) DO UPDATE SET external_event_id = EXCLUDED.external_event_id, external_event_url = EXCLUDED.external_event_url, sync_status = 'synced', synced_at = NOW(), last_error = NULL, updated_at = NOW()`;
   } catch (error: any) { await sql`INSERT INTO booking_calendar_events (booking_id, connection_id, sync_status, last_error, updated_at) VALUES (${booking.id}, ${connection.id}, 'error', ${String(error.message || error).slice(0, 500)}, NOW()) ON CONFLICT (booking_id, connection_id) DO UPDATE SET sync_status = 'error', last_error = EXCLUDED.last_error, updated_at = NOW()`; } }));
 }
 
 export async function removeBookingFromCalendars(bookingId: string) {
+  try {
+    await deleteStudioGoogleEvent(bookingId);
+  } catch (err) {
+    console.error('[Calendar] Falha ao remover evento da Agenda Central Google:', err);
+  }
   const sql = getDb();
   const links = await sql`SELECT e.id, e.external_event_id, c.* FROM booking_calendar_events e JOIN calendar_connections c ON c.id = e.connection_id WHERE e.booking_id = ${bookingId} AND e.sync_status = 'synced' AND e.external_event_id IS NOT NULL` as Array<any & Connection>;
   await Promise.all(links.map(async (link) => { try {
     const token = await validToken(link); const url = link.provider === 'google' ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(link.calendar_id)}/events/${encodeURIComponent(link.external_event_id)}` : `https://graph.microsoft.com/v1.0/me/events/${encodeURIComponent(link.external_event_id)}`;
-    const response = await fetch(url, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }); if (!response.ok && response.status !== 404) throw new Error('Falha ao remover evento externo.');
+    const response = await fetch(url, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(CALENDAR_FETCH_TIMEOUT_MS) }); if (!response.ok && response.status !== 404) throw new Error('Falha ao remover evento externo.');
     await sql`UPDATE booking_calendar_events SET sync_status = 'deleted', last_error = NULL, updated_at = NOW() WHERE id = ${link.id}`;
   } catch (error: any) { await sql`UPDATE booking_calendar_events SET sync_status = 'error', last_error = ${String(error.message || error).slice(0, 500)}, updated_at = NOW() WHERE id = ${link.id}`; } }));
 }

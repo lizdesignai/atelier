@@ -91,7 +91,8 @@ async function ensureServiceAccess(user: AuthPayload, service: ServiceRow): Prom
 export async function getAvailability(
   user: AuthPayload,
   serviceCode: string,
-  date: string
+  date: string,
+  options?: { staffId?: string | null; excludeBookingId?: string | null },
 ): Promise<DayAvailabilityResult> {
   const service = await getService(serviceCode);
   if (!service) throw new Error('Serviço de agenda indisponível.');
@@ -113,7 +114,7 @@ export async function getAvailability(
     };
   }
 
-  const snapshot = await loadRangeSnapshot(date, date);
+  const snapshot = await loadRangeSnapshot(date, date, options);
   return computeDaySlots({
     date,
     durationMinutes: service.default_duration_minutes,
@@ -127,7 +128,8 @@ export async function getAvailability(
 export async function getMonthAvailabilitySummary(
   user: AuthPayload,
   serviceCode: string,
-  yearMonth: string
+  yearMonth: string,
+  options?: { staffId?: string | null },
 ): Promise<MonthDaySummary[]> {
   const service = await getService(serviceCode);
   if (!service) throw new Error('Serviço de agenda indisponível.');
@@ -146,7 +148,7 @@ export async function getMonthAvailabilitySummary(
   finalDate.setDate(finalDate.getDate() + service.max_advance_days);
   const maxDate = localDateFor(finalDate);
 
-  const snapshot = await loadRangeSnapshot(firstDate, lastDate);
+  const snapshot = await loadRangeSnapshot(firstDate, lastDate, options);
   const now = new Date();
   const out: MonthDaySummary[] = [];
 
@@ -234,7 +236,9 @@ export async function createBooking(input: {
   if (Number.isNaN(startsAt.getTime())) throw new Error('Horário inválido.');
 
   const date = localDateFor(startsAt);
-  const dayAvailability = await getAvailability(input.user, input.serviceCode, date);
+  const dayAvailability = await getAvailability(input.user, input.serviceCode, date, {
+    staffId: input.preferredStaffId || null,
+  });
   const requestedSlot = dayAvailability.slots.find((slot) => slot.startsAt === startsAt.toISOString());
   if (!requestedSlot) {
     throw new Error(

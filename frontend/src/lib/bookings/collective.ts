@@ -5,6 +5,7 @@ import { getDb } from '@/lib/db';
 import type { AuthPayload } from '@/lib/auth';
 import { ensureBookingCaptureSchema } from './captureSchema';
 import { ensureLeadFromCapture } from './leadFromCapture';
+import { addMinutes, atSaoPaulo } from './availabilityRules';
 
 export interface CollectiveSlot {
   index: number;
@@ -107,9 +108,13 @@ export async function createCollectiveSession(input: {
   title?: string | null;
   description?: string | null;
   coverUrl?: string | null;
+  slotMinutes?: number;
+  capacity?: number;
 }): Promise<string> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('Data inválida.');
   if (!/^\d{2}:\d{2}$/.test(input.startsTime)) throw new Error('Horário inválido.');
+  const slotMinutes = Number(input.slotMinutes ?? 40);
+  const capacity = Number(input.capacity ?? 10);
   const sql = getDb();
   await ensureBookingCaptureSchema(sql);
   const staff = (await sql`
@@ -118,12 +123,50 @@ export async function createCollectiveSession(input: {
        AND COALESCE(contract_status, 'active') <> 'dismissed' LIMIT 1
   `) as Array<{ id: string }>;
   if (!staff[0]) throw new Error('Colaborador responsável inválido.');
+
+  const winStart = atSaoPaulo(input.date, input.startsTime);
+  const winEnd = addMinutes(winStart, capacity * slotMinutes);
+  const [bookingConflicts, blackoutConflicts, openSessions] = await Promise.all([
+    sql`
+      SELECT id FROM public.bookings
+       WHERE status IN ('pending', 'confirmed')
+         AND starts_at < ${winEnd.toISOString()} AND ends_at > ${winStart.toISOString()}
+       LIMIT 1
+    `,
+    sql`
+      SELECT id FROM public.booking_blackouts
+       WHERE starts_at < ${winEnd.toISOString()} AND ends_at > ${winStart.toISOString()}
+       LIMIT 1
+    `,
+    sql`
+      SELECT session_date::text AS session_date, starts_time::text AS starts_time,
+             slot_minutes, capacity
+        FROM public.capture_collective_sessions
+       WHERE status = 'open' AND session_date = ${input.date}::date
+    `,
+  ]);
+  const hasBookingConflict = (bookingConflicts as unknown[]).length > 0;
+  const hasBlackoutConflict = (blackoutConflicts as unknown[]).length > 0;
+  const hasSessionConflict = (openSessions as Array<Record<string, unknown>>).some((s) => {
+    const sStart = atSaoPaulo(
+      String(s.session_date || input.date).slice(0, 10),
+      String(s.starts_time || '').slice(0, 5),
+    );
+    const sEnd = addMinutes(sStart, Number(s.capacity || 10) * Number(s.slot_minutes || 40));
+    return sStart.getTime() < winEnd.getTime() && sEnd.getTime() > winStart.getTime();
+  });
+  if (hasBookingConflict || hasBlackoutConflict || hasSessionConflict) {
+    throw new Error(
+      'Conflito de agenda: já existe reserva ativa, bloqueio ou sessão coletiva neste intervalo.',
+    );
+  }
+
   const rows = (await sql`
     INSERT INTO capture_collective_sessions
-      (session_date, starts_time, staff_profile_id, capture_modality, location_name, created_by,
+      (session_date, starts_time, staff_profile_id, capture_modality, location_name, slot_minutes, capacity, created_by,
        title, description, cover_url, location_address)
     VALUES (${input.date}, ${input.startsTime}, ${input.staffId}::uuid, ${input.captureModality},
-            ${input.locationName}, ${input.createdBy},
+            ${input.locationName}, ${slotMinutes}, ${capacity}, ${input.createdBy},
             ${input.title || null}, ${input.description || null}, ${input.coverUrl || null}, ${input.locationAddress || null})
     RETURNING id
   `) as Array<{ id: string }>;

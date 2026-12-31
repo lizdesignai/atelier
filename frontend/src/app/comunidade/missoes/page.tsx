@@ -1,304 +1,241 @@
-// src/app/comunidade/missoes/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import {
-  Award, CheckCircle2, ArrowRight, Loader2,
-  MessageSquare, HelpCircle, Users, Handshake, RefreshCw, Info, ShieldCheck
-} from "lucide-react";
 import Link from "next/link";
-import { supabase } from "../../../lib/supabase";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  Handshake,
+  HelpCircle,
+  MessageSquare,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import { AtelierEditorialLoader } from "@/components/shared/AtelierEditorialLoader";
+import {
+  VENETO_RECOGNITION_PILLARS,
+  type VenetoMember,
+  type VenetoPayload,
+  type VenetoRecognition,
+} from "@/lib/veneto/types";
 
 const VALUE_CYCLE_STEPS = [
   {
     step: "01",
     title: "Conteúdo ou Pergunta Inicial",
-    description:
-      "Publicar uma dúvida real do seu negócio, um projeto em construção ou um aprendizado aplicável no Feed ou em Trocas.",
-    ctaLabel: "Publicar no Feed ou Trocas",
-    href: "/comunidade?destino=trocas",
-    icon: <HelpCircle size={20} />
+    description: "Publicar uma dúvida real, um bastidor em construção ou um aprendizado aplicável no Vêneto.",
+    ctaLabel: "Abrir Feed",
+    href: "/comunidade?area=for_you",
+    icon: HelpCircle,
   },
   {
     step: "02",
     title: "Conversa com Respostas Úteis",
-    description:
-      "Contribuir nas dúvidas de outros empreendedores ou marcar uma resposta recebida como Solução Útil.",
-    ctaLabel: "Ver perguntas sem resposta",
-    href: "/comunidade?destino=feed&modo=atencao",
-    icon: <MessageSquare size={20} />
+    description: "Contribuir nas dúvidas de outros fundadores ou marcar uma resposta como Solução Útil.",
+    ctaLabel: "Ver Trocas",
+    href: "/comunidade?area=trocas",
+    icon: MessageSquare,
   },
   {
     step: "03",
-    title: "Descoberta de Pessoas com Afinidade",
-    description:
-      "Completar seu perfil profissional (o que oferece e o que procura) e conectar-se a membros complementares.",
-    ctaLabel: "Explorar Diretório de Pessoas",
-    href: "/comunidade?destino=pessoas",
-    icon: <Users size={20} />
+    title: "Descoberta de Pessoas",
+    description: "Completar seu perfil Founder (o que oferece e procura) e seguir membros complementares.",
+    ctaLabel: "Explorar Rede",
+    href: "/comunidade?area=pessoas",
+    icon: Users,
   },
   {
     step: "04",
-    title: "Conexão, Feedback ou Colaboração",
-    description:
-      "Participar do Laboratório de Projetos com críticas construtivas ou iniciar uma parceria em Oportunidades.",
-    ctaLabel: "Ir ao Laboratório de Projetos",
-    href: "/comunidade?destino=laboratorio",
-    icon: <Handshake size={20} />
+    title: "Feedback ou Parceria B2B",
+    description: "Participar do Laboratório com críticas construtivas ou abrir uma conversa em Oportunidades.",
+    ctaLabel: "Ver Oportunidades",
+    href: "/comunidade?area=oportunidades",
+    icon: Handshake,
   },
   {
     step: "05",
     title: "Retorno com Novos Aprendizados",
-    description:
-      "Aplicar os materiais do Estúdio Liz no seu negócio e compartilhar os resultados e bastidores com a rede.",
-    ctaLabel: "Acessar Estúdio Liz",
-    href: "/comunidade?destino=estudio",
-    icon: <RefreshCw size={20} />
-  }
-];
-
-const RECOGNITION_PILLARS = [
-  {
-    key: "ajuda_util",
-    title: "Ajuda útil",
-    subtitle: "Respostas marcadas como úteis por quem fez a pergunta",
-    criteria:
-      "Atribuído sempre que um membro resolve uma dúvida em Trocas ou recebe validação direta pela utilidade prática da sua resposta.",
-    color: "bg-amber-50 border-amber-200 text-amber-800"
+    description: "Aplicar os materiais do Estúdio Veronna no seu negócio e compartilhar os resultados.",
+    ctaLabel: "Abrir Estúdio",
+    href: "/comunidade?area=estudio",
+    icon: RefreshCw,
   },
-  {
-    key: "curadoria",
-    title: "Curadoria",
-    subtitle: "Materiais, referências e resumos relevantes compartilhados",
-    criteria:
-      "Atribuído a quem sintetiza aprendizados, compartilha referências qualificadas e enriquece o repertório estratégico da comunidade.",
-    color: "bg-purple-50 border-purple-200 text-purple-800"
-  },
-  {
-    key: "colaboracao",
-    title: "Colaboração",
-    subtitle: "Conexões, feedbacks construtivos e parcerias iniciadas",
-    criteria:
-      "Atribuído a membros que analisam projetos no Laboratório com profundidade ou estabelecem parcerias reais com outros negócios.",
-    color: "bg-emerald-50 border-emerald-200 text-emerald-800"
-  },
-  {
-    key: "acolhimento",
-    title: "Acolhimento",
-    subtitle: "Boas-vindas e apoio aos novos membros",
-    criteria:
-      "Atribuído a quem recebe novos participantes, responde primeiras publicações e fortalece o senso de pertencimento no Vêneto.",
-    color: "bg-blue-50 border-blue-200 text-blue-800"
-  }
 ];
 
 export default function CicloDeValorPage() {
-  const [isLoading, setIsLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  const [myRecognitions, setMyRecognitions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState<VenetoMember | null>(null);
+  const [myRecognitions, setMyRecognitions] = useState<VenetoRecognition[]>([]);
   const [cycleProgress, setCycleProgress] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const loadData = async () => {
-      setIsLoading(true);
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const uid = session?.user?.id || "";
-        const res = await fetch(`/api/veneto?userId=${encodeURIComponent(uid)}`);
-        const data = await res.json();
-
-        const profiles: any[] = data.profiles || [];
-        const me = profiles.find((p) => p.id === uid) || profiles[0];
+        const res = await fetch("/api/veneto", {
+          signal: AbortSignal.timeout(15000),
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error("Falha ao carregar ciclo de valor.");
+        const data = (await res.json()) as VenetoPayload;
+        const me = data.currentUser;
         setCurrentUser(me);
 
-        if (me) {
-          const recs = (data.recognitions || []).filter((r: any) => r.user_id === me.id);
-          setMyRecognitions(recs);
-
-          const myPosts = (data.posts || []).filter((p: any) => p.author_id === me.id);
-          const myConns = (data.connections || []).filter(
-            (c: any) => c.follower_id === me.id || c.following_id === me.id
+        if (me?.id) {
+          const recs = (data.recognitions || []).filter(
+            (r) => r.to_user_id === me.id && !r.is_contested,
           );
+          setMyRecognitions(recs);
+          const myPosts = (data.posts || []).filter((p) => p.author_id === me.id);
+          const hasConnections = (data.followingIds || []).length > 0;
 
           setCycleProgress({
             "01": myPosts.length > 0,
-            "02": recs.some((r: any) => r.pillar === "ajuda_util") || myPosts.some((p: any) => (p.comments_count || 0) > 0),
-            "03": Boolean(me.o_que_oferece && me.o_que_procura) || myConns.length > 0,
+            "02":
+              recs.some((r) => r.badge_type === "ajuda_util") ||
+              myPosts.some((p) => Number(p.comments_count || 0) > 0),
+            "03": Boolean(me.o_que_oferece && me.o_que_procura) || hasConnections,
             "04":
-              recs.some((r: any) => r.pillar === "colaboracao") ||
-              myPosts.some((p: any) => p.post_type === "feedback" || p.post_type === "parceria"),
-            "05": myPosts.some((p: any) => p.post_type === "aprendizado" || p.post_type === "conquista")
+              recs.some((r) => r.badge_type === "colaboracao") ||
+              myPosts.some((p) => p.post_type === "feedback" || p.post_type === "parceria"),
+            "05": myPosts.some((p) => p.post_type === "aprendizado" || p.post_type === "conquista"),
           });
         }
       } catch (err) {
-        console.error("Erro ao carregar Ciclo de Valor:", err);
+        console.warn("[CicloDeValorPage] load:", err);
       } finally {
-        setIsLoading(false);
+        setLoading(false);
       }
     };
-    loadData();
+    void loadData();
   }, []);
 
-  if (isLoading) {
+  if (loading) {
     return (
-      <div className="flex justify-center py-20 w-full">
-        <Loader2 size={32} className="animate-spin text-[var(--color-atelier-terracota)]" />
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <AtelierEditorialLoader />
       </div>
     );
   }
 
-  const completedStepsCount = Object.values(cycleProgress).filter(Boolean).length;
+  const completedCount = Object.values(cycleProgress).filter(Boolean).length;
 
   return (
-    <div className="flex flex-col gap-6 max-w-[1050px] mx-auto w-full animate-[fadeInUp_0.6s_ease-out_both] pb-12 px-2">
-      {/* HEADER */}
-      <div className="flex flex-col gap-2 mt-2">
+    <div className="flex flex-col gap-4 max-w-[920px] mx-auto w-full px-2 sm:px-0">
+      <div className="flex flex-col gap-2">
         <Link
           href="/comunidade"
-          className="inline-flex items-center gap-2 text-[var(--color-atelier-grafite)]/60 hover:text-[var(--color-atelier-terracota)] transition-colors font-roboto text-[10px] uppercase tracking-widest font-bold bg-white/70 w-fit px-4 py-2 rounded-full border border-white shadow-sm"
+          className="inline-flex items-center gap-1.5 w-fit px-3.5 py-1.5 rounded-full bg-[var(--panel-bg)] border border-[var(--panel-border)] text-[11px] font-bold uppercase tracking-wider text-[var(--color-atelier-grafite)]/75 hover:text-[var(--color-atelier-terracota)]"
         >
-          ← Voltar ao Vêneto
+          <ArrowLeft size={13} />
+          <span>Voltar ao Vêneto</span>
         </Link>
-        <div className="flex items-center gap-3 mt-2">
-          <Award size={28} className="text-[var(--color-atelier-terracota)]" />
-          <h1 className="font-elegant text-4xl md:text-5xl text-[var(--color-atelier-grafite)] leading-none">
+        <div className="flex items-center gap-2.5 mt-1">
+          <Award size={26} className="text-[var(--color-atelier-terracota)]" />
+          <h1 className="font-elegant text-3xl sm:text-4xl text-[var(--color-atelier-grafite)] leading-none">
             Ciclo de Valor & <span className="italic text-[var(--color-atelier-terracota)]">Reconhecimento.</span>
           </h1>
         </div>
-        <p className="font-roboto text-sm text-[var(--color-atelier-grafite)]/75 max-w-2xl mt-1 leading-relaxed">
-          No Vêneto, não usamos rankings artificiais nem pontos por volume de postagens. Valorizamos trocas genuínas: o conteúdo cria conversas, as conversas constroem relações e as relações geram oportunidades.
+        <p className="text-xs sm:text-sm text-[var(--color-atelier-grafite)]/75 max-w-2xl leading-relaxed">
+          Sem rankings artificiais nem pontos por volume. No Vêneto, a reputação nasce de trocas úteis, curadoria e colaboração real.
         </p>
       </div>
 
-      {/* BANNER DO CICLO DE VALOR (SEÇÃO 8) */}
-      <div className="glass-panel p-8 rounded-[2.5rem] bg-gradient-to-br from-[#0D1D30] to-[#3a332c] text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="flex flex-col gap-2 max-w-xl">
-          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#D49A6A]">
-            O Princípio do Vêneto · Seção 8
-          </span>
-          <h2 className="font-elegant text-3xl md:text-4xl leading-tight">
-            Você entra por uma necessidade. Fica pelas relações, pelo aprendizado e pelas oportunidades.
-          </h2>
-          <p className="text-xs text-white/75 leading-relaxed mt-1">
-            Acompanhe abaixo as 5 etapas do Ciclo de Valor da rede e veja os reconhecimentos qualitativos atribuídos à sua trajetória.
+      <section className="rounded-3xl bg-[var(--color-veronna-navy)] text-[#FAF7F2] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[var(--panel-border)]">
+        <div className="max-w-lg">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#D49A6A]">
+            {currentUser?.nome ? `Jornada de ${currentUser.nome.split(" ")[0]}` : "Sua jornada"}
           </p>
+          <h2 className="font-elegant text-2xl sm:text-3xl leading-snug mt-1">
+            Você entra por uma necessidade. Fica pelas relações e oportunidades.
+          </h2>
         </div>
+        <div className="rounded-2xl bg-white/10 border border-white/15 px-5 py-4 text-center shrink-0">
+          <p className="text-[10px] uppercase tracking-widest opacity-75">Etapas vivenciadas</p>
+          <p className="font-elegant text-4xl text-[#D49A6A] tabular-nums my-0.5">{completedCount} / 5</p>
+          <p className="text-[11px] opacity-80">{myRecognitions.length} reconhecimentos</p>
+        </div>
+      </section>
 
-        <div className="bg-white/10 backdrop-blur-md p-6 rounded-3xl border border-white/15 min-w-[230px] text-center">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-white/70 block">
-            Etapas Vivenciadas no Ciclo
+      <section className="rounded-3xl bg-[var(--panel-bg)] border border-[var(--panel-border)] p-4 sm:p-5 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-elegant text-2xl text-[var(--color-atelier-grafite)]">Os 4 Pilares</h2>
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--color-atelier-grafite)]/70">
+            <ShieldCheck size={13} className="text-[var(--color-atelier-terracota)]" />
+            Critérios abertos e contestáveis no perfil
           </span>
-          <div className="font-elegant text-5xl text-[#D49A6A] my-1">
-            {completedStepsCount} / 5
-          </div>
-          <span className="text-[11px] text-white/80 font-medium">
-            { myRecognitions.length } reconhecimentos recebidos
-          </span>
-        </div>
-      </div>
-
-      {/* OS 4 PILARES DE RECONHECIMENTO TRANSPARENTE (SEÇÃO 10) */}
-      <div className="glass-panel bg-white/80 p-6 md:p-8 rounded-[2.5rem] border border-white shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-6">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-terracota)]">
-              Reconhecimento Sem Gamificação Vazia · Seção 10
-            </span>
-            <h2 className="font-elegant text-3xl text-[var(--color-atelier-grafite)]">
-              Os 4 Pilares de Contribuição Real
-            </h2>
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-[var(--color-atelier-grafite)]/60 bg-[#E2ECF3] px-3.5 py-2 rounded-xl border border-gray-200">
-            <ShieldCheck size={14} className="text-[var(--color-atelier-terracota)]" />
-            Critérios claros, abertos e contestáveis no perfil
-          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {RECOGNITION_PILLARS.map((p) => {
-            const count = myRecognitions.filter((r) => r.pillar === p.key && !r.is_contested).length;
+        <div className="grid sm:grid-cols-2 gap-2.5">
+          {VENETO_RECOGNITION_PILLARS.map((pillar) => {
+            const count = myRecognitions.filter((r) => r.badge_type === pillar.key).length;
             return (
               <div
-                key={p.key}
-                className="p-5 rounded-2xl bg-[#E2ECF3] border border-gray-100 flex flex-col justify-between gap-3"
+                key={pillar.key}
+                className="p-4 rounded-2xl bg-[var(--color-atelier-creme)]/65 dark:bg-white/[0.04] border border-[var(--panel-border)] flex flex-col gap-2"
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border ${p.color}`}>
-                      {p.title}
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-terracota)]">
+                      {pillar.label}
                     </span>
-                    <h3 className="font-bold text-sm text-[var(--color-atelier-grafite)] mt-2">
-                      {p.subtitle}
-                    </h3>
+                    <p className="text-xs font-bold mt-0.5">{pillar.subtitle}</p>
                   </div>
-                  <div className="px-3.5 py-1.5 rounded-xl bg-white border border-gray-200 font-elegant text-2xl text-[var(--color-atelier-grafite)]">
+                  <span className="px-2.5 py-1 rounded-xl bg-[var(--panel-bg)] border border-[var(--panel-border)] font-elegant text-xl tabular-nums">
                     {count}
-                  </div>
+                  </span>
                 </div>
-                <p className="text-xs text-[var(--color-atelier-grafite)]/70 leading-relaxed">
-                  <strong>Critério:</strong> {p.criteria}
+                <p className="text-[11px] text-[var(--color-atelier-grafite)]/70 leading-relaxed">
+                  {pillar.criteria}
                 </p>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* AS 5 ETAPAS DO CICLO DE VALOR (SEÇÃO 8) */}
-      <div className="flex flex-col gap-4">
-        <h2 className="font-elegant text-3xl text-[var(--color-atelier-grafite)] px-1">
-          As 5 Etapas do Ciclo de Valor no Vêneto
-        </h2>
+      <section className="flex flex-col gap-2.5">
         {VALUE_CYCLE_STEPS.map((item) => {
+          const Icon = item.icon;
           const isDone = Boolean(cycleProgress[item.step]);
           return (
-            <motion.div
+            <div
               key={item.step}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="glass-panel bg-white/80 p-6 rounded-3xl border border-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5"
+              className="rounded-3xl bg-[var(--panel-bg)] border border-[var(--panel-border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              <div className="flex items-start gap-4">
+              <div className="flex items-start gap-3">
                 <div
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 font-bold text-xs ${
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border ${
                     isDone
-                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                      : "bg-[#E2ECF3] text-[var(--color-atelier-terracota)] border border-[#142C48]/20"
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                      : "bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.05] text-[var(--color-atelier-terracota)] border-[var(--panel-border)]"
                   }`}
                 >
-                  {isDone ? <CheckCircle2 size={20} /> : item.icon}
+                  {isDone ? <CheckCircle2 size={18} /> : <Icon size={18} />}
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-terracota)]">
-                      Etapa {item.step}
-                    </span>
-                    {isDone && (
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
-                        Vivenciada
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="font-elegant text-2xl text-[var(--color-atelier-grafite)] mt-0.5">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-[var(--color-atelier-grafite)]/75 mt-1 max-w-xl leading-relaxed">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-atelier-terracota)]">
+                    Etapa {item.step} {isDone ? "· Vivenciada" : ""}
+                  </span>
+                  <h3 className="font-elegant text-xl text-[var(--color-atelier-grafite)]">{item.title}</h3>
+                  <p className="text-xs text-[var(--color-atelier-grafite)]/75 mt-0.5 max-w-xl">
                     {item.description}
                   </p>
                 </div>
               </div>
-
               <Link
                 href={item.href}
-                className="px-5 py-3 rounded-xl bg-[var(--color-atelier-grafite)] text-white text-[10px] font-bold uppercase tracking-widest hover:bg-[var(--color-atelier-terracota)] transition-colors flex items-center gap-2 shrink-0 w-fit"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--tess-accent)] text-[var(--tess-on-accent)] text-[11px] font-bold shrink-0 w-fit"
               >
-                {item.ctaLabel} <ArrowRight size={13} />
+                <span>{item.ctaLabel}</span>
+                <ArrowRight size={13} />
               </Link>
-            </motion.div>
+            </div>
           );
         })}
-      </div>
+      </section>
     </div>
   );
 }

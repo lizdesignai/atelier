@@ -139,114 +139,140 @@ export async function fetchStudioGoogleEvents(
   }
 }
 
-export async function createStudioGoogleEvent(booking: {
-  id: string;
-  booking_code: string;
-  service_code: string;
-  capture_modality?: string | null;
-  starts_at: string;
-  ends_at: string;
-  location_name?: string | null;
-  location_address?: string | null;
-  client_notes?: string | null;
-  client_name?: string | null;
-  client_email?: string | null;
-  staff_name?: string | null;
-  staff_email?: string | null;
-}): Promise<{ synced: boolean; externalEventId?: string; htmlLink?: string | null }> {
+import {
+  buildGoogleEventPayload,
+  type BookingForGoogleEvent,
+} from './googleStudioPayload';
+export type { BookingForGoogleEvent } from './googleStudioPayload';
+
+async function resolveExistingGoogleEventId(
+  bookingId: string,
+  connectionId: string | null,
+): Promise<string | null> {
+  const sql = getDb();
+  if (connectionId) {
+    const rows = (await sql`
+      SELECT external_event_id FROM public.booking_calendar_events
+       WHERE booking_id = ${bookingId} AND connection_id = ${connectionId}
+         AND sync_status <> 'deleted' AND external_event_id IS NOT NULL
+       LIMIT 1
+    `) as Array<{ external_event_id?: string | null }>;
+    if (rows[0]?.external_event_id) return String(rows[0].external_event_id);
+  }
+  try {
+    const bookingRows = (await sql`
+      SELECT google_event_id FROM public.bookings WHERE id = ${bookingId} LIMIT 1
+    `) as Array<{ google_event_id?: string | null }>;
+    if (bookingRows[0]?.google_event_id) return String(bookingRows[0].google_event_id);
+  } catch (err) {
+    console.warn('[GoogleCalendar] Aviso ao ler google_event_id:', err);
+  }
+  return null;
+}
+
+/** Cria ou atualiza (PATCH idempotente) o evento da reserva na Agenda Central Google. */
+export async function upsertStudioGoogleEvent(
+  booking: BookingForGoogleEvent,
+): Promise<{
+  synced: boolean;
+  operation?: 'created' | 'updated';
+  externalEventId?: string;
+  htmlLink?: string | null;
+}> {
   const creds = await resolveGoogleCredentials();
   if (!creds) return { synced: false };
 
-  const titlePrefix =
-    booking.service_code === 'content_capture'
-      ? booking.capture_modality === 'video'
-        ? 'Captação de Vídeo'
-        : booking.capture_modality === 'photo'
-          ? 'Captação Fotográfica'
-          : 'Captação'
-      : booking.service_code === 'discovery_call'
-        ? 'Descoberta'
-        : 'Reunião Estratégica';
-  const summary = `${titlePrefix} — ${booking.client_name || 'Cliente'}`;
-  const location = [booking.location_name, booking.location_address].filter(Boolean).join(' — ');
-  const descriptionLines = [
-    `Reserva Atelier ${booking.booking_code}`,
-    booking.staff_name ? `Especialista: ${booking.staff_name}` : null,
-    booking.client_notes ? booking.client_notes : null,
-  ].filter(Boolean);
+  const { payload, hasAttendees } = buildGoogleEventPayload(booking, creds.mode, STUDIO_CALENDAR_TIMEZONE);
+  const existingEventId = await resolveExistingGoogleEventId(booking.id, creds.connectionId);
+  const basePath = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(creds.calendarId)}/events`;
+  const headers = { Authorization: `Bearer ${creds.accessToken}`, 'Content-Type': 'application/json' };
 
-  const payload: Record<string, unknown> = {
-    summary,
-    description: descriptionLines.join('\n').trim(),
-    location: location || undefined,
-    start: { dateTime: booking.starts_at, timeZone: STUDIO_CALENDAR_TIMEZONE },
-    end: { dateTime: booking.ends_at, timeZone: STUDIO_CALENDAR_TIMEZONE },
+  const callGoogle = (method: 'POST' | 'PATCH', eventId?: string) => {
+    const endpoint = new URL(eventId ? `${basePath}/${encodeURIComponent(eventId)}` : basePath);
+    if (hasAttendees) endpoint.searchParams.set('sendUpdates', 'all');
+    return fetch(endpoint.toString(), {
+      method,
+      headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
+    });
   };
 
-  const attendees: Array<{ email: string }> = [];
-  if (creds.mode === 'oauth') {
-    if (booking.client_email) attendees.push({ email: booking.client_email });
-    if (booking.staff_email && booking.staff_email !== booking.client_email) {
-      attendees.push({ email: booking.staff_email });
-    }
-    if (attendees.length > 0) payload.attendees = attendees;
+  let usedPatch = Boolean(existingEventId);
+  let response = existingEventId ? await callGoogle('PATCH', existingEventId) : await callGoogle('POST');
+  if (existingEventId && (response.status === 404 || response.status === 410)) {
+    usedPatch = false;
+    response = await callGoogle('POST');
   }
-
-  const endpoint = new URL(
-    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(creds.calendarId)}/events`,
-  );
-  if (attendees.length > 0) {
-    endpoint.searchParams.set('sendUpdates', 'all');
-  }
-
-  const response = await fetch(endpoint.toString(), {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${creds.accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
-  });
   const event = await response.json();
   if (!response.ok) {
-    throw new Error(event.error?.message || 'Falha ao criar evento no Google Calendar.');
+    throw new Error(event.error?.message || 'Falha ao sincronizar evento no Google Calendar.');
   }
 
+  const eventId = String(event.id);
+  const htmlLink = event.htmlLink ? String(event.htmlLink) : null;
   const sql = getDb();
-  if (event.htmlLink) {
-    try {
-      await sql`
-        UPDATE public.bookings
-           SET google_event_url = ${String(event.htmlLink)}, updated_at = NOW()
-         WHERE id = ${booking.id}
-      `;
-    } catch (err) {
-      console.warn('[GoogleCalendar] Aviso ao salvar google_event_url:', err);
-    }
+  try {
+    await sql`
+      UPDATE public.bookings
+         SET google_event_id = ${eventId}, google_event_url = ${htmlLink}, updated_at = NOW()
+       WHERE id = ${booking.id}
+    `;
+  } catch (err) {
+    console.warn('[GoogleCalendar] Aviso ao salvar google_event_id/url:', err);
   }
-
   if (creds.connectionId) {
     await sql`
       INSERT INTO public.booking_calendar_events
         (booking_id, connection_id, external_event_id, external_event_url, sync_status, synced_at, last_error, updated_at)
       VALUES
-        (${booking.id}, ${creds.connectionId}, ${event.id}, ${event.htmlLink || null}, 'synced', NOW(), NULL, NOW())
+        (${booking.id}, ${creds.connectionId}, ${eventId}, ${htmlLink}, 'synced', NOW(), NULL, NOW())
       ON CONFLICT (booking_id, connection_id) DO UPDATE SET
         external_event_id = EXCLUDED.external_event_id,
         external_event_url = EXCLUDED.external_event_url,
-        sync_status = 'synced',
-        synced_at = NOW(),
-        last_error = NULL,
-        updated_at = NOW()
+        sync_status = 'synced', synced_at = NOW(), last_error = NULL, updated_at = NOW()
     `;
   }
+  return { synced: true, operation: usedPatch ? 'updated' : 'created', externalEventId: eventId, htmlLink };
+}
 
-  return {
-    synced: true,
-    externalEventId: String(event.id),
-    htmlLink: event.htmlLink ? String(event.htmlLink) : null,
-  };
+export const createStudioGoogleEvent = upsertStudioGoogleEvent;
+
+/** Remove (DELETE idempotente) o evento da reserva na Agenda Central Google. */
+export async function deleteStudioGoogleEvent(bookingId: string): Promise<{ deleted: boolean }> {
+  const creds = await resolveGoogleCredentials();
+  if (!creds) return { deleted: false };
+  const existingEventId = await resolveExistingGoogleEventId(bookingId, creds.connectionId);
+  if (!existingEventId) return { deleted: false };
+
+  const endpoint = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(creds.calendarId)}/events/${encodeURIComponent(existingEventId)}`;
+  const response = await fetch(endpoint, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${creds.accessToken}` },
+    signal: AbortSignal.timeout(GOOGLE_FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok && response.status !== 404 && response.status !== 410) {
+    throw new Error('Falha ao remover evento do Google Calendar.');
+  }
+
+  const sql = getDb();
+  if (creds.connectionId) {
+    await sql`
+      UPDATE public.booking_calendar_events
+         SET sync_status = 'deleted', last_error = NULL, updated_at = NOW()
+       WHERE booking_id = ${bookingId} AND connection_id = ${creds.connectionId}
+    `;
+  }
+  try {
+    await sql`
+      UPDATE public.bookings
+         SET google_event_id = NULL, google_event_url = NULL, updated_at = NOW()
+       WHERE id = ${bookingId}
+    `;
+  } catch (err) {
+    console.warn('[GoogleCalendar] Aviso ao limpar google_event_id/url:', err);
+  }
+  return { deleted: true };
 }
 
 export async function testStudioGoogleConnection(): Promise<{

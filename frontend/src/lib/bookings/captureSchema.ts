@@ -36,6 +36,7 @@ export function ensureBookingCaptureSchema(sql: Sql): Promise<void> {
 
 async function runMigration(sql: Sql) {
   await sql`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS capture_modality VARCHAR(20)`;
+  await sql`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS google_event_id TEXT`;
   await sql`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS google_event_url TEXT`;
   await sql`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS contact_phone VARCHAR(30)`;
   await sql`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS booking_kind VARCHAR(20) NOT NULL DEFAULT 'individual'`;

@@ -1,8 +1,11 @@
 import 'server-only';
 
 import { getDb } from '@/lib/db';
+import type { AuthPayload } from '@/lib/auth';
 import { NotificationEngine } from '@/lib/NotificationEngine';
 import { removeBookingFromCalendars, syncConfirmedBookingToCalendars } from '@/lib/calendar/service';
+import { localDateFor } from './availabilityRules';
+import { getAvailability } from './service';
 import { syncBookingToTessera } from './tesseraSync';
 
 type BookingRow = {
@@ -178,5 +181,70 @@ export async function reassignBookingStaff(id: string, assignedStaffId: string, 
     await sql`UPDATE public.tasks SET assigned_to = ${assignedStaffId}::uuid, updated_at = NOW() WHERE id = ${updated.task_id}::uuid`;
   }
   await syncBookingToTessera(id).catch((err) => console.error('[booking:tesseraSync] reassignBooking', err));
+  if (updated?.status === 'confirmed') {
+    await syncConfirmedBookingToCalendars(id);
+  }
   return updated;
+}
+
+/** Reagenda uma reserva validando conflitos sem auto-bloqueio e atualizando calendário via PATCH idempotente. */
+export async function rescheduleBooking(
+  id: string,
+  input: { startsAt: string; actor: AuthPayload; isAdmin?: boolean; note?: string },
+) {
+  const booking = await readBooking(id);
+  if (!booking) throw new Error('Reserva não encontrada.');
+  if (!['pending', 'confirmed'].includes(booking.status)) {
+    throw new Error('Apenas reservas pendentes ou confirmadas podem ser reagendadas.');
+  }
+  if (!input.isAdmin) {
+    if (booking.profile_id !== input.actor.sub) {
+      throw new Error('Você não tem permissão para reagendar esta reserva.');
+    }
+    const minCutoffMs = Date.now() + 24 * 3_600_000;
+    if (new Date(booking.starts_at).getTime() <= minCutoffMs) {
+      throw new Error('Esta reserva não pode mais ser reagendada por aqui (menos de 24h).');
+    }
+  }
+
+  const nextStart = new Date(input.startsAt);
+  if (Number.isNaN(nextStart.getTime())) throw new Error('Novo horário inválido.');
+  const date = localDateFor(nextStart);
+  const availability = await getAvailability(input.actor, booking.service_code, date, {
+    staffId: booking.assigned_staff_id,
+    excludeBookingId: id,
+  });
+  const matchingSlot = availability.slots.find((slot) => slot.startsAt === nextStart.toISOString());
+  if (!matchingSlot) {
+    throw new Error(
+      availability.blockedReason === 'capture_day'
+        ? 'Este dia está bloqueado por captação.'
+        : 'O novo horário não está disponível para este especialista.',
+    );
+  }
+
+  const sql = getDb();
+  await sql`
+    UPDATE public.bookings
+       SET starts_at = ${matchingSlot.startsAt}, ends_at = ${matchingSlot.endsAt}, updated_at = NOW()
+     WHERE id = ${id}::uuid
+  `;
+  await sql`
+    INSERT INTO public.booking_events (booking_id, event_type, actor_profile_id, payload)
+    VALUES (
+      ${id}::uuid, 'rescheduled', ${input.actor.sub}::uuid,
+      ${JSON.stringify({ previousStartsAt: booking.starts_at, startsAt: matchingSlot.startsAt, note: input.note || null })}::jsonb
+    )
+  `;
+  if (booking.task_id) {
+    await sql`UPDATE public.tasks SET deadline = ${matchingSlot.startsAt}, updated_at = NOW() WHERE id = ${booking.task_id}::uuid`;
+  }
+  if (booking.prospect_meeting_id) {
+    await sql`UPDATE public.prospect_meetings SET meeting_date = ${matchingSlot.startsAt} WHERE id = ${booking.prospect_meeting_id}::uuid`;
+  }
+  await syncBookingToTessera(id).catch((err) => console.error('[booking:tesseraSync] rescheduleBooking', err));
+  if (booking.status === 'confirmed') {
+    await syncConfirmedBookingToCalendars(id);
+  }
+  return readBooking(id);
 }

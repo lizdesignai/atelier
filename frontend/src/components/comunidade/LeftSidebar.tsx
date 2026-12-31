@@ -1,30 +1,26 @@
-// src/components/comunidade/LeftSidebar.tsx
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
-  LayoutGrid,
-  HelpCircle,
-  Users,
-  FlaskConical,
+  ArrowLeft,
   BookOpen,
   Compass,
-  ArrowLeft,
+  Handshake,
+  HelpCircle,
+  Users,
+  UserCheck,
+  Flame,
 } from "lucide-react";
-import { normalizeImageUrl, handleAvatarError } from "../../lib/imageUtils";
+import { normalizeImageUrl, handleAvatarError } from "@/lib/imageUtils";
+import { resolveVenetoTabFromParams } from "@/lib/veneto/feedAlgorithm";
+import type { VenetoMember, VenetoRecognitionSummary } from "@/lib/veneto/types";
 
 interface LeftSidebarProps {
-  userProfile: any;
+  userProfile: VenetoMember | null;
   unansweredCount?: number;
   unreadDmCount?: number;
-  recognitionsSummary?: {
-    ajuda_util: number;
-    curadoria: number;
-    colaboracao: number;
-    acolhimento: number;
-    total: number;
-  };
+  recognitionsSummary?: VenetoRecognitionSummary;
 }
 
 export default function LeftSidebar({
@@ -34,19 +30,20 @@ export default function LeftSidebar({
 }: LeftSidebarProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const currentArea = searchParams?.get("area") || searchParams?.get("grupo") || "agora";
+  const activeTab = resolveVenetoTabFromParams(
+    searchParams?.get("area") || searchParams?.get("grupo"),
+    searchParams?.get("destino"),
+  );
 
   const isTeamMember = ["admin", "gestor", "colaborador"].includes(userProfile?.role || "");
-
-  const getRoleBadge = (profile?: any) => {
+  const getRoleBadge = (profile?: VenetoMember | null) => {
     if (profile?.cargo && String(profile.cargo).trim()) return profile.cargo;
     if (profile?.role === "admin") return "Fundadora";
-    if (profile?.role === "gestor") return "Gestor de Projetos";
-    if (profile?.role === "colaborador") return "Designer";
+    if (profile?.role === "gestor") return "Gestão";
+    if (profile?.role === "colaborador") return "Equipe Veronna";
     return profile?.area_atuacao || "Membro · Vêneto";
   };
 
-  // Cálculo de completude do perfil profissional
   const profileSteps = [
     Boolean(userProfile?.bio && String(userProfile.bio).trim()),
     Boolean(userProfile?.area_atuacao || userProfile?.cargo),
@@ -54,153 +51,135 @@ export default function LeftSidebar({
     Boolean(userProfile?.o_que_procura && String(userProfile.o_que_procura).trim()),
     Boolean(userProfile?.dm_privacy && userProfile.dm_privacy !== "none"),
   ];
-  const completedSteps = profileSteps.filter(Boolean).length;
-  const profileCompletionPct = Math.round((completedSteps / profileSteps.length) * 100);
-
+  const completionPct = Math.round((profileSteps.filter(Boolean).length / profileSteps.length) * 100);
   const profileSlug = userProfile?.username || userProfile?.id || "";
 
   return (
-    <aside className="hidden md:flex flex-col justify-between w-[265px] shrink-0 sticky top-4 h-[calc(100vh-48px)] overflow-y-auto custom-scrollbar gap-5 pb-4">
-      <div className="flex flex-col gap-5">
-        {/* CARTÃO DE PERFIL PROFISSIONAL */}
-        <div className="glass-panel p-5 rounded-[2.2rem] bg-white/85 border border-white shadow-[0_12px_35px_rgba(20, 44, 72,0.05)] flex flex-col relative overflow-hidden group">
-          <div className="flex items-center gap-3.5">
+    <aside className="hidden md:flex flex-col justify-between w-[256px] shrink-0 sticky top-4 h-[calc(100vh-48px)] overflow-y-auto custom-scrollbar gap-4 pb-4">
+      <div className="flex flex-col gap-4">
+        <div className="p-5 rounded-3xl bg-[var(--panel-bg)] border border-[var(--panel-border)] backdrop-blur-xl flex flex-col gap-3">
+          <div className="flex items-center gap-3">
             <Link
               href={`/comunidade/perfil/${profileSlug}`}
-              className="w-14 h-14 rounded-2xl border-2 border-[var(--color-atelier-creme)] shadow-sm relative bg-[var(--color-atelier-grafite)] text-white flex items-center justify-center font-elegant text-2xl shrink-0 overflow-hidden"
+              className="w-12 h-12 rounded-2xl border border-[var(--panel-border)] bg-[var(--tess-accent)] text-[var(--tess-on-accent)] flex items-center justify-center font-elegant text-xl shrink-0 overflow-hidden"
             >
               {userProfile?.avatar_url ? (
                 <img
                   src={normalizeImageUrl(userProfile.avatar_url)}
                   alt={userProfile?.nome || "Avatar"}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover"
                   onError={(e) => handleAvatarError(e, userProfile?.nome)}
                 />
               ) : (
-                userProfile?.nome?.charAt(0) || "M"
+                userProfile?.nome?.charAt(0) || "V"
               )}
             </Link>
-
-            <div className="flex flex-col min-w-0">
+            <div className="min-w-0">
               <Link
                 href={`/comunidade/perfil/${profileSlug}`}
-                className="font-elegant text-xl text-[var(--color-atelier-grafite)] leading-tight truncate hover:text-[var(--color-atelier-terracota)] transition-colors"
+                className="block font-elegant text-lg text-[var(--color-atelier-grafite)] leading-tight truncate hover:text-[var(--color-atelier-terracota)] transition-colors"
               >
                 {userProfile?.nome || "Membro"}
               </Link>
-              <p className="font-roboto text-[11px] text-[var(--color-atelier-terracota)] font-bold truncate">
+              <p className="text-[11px] font-bold text-[var(--color-atelier-terracota)] truncate">
                 @{userProfile?.username || userProfile?.nome?.toLowerCase().replace(/\s+/g, "") || "membro"}
               </p>
-              <span className="font-roboto text-[10px] text-[var(--color-atelier-grafite)]/60 truncate mt-0.5">
-                {userProfile?.cargo || userProfile?.area_atuacao || userProfile?.empresa || "Membro Vêneto"}
+            </div>
+          </div>
+
+          <span className="text-[9.5px] uppercase tracking-widest font-bold text-[var(--color-atelier-terracota)] bg-[var(--color-atelier-terracota)]/10 px-2.5 py-1 rounded-lg border border-[var(--color-atelier-terracota)]/20 w-fit">
+            {getRoleBadge(userProfile)}
+          </span>
+
+          <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-[var(--panel-border)]">
+            <div className="rounded-xl bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.05] border border-[var(--panel-border)] px-2.5 py-1.5 flex items-center justify-between">
+              <span className="text-[10px] text-[var(--color-atelier-grafite)]/70">Ajuda</span>
+              <span className="text-[11px] font-bold tabular-nums text-[var(--color-atelier-terracota)]">
+                {recognitionsSummary?.ajuda_util ?? 0}
+              </span>
+            </div>
+            <div className="rounded-xl bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.05] border border-[var(--panel-border)] px-2.5 py-1.5 flex items-center justify-between">
+              <span className="text-[10px] text-[var(--color-atelier-grafite)]/70">Colab.</span>
+              <span className="text-[11px] font-bold tabular-nums text-[var(--color-atelier-terracota)]">
+                {recognitionsSummary?.colaboracao ?? 0}
               </span>
             </div>
           </div>
 
-          <div className="mt-3.5 pt-3.5 border-t border-[var(--color-atelier-grafite)]/10 flex flex-col gap-2">
-            <span className="font-roboto text-[9px] uppercase tracking-widest font-bold text-[var(--color-atelier-terracota)] bg-[var(--color-atelier-terracota)]/10 px-2.5 py-1 rounded-lg border border-[var(--color-atelier-terracota)]/15 w-fit">
-              {getRoleBadge(userProfile)}
-            </span>
-
-            {/* Camada de Reconhecimento por Contribuição Útil */}
-            <div className="grid grid-cols-2 gap-1.5 mt-1">
-              <div className="bg-white/75 border border-white rounded-xl px-2.5 py-1.5 flex items-center justify-between">
-                <span className="font-roboto text-[10px] text-[var(--color-atelier-grafite)]/70 font-medium">Ajuda útil</span>
-                <span className="font-roboto text-[11px] font-bold text-[var(--color-atelier-terracota)]">
-                  {recognitionsSummary?.ajuda_util ?? 0}
-                </span>
+          {completionPct < 100 && (
+            <Link
+              href={`/comunidade/perfil/${profileSlug}`}
+              className="p-2.5 rounded-xl bg-[var(--color-atelier-creme)]/75 dark:bg-white/[0.05] border border-[var(--panel-border)] hover:border-[var(--color-atelier-terracota)]/40 transition-colors"
+            >
+              <div className="flex items-center justify-between text-[10px] font-bold text-[var(--color-atelier-grafite)]">
+                <span>Perfil Founder</span>
+                <span className="text-[var(--color-atelier-terracota)] tabular-nums">{completionPct}%</span>
               </div>
-              <div className="bg-white/75 border border-white rounded-xl px-2.5 py-1.5 flex items-center justify-between">
-                <span className="font-roboto text-[10px] text-[var(--color-atelier-grafite)]/70 font-medium">Colaboração</span>
-                <span className="font-roboto text-[11px] font-bold text-[var(--color-atelier-terracota)]">
-                  {recognitionsSummary?.colaboracao ?? 0}
-                </span>
-              </div>
-            </div>
-
-            {profileCompletionPct < 100 && (
-              <Link
-                href={`/comunidade/perfil/${profileSlug}`}
-                className="mt-1 p-2.5 rounded-xl bg-[var(--color-atelier-creme)]/70 hover:bg-[var(--color-atelier-creme)] border border-[var(--color-atelier-terracota)]/15 transition-colors flex flex-col gap-1"
-              >
-                <div className="flex items-center justify-between text-[10px] font-roboto font-bold text-[var(--color-atelier-grafite)]">
-                  <span>Configurar Perfil</span>
-                  <span className="text-[var(--color-atelier-terracota)]">{profileCompletionPct}%</span>
-                </div>
-                <p className="font-roboto text-[10px] text-[var(--color-atelier-grafite)]/65 leading-tight">
-                  Preencha seu perfil e ative conexões para aparecer em Pessoas.
-                </p>
-              </Link>
-            )}
-          </div>
+              <p className="text-[10px] text-[var(--color-atelier-grafite)]/60 leading-tight mt-0.5">
+                Complete bio e oferta para destacar sua marca na Rede.
+              </p>
+            </Link>
+          )}
         </div>
 
-        {/* WIDGET: ARQUITETURA DO VÊNETO (Sem enumeração e sem Encontros) */}
-        <div className="glass-panel p-5 rounded-[2.2rem] bg-white/85 border border-white shadow-[0_12px_35px_rgba(20, 44, 72,0.05)] flex flex-col gap-3">
-          <div className="flex items-center justify-between px-1 pb-2.5 border-b border-[var(--color-atelier-grafite)]/10">
-            <div className="flex items-center gap-2">
-              <Compass size={15} className="text-[var(--color-atelier-terracota)]" />
-              <h3 className="font-elegant text-xl text-[var(--color-atelier-grafite)] leading-none">
-                Arquitetura do Vêneto
-              </h3>
-            </div>
+        <div className="p-4 rounded-3xl bg-[var(--panel-bg)] border border-[var(--panel-border)] backdrop-blur-xl flex flex-col gap-2.5">
+          <div className="flex items-center gap-2 px-1 pb-2 border-b border-[var(--panel-border)]">
+            <Compass size={14} className="text-[var(--color-atelier-terracota)]" />
+            <h3 className="font-elegant text-lg text-[var(--color-atelier-grafite)] leading-none">
+              Navegar
+            </h3>
           </div>
 
-          <nav className="flex flex-col gap-1.5">
+          <nav className="flex flex-col gap-1">
             <NavItem
-              href="/comunidade?area=agora"
-              icon={<LayoutGrid size={17} strokeWidth={1.7} />}
-              label="Feed"
-              subtitle="Publicações e direção"
-              active={pathname === "/comunidade" && (currentArea === "agora" || currentArea === "global")}
+              href="/comunidade?area=for_you"
+              icon={<Flame size={16} strokeWidth={1.7} />}
+              label="Para Você"
+              active={pathname === "/comunidade" && activeTab === "for_you"}
+            />
+            <NavItem
+              href="/comunidade?area=following"
+              icon={<UserCheck size={16} strokeWidth={1.7} />}
+              label="Seguindo"
+              active={pathname === "/comunidade" && activeTab === "following"}
             />
             <NavItem
               href="/comunidade?area=trocas"
-              icon={<HelpCircle size={17} strokeWidth={1.7} />}
-              label="Trocas"
-              subtitle="Perguntas e conversas abertas"
-              badge={unansweredCount > 0 ? `${unansweredCount}` : undefined}
-              active={pathname === "/comunidade" && currentArea === "trocas"}
+              icon={<HelpCircle size={16} strokeWidth={1.7} />}
+              label="Trocas & Lab"
+              badge={unansweredCount > 0 ? String(unansweredCount) : undefined}
+              active={pathname === "/comunidade" && activeTab === "trocas"}
             />
             <NavItem
-              href="/comunidade?area=pessoas"
-              icon={<Users size={17} strokeWidth={1.7} />}
-              label="Pessoas"
-              subtitle="Perfis abertos para conexões"
-              active={
-                (pathname === "/comunidade" && (currentArea === "pessoas" || currentArea === "networking")) ||
-                pathname === "/comunidade/hub"
-              }
-            />
-            <NavItem
-              href="/comunidade?area=laboratorio"
-              icon={<FlaskConical size={17} strokeWidth={1.7} />}
-              label="Laboratório"
-              subtitle="Projetos e feedback"
-              active={pathname === "/comunidade" && (currentArea === "laboratorio" || currentArea === "feedback")}
+              href="/comunidade?area=oportunidades"
+              icon={<Handshake size={16} strokeWidth={1.7} />}
+              label="Oportunidades"
+              active={(pathname === "/comunidade" && activeTab === "oportunidades") || pathname === "/comunidade/hub"}
             />
             <NavItem
               href="/comunidade?area=estudio"
-              icon={<BookOpen size={17} strokeWidth={1.7} />}
+              icon={<BookOpen size={16} strokeWidth={1.7} />}
               label="Estúdio"
-              subtitle="Conteúdo do Studio Veronna"
-              active={pathname === "/comunidade" && currentArea === "estudio"}
+              active={pathname === "/comunidade" && activeTab === "estudio"}
+            />
+            <NavItem
+              href="/comunidade?area=pessoas"
+              icon={<Users size={16} strokeWidth={1.7} />}
+              label="Rede"
+              active={pathname === "/comunidade" && activeTab === "pessoas"}
             />
           </nav>
         </div>
       </div>
 
-      {/* BOTÃO ISOLADO NO CANTO INFERIOR ESQUERDO: VOLTAR À OPERAÇÃO */}
       {isTeamMember && (
-        <div className="pt-2 mt-auto">
-          <Link
-            href="/admin/projetos"
-            className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-[var(--color-atelier-grafite)] hover:bg-[var(--color-atelier-terracota)] text-[var(--color-atelier-creme)] hover:text-white font-roboto text-[12px] font-bold tracking-wide transition-all shadow-sm group"
-          >
-            <ArrowLeft size={16} className="group-hover:-translate-x-0.5 transition-transform shrink-0" />
-            <span>Voltar à Operação</span>
-          </Link>
-        </div>
+        <Link
+          href="/home"
+          className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[var(--tess-accent)] hover:bg-[var(--color-atelier-terracota)] text-[var(--tess-on-accent)] text-xs font-bold tracking-wide transition-colors"
+        >
+          <ArrowLeft size={15} />
+          <span>Voltar ao Atelier</span>
+        </Link>
       )}
     </aside>
   );
@@ -210,54 +189,31 @@ function NavItem({
   href,
   icon,
   label,
-  subtitle,
   badge,
   active,
 }: {
   href: string;
   icon: React.ReactNode;
   label: string;
-  subtitle?: string;
   badge?: string;
   active: boolean;
 }) {
   return (
     <Link
       href={href}
-      className={`
-        relative flex items-center gap-3 px-3.5 py-2.5 rounded-2xl font-roboto transition-all duration-300 group overflow-hidden
-        ${
-          active
-            ? "bg-[var(--color-atelier-creme)]/85 text-[var(--color-atelier-terracota)] shadow-2xs border border-[var(--color-atelier-terracota)]/20"
-            : "text-[var(--color-atelier-grafite)]/75 hover:bg-white hover:text-[var(--color-atelier-grafite)] border border-transparent"
-        }
-      `}
+      className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-2xl transition-colors ${
+        active
+          ? "bg-[var(--color-atelier-creme)]/85 dark:bg-white/[0.08] text-[var(--color-atelier-terracota)] border border-[var(--color-atelier-terracota)]/25 font-bold"
+          : "text-[var(--color-atelier-grafite)]/75 hover:bg-[var(--color-atelier-creme)]/60 dark:hover:bg-white/[0.05] hover:text-[var(--color-atelier-grafite)] border border-transparent"
+      }`}
     >
-      {active && (
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 rounded-r-md bg-[var(--color-atelier-terracota)]" />
+      {icon}
+      <span className="text-[12.5px] flex-1 truncate">{label}</span>
+      {badge && (
+        <span className="px-2 py-0.5 rounded-full bg-[var(--color-atelier-terracota)]/15 text-[var(--color-atelier-terracota)] text-[9.5px] font-bold tabular-nums">
+          {badge}
+        </span>
       )}
-      <div
-        className={`relative z-10 shrink-0 ${
-          active ? "ml-0.5 text-[var(--color-atelier-terracota)]" : "group-hover:scale-105 transition-transform"
-        }`}
-      >
-        {icon}
-      </div>
-      <div className="relative z-10 flex flex-col min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-1">
-          <span className="text-[12.5px] font-bold tracking-wide truncate">{label}</span>
-          {badge && (
-            <span className="px-2 py-0.5 rounded-full bg-[var(--color-atelier-terracota)]/12 text-[var(--color-atelier-terracota)] font-roboto text-[9px] font-bold uppercase tracking-wider shrink-0">
-              {badge}
-            </span>
-          )}
-        </div>
-        {subtitle && (
-          <span className="text-[10px] leading-tight truncate text-[var(--color-atelier-grafite)]/50">
-            {subtitle}
-          </span>
-        )}
-      </div>
     </Link>
   );
 }

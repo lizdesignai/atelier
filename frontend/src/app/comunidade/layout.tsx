@@ -1,23 +1,37 @@
-// src/app/comunidade/layout.tsx
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import {
-  Loader2,
-  LayoutGrid,
-  HelpCircle,
-  Users,
-  FlaskConical,
-  BookOpen,
-  User,
-} from "lucide-react";
-import LeftSidebar from "../../components/comunidade/LeftSidebar";
-import RightSidebar from "../../components/comunidade/RightSidebar";
+import { ArrowLeft } from "lucide-react";
+import { AtelierEditorialLoader } from "@/components/shared/AtelierEditorialLoader";
+import type { VenetoMember, VenetoPayload } from "@/lib/veneto/types";
+import LeftSidebar from "@/components/comunidade/LeftSidebar";
+import RightSidebar from "@/components/comunidade/RightSidebar";
+
+function pickRecommendedMembers(members: VenetoMember[]): VenetoMember[] {
+  return members
+    .filter((m) => {
+      const isOpen = Boolean(m.dm_privacy && m.dm_privacy !== "none");
+      const hasCompleted = Boolean(m.veneto_onboarding_done || m.role === "admin" || m.role === "gestor");
+      const hasBio = Boolean(m.bio && String(m.bio).trim().length > 5);
+      const hasInfo = Boolean(
+        (m.area_atuacao && String(m.area_atuacao).trim()) ||
+          (m.cargo && String(m.cargo).trim()) ||
+          (m.o_que_oferece && String(m.o_que_oferece).trim()),
+      );
+      return isOpen && hasCompleted && hasBio && hasInfo;
+    })
+    .sort((a, b) => {
+      const rank = (m: VenetoMember) => (m.role === "admin" ? 0 : m.role === "gestor" ? 1 : 2);
+      return rank(a) - rank(b);
+    })
+    .slice(0, 6);
+}
 
 function ComunidadeContent({ children }: { children: React.ReactNode }) {
-  const [userProfile, setUserProfile] = useState<any>(null);
+  const [userProfile, setUserProfile] = useState<VenetoMember | null>(null);
+  const [recommendedMembers, setRecommendedMembers] = useState<VenetoMember[]>([]);
   const [unansweredCount, setUnansweredCount] = useState(0);
   const [unreadDmCount, setUnreadDmCount] = useState(0);
   const [recognitionsSummary, setRecognitionsSummary] = useState({
@@ -31,44 +45,49 @@ function ComunidadeContent({ children }: { children: React.ReactNode }) {
 
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const currentArea = searchParams?.get("area") || searchParams?.get("grupo") || "agora";
+  const currentArea = searchParams?.get("area") || searchParams?.get("destino") || "for_you";
 
-  const fetchLayoutContext = async () => {
+  const fetchLayoutContext = useCallback(async () => {
     try {
-      const res = await fetch("/api/veneto");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.currentUser) {
-          setUserProfile(data.currentUser);
-          const myMember = (data.members || []).find((m: any) => m.id === data.currentUser.id);
-          if (myMember?.recognitions) {
-            setRecognitionsSummary(myMember.recognitions);
-          }
-          const unread = (data.directMessages || []).filter(
-            (dm: any) => dm.receiver_id === data.currentUser.id && !dm.is_read
-          ).length;
-          setUnreadDmCount(unread);
+      const res = await fetch("/api/veneto", {
+        signal: AbortSignal.timeout(15000),
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as VenetoPayload;
+      if (data.currentUser) {
+        setUserProfile(data.currentUser);
+        const myMember = (data.members || []).find((m) => m.id === data.currentUser?.id);
+        if (myMember?.recognitions) {
+          setRecognitionsSummary(myMember.recognitions);
         }
-        setUnansweredCount(data.healthMetrics?.questionsUnanswered || 0);
+        const unread = (data.directMessages || []).filter(
+          (dm) => dm.receiver_id === data.currentUser?.id && !dm.is_read,
+        ).length;
+        setUnreadDmCount(unread);
       }
-    } catch (e) {
-      console.error("Erro ao carregar layout do Vêneto:", e);
+      setRecommendedMembers(pickRecommendedMembers(data.members || []));
+      setUnansweredCount(data.healthMetrics?.questionsUnanswered || 0);
+    } catch (err) {
+      console.warn("[ComunidadeLayout] Falha ao carregar contexto do Vêneto:", err);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchLayoutContext();
-    const handleRefresh = () => fetchLayoutContext();
+    void fetchLayoutContext();
+    const handleRefresh = () => {
+      void fetchLayoutContext();
+    };
     window.addEventListener("venetoUpdated", handleRefresh);
     return () => window.removeEventListener("venetoUpdated", handleRefresh);
-  }, []);
+  }, [fetchLayoutContext]);
 
   if (isLoading) {
     return (
-      <div className="flex h-full w-full items-center justify-center py-20">
-        <Loader2 size={32} className="animate-spin text-[var(--color-atelier-terracota)]" />
+      <div className="flex min-h-[60vh] w-full items-center justify-center">
+        <AtelierEditorialLoader />
       </div>
     );
   }
@@ -77,16 +96,17 @@ function ComunidadeContent({ children }: { children: React.ReactNode }) {
 
   if (isProfilePage) {
     return (
-      <div className="w-full font-roboto text-[var(--color-atelier-grafite)] relative flex flex-col items-center pb-20">
-        <div className="w-full max-w-[1260px] px-4 md:px-8 py-4 flex items-center justify-between relative z-20">
+      <div className="w-full font-roboto text-[var(--color-atelier-grafite)] relative flex flex-col items-center pb-24 lg:pb-14">
+        <div className="w-full max-w-[1160px] px-3 sm:px-6 py-3 flex items-center justify-between gap-2 relative z-20">
           <Link
             href="/comunidade"
-            className="inline-flex items-center gap-2 text-[var(--color-atelier-grafite)]/60 hover:text-[var(--color-atelier-terracota)] transition-colors font-roboto text-[11px] uppercase tracking-widest font-bold bg-white/70 px-4 py-2 rounded-full border border-white shadow-xs"
+            className="inline-flex items-center gap-2 text-[var(--color-atelier-grafite)]/75 hover:text-[var(--color-atelier-terracota)] transition-colors text-[11px] uppercase tracking-widest font-bold bg-[var(--panel-bg)] px-3.5 py-2 rounded-full border border-[var(--panel-border)]"
           >
-            ← Voltar para o Vêneto
+            <ArrowLeft size={13} />
+            <span>Vêneto</span>
           </Link>
-          <span className="font-roboto text-[10px] uppercase tracking-[0.2em] font-bold text-[var(--color-atelier-terracota)]">
-            Vêneto · Perfil Profissional
+          <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-[var(--color-atelier-terracota)]">
+            Perfil Profissional
           </span>
         </div>
         <div className="w-full">{children}</div>
@@ -96,10 +116,7 @@ function ComunidadeContent({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex justify-center w-full font-roboto text-[var(--color-atelier-grafite)] relative min-h-[calc(100vh-80px)]">
-      <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-[var(--color-atelier-terracota)]/5 blur-[120px] rounded-full pointer-events-none z-0" />
-
-      <div className="max-w-[1380px] w-full flex gap-6 lg:gap-7 px-2 md:px-4 py-4 relative z-10">
-        {/* COLUNA ESQUERDA: PERFIL E ARQUITETURA DO VÊNETO */}
+      <div className="max-w-[1380px] w-full flex gap-5 lg:gap-7 px-2 sm:px-4 py-2 sm:py-4 relative z-10">
         <LeftSidebar
           userProfile={userProfile}
           unansweredCount={unansweredCount}
@@ -107,83 +124,16 @@ function ComunidadeContent({ children }: { children: React.ReactNode }) {
           recognitionsSummary={recognitionsSummary}
         />
 
-        {/* COLUNA CENTRAL: PALCO PRINCIPAL DO VÊNETO */}
-        <main className="flex-1 min-w-0 flex flex-col pb-28 md:pb-32">{children}</main>
+        <main className="flex-1 min-w-0 flex flex-col pb-24 lg:pb-14">{children}</main>
 
-        {/* COLUNA DIREITA: SUA REDE & ESPAÇO + CONEXÕES ABERTAS */}
         <RightSidebar
           currentGroup={currentArea}
           userProfile={userProfile}
           unreadDmCount={unreadDmCount}
-        />
-      </div>
-
-      {/* BARRA MOBILE CONTEXTUAL DO VÊNETO (Sem Encontros) */}
-      <div className="md:hidden fixed bottom-16 left-1/2 -translate-x-1/2 w-[92vw] max-w-[400px] bg-white/90 backdrop-blur-xl border border-white rounded-2xl z-40 px-2 py-1.5 flex justify-between items-center shadow-lg">
-        <MobileNavItem
-          href="/comunidade?area=agora"
-          icon={<LayoutGrid size={16} />}
-          label="Feed"
-          active={pathname === "/comunidade" && (currentArea === "agora" || currentArea === "global")}
-        />
-        <MobileNavItem
-          href="/comunidade?area=trocas"
-          icon={<HelpCircle size={16} />}
-          label="Trocas"
-          active={currentArea === "trocas"}
-        />
-        <MobileNavItem
-          href="/comunidade?area=pessoas"
-          icon={<Users size={16} />}
-          label="Pessoas"
-          active={currentArea === "pessoas" || currentArea === "networking"}
-        />
-        <MobileNavItem
-          href="/comunidade?area=laboratorio"
-          icon={<FlaskConical size={16} />}
-          label="Lab"
-          active={currentArea === "laboratorio" || currentArea === "feedback"}
-        />
-        <MobileNavItem
-          href="/comunidade?area=estudio"
-          icon={<BookOpen size={16} />}
-          label="Estúdio"
-          active={currentArea === "estudio"}
-        />
-        <MobileNavItem
-          href={`/comunidade/perfil/${userProfile?.username || userProfile?.id}`}
-          icon={<User size={16} />}
-          label="Perfil"
-          active={false}
+          recommendedMembers={recommendedMembers}
         />
       </div>
     </div>
-  );
-}
-
-function MobileNavItem({
-  href,
-  icon,
-  label,
-  active,
-}: {
-  href: string;
-  icon: React.ReactNode;
-  label: string;
-  active: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`flex flex-col items-center justify-center px-2.5 py-1 rounded-xl transition-all ${
-        active
-          ? "bg-[var(--color-atelier-terracota)]/15 text-[var(--color-atelier-terracota)] font-bold"
-          : "text-[var(--color-atelier-grafite)]/55 hover:text-[var(--color-atelier-grafite)]"
-      }`}
-    >
-      {icon}
-      <span className="text-[8.5px] font-roboto mt-0.5">{label}</span>
-    </Link>
   );
 }
 
@@ -191,8 +141,8 @@ export default function ComunidadeLayoutWithSuspense({ children }: { children: R
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <Loader2 size={32} className="animate-spin text-[var(--color-atelier-terracota)]" />
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <AtelierEditorialLoader />
         </div>
       }
     >

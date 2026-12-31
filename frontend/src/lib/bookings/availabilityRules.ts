@@ -10,6 +10,26 @@ export interface BusyInterval {
   startsAt: string;
   endsAt: string;
   label?: string;
+  scope?: 'studio' | 'staff';
+  staffId?: string | null;
+}
+
+/**
+ * Filtra intervalos ocupados conforme o especialista selecionado:
+ * - 'studio' (ou sem scope, retrocompatível) sempre bloqueia.
+ * - Com staffId: 'staff' bloqueia apenas quando interval.staffId === staffId.
+ * - Sem staffId: todos os intervalos 'staff' bloqueiam normalmente.
+ */
+export function filterBusyIntervalsForStaff(
+  intervals: BusyInterval[],
+  staffId?: string | null,
+): BusyInterval[] {
+  const cleanStaffId = typeof staffId === 'string' && staffId.trim() ? staffId.trim() : null;
+  if (!cleanStaffId) return intervals;
+  return intervals.filter((interval) => {
+    if (!interval.scope || interval.scope === 'studio') return true;
+    return Boolean(interval.staffId && interval.staffId === cleanStaffId);
+  });
 }
 
 export interface DateOverrideRule {

@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { supabase } from "../../lib/supabase";
 import { Music, Headphones, Plus, Trash2, Smile, X, Link as LinkIcon, Edit3, Loader2 } from "lucide-react";
 
 export const MOOD_OPTIONS = [
@@ -48,7 +47,9 @@ export default function DailyJamDropdown({ userProfile, onClose }: { userProfile
   const searchSpotify = async (query: string) => {
     setIsSearching(true);
     try {
-      const res = await fetch(`/api/spotify/search?q=${encodeURIComponent(query)}`);
+      const res = await fetch(`/api/spotify/search?q=${encodeURIComponent(query)}`, {
+        signal: AbortSignal.timeout(10000),
+      });
       const data = await res.json();
       if (data.tracks) {
         setSearchResults(data.tracks);
@@ -83,55 +84,70 @@ export default function DailyJamDropdown({ userProfile, onClose }: { userProfile
   }, []);
 
   const fetchJamMembers = async () => {
-    const { data } = await (supabase.from('profiles') as any).select('*').order('nome');
-    if (data) {
-      const activeMembers = data.filter((p: any) => p.current_mood || p.current_song_id);
-      setJamMembers(activeMembers);
+    try {
+      const res = await fetch('/api/sintonia/jam', {
+        signal: AbortSignal.timeout(10000),
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setJamMembers(Array.isArray(data.members) ? data.members : []);
+      }
+    } catch (e) {
+      console.warn('[DailyJam] Falha ao carregar membros:', e);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
-  }
-  
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
     const spotifyId = extractSpotifyId(songUrl);
-    
+
     try {
-      const { error } = await (supabase.from('profiles') as any).update({
-        current_mood: selectedMood || null,
-        current_song_id: spotifyId || extractSpotifyId(songUrl) || null // fallback para URL caso o spotifyId state seja null
-      }).eq('id', userProfile.id);
-      
-      if (error) throw error;
-      
+      const res = await fetch('/api/sintonia/jam', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mood: selectedMood || null,
+          songId: spotifyId || null,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error('Falha ao atualizar vibe');
+
       setIsEditing(false);
       window.dispatchEvent(new CustomEvent("jamUpdated"));
       window.dispatchEvent(new CustomEvent("showToast", { detail: "Vibe atualizada com sucesso!" }));
-      window.dispatchEvent(new CustomEvent("jamUpdated"));
     } catch (e) {
       console.error(e);
-      window.dispatchEvent(new CustomEvent("showToast", { detail: "Erro ao salvar. Verifique se as colunas existem no BD." }));
+      window.dispatchEvent(new CustomEvent("showToast", { detail: "Erro ao salvar vibe. Tente novamente." }));
     } finally {
       setIsSaving(false);
     }
-  }
+  };
 
   const handleClear = async () => {
     setIsSaving(true);
     try {
-      const { error } = await (supabase.from('profiles') as any).update({
-        current_mood: null,
-        current_song_id: null
-      }).eq('id', userProfile.id);
-      
-      if (error) throw error;
-      
+      const res = await fetch('/api/sintonia/jam', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mood: null, songId: null }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error('Falha ao limpar vibe');
+
       setSelectedMood('');
       setSongUrl('');
       setIsEditing(false);
+      window.dispatchEvent(new CustomEvent("jamUpdated"));
+    } catch (e) {
+      console.warn('[DailyJam] Erro ao limpar vibe:', e);
     } finally {
       setIsSaving(false);
     }
-  }
+  };
 
   const currentUserJam = jamMembers.find(m => m.id === userProfile?.id);
   const showEditState = isEditing || (!currentUserJam?.current_mood && !currentUserJam?.current_song_id);
@@ -206,7 +222,7 @@ export default function DailyJamDropdown({ userProfile, onClose }: { userProfile
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Pesquisar música no Spotify..."
-                      className="w-full text-xs px-3 py-2.5 rounded-xl border border-[var(--panel-border)] text-[var(--color-atelier-grafite)] placeholder:text-[var(--color-atelier-grafite)]/40 focus:outline-none focus:border-[var(--tess-accent)] bg-[var(--color-atelier-grafite)]/[0.04] transition-colors"
+                      className="w-full text-base sm:text-xs px-3 py-2.5 rounded-xl border border-[var(--panel-border)] text-[var(--color-atelier-grafite)] placeholder:text-[var(--color-atelier-grafite)]/40 focus:outline-none focus:border-[var(--tess-accent)] bg-[var(--color-atelier-grafite)]/[0.04] transition-colors"
                     />
                     {isSearching && (
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--tess-accent-text)]">
