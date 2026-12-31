@@ -4,15 +4,12 @@
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSafeClerk } from "../components/auth/SafeClerkProvider";
-import { motion, AnimatePresence, Variants } from "framer-motion";
+import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
 
-import AppSidebar from "../components/layout/AppSidebar";
-import MobileSidebar from "../components/layout/MobileSidebar";
 import AppHeader from "../components/layout/AppHeader"; 
 import InstagramClientNavPill from "../components/layout/InstagramClientNavPill";
 import VeronnaAmbientBackground from "../components/layout/VeronnaAmbientBackground";
-import VeronnaFullLogo from "../components/brand/VeronnaFullLogo";
 import { GlobalStoreProvider } from "../contexts/GlobalStore";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "../lib/queryClient";
@@ -53,52 +50,11 @@ function GlobalToast() {
   );
 }
 
-function AtelierPreloader() {
-  return (
-    <motion.div 
-      initial={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.05, filter: "blur(12px)" }}
-      transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-[99999] bg-[var(--color-atelier-creme)] flex flex-col items-center justify-center overflow-hidden"
-    >
-      <motion.div 
-        animate={{ scale: [1, 1.15, 1], opacity: [0.25, 0.45, 0.25] }} 
-        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute w-[600px] h-[600px] bg-[var(--color-atelier-rose)]/30 blur-[130px] rounded-full pointer-events-none"
-      />
-      <motion.div 
-        animate={{ scale: [1, 1.1, 1], opacity: [0.15, 0.35, 0.15] }} 
-        transition={{ duration: 14, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-        className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-[var(--color-veronna-bordo)]/15 blur-[120px] rounded-full pointer-events-none"
-      />
-
-      <div className="relative z-10 flex flex-col items-center px-4">
-        <VeronnaFullLogo 
-          width={320} 
-          fillColor="var(--color-atelier-terracota)"
-          animated={true}
-          className="drop-shadow-2xl mb-8 max-w-[85vw]"
-        />
-
-        {/* Linha de Progresso Editorial com Acento Bordô Veronna */}
-        <div className="w-44 h-[2px] bg-[var(--color-atelier-grafite)]/10 rounded-full overflow-hidden relative">
-          <motion.div 
-            initial={{ left: "-100%" }}
-            animate={{ left: "100%" }}
-            transition={{ duration: 1.6, ease: "easeInOut", repeat: Infinity }}
-            className="absolute top-0 bottom-0 w-1/2 bg-gradient-to-r from-transparent via-[var(--color-veronna-bordo)] to-transparent"
-          />
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
 export default function ClientShell({ children }: { children: React.ReactNode }) {
   const [isInitializing, setIsInitializing] = useState(true);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [hasActiveProduct, setHasActiveProduct] = useState<boolean>(true);
-  const [isSidebarHidden, setIsSidebarHidden] = useState(false);
+  const [isSidebarHidden] = useState(false);
 
   const safeClerk = useSafeClerk();
   const pathname = usePathname();
@@ -136,7 +92,6 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     pathname.startsWith("/tessera/");
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
     const checkAuth = async () => {
       if (isStandalonePublicRoute) {
         setIsInitializing(false);
@@ -198,7 +153,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
           return;
         }
 
-        timer = setTimeout(() => setIsInitializing(false), 200);
+        setIsInitializing(false);
       } catch {
         // Erro de rede — se não está em rota pública standalone, redirecionar
         if (!isStandalonePublicRoute) {
@@ -209,9 +164,6 @@ export default function ClientShell({ children }: { children: React.ReactNode })
     };
 
     checkAuth();
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
   }, [pathname, router, isAuthenticationRoute, isStandalonePublicRoute]);
 
   const handleLogout = async () => {
@@ -239,7 +191,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
         <GlobalToast />
         
         {!isStandalonePublicRoute && !isInitializing && userRole && <InstagramClientNavPill />}
-        {!isStandalonePublicRoute && !isInitializing && userRole && !(userRole === 'client' && !hasActiveProduct) && (
+        {!isStandalonePublicRoute && !isInitializing && userRole === 'client' && hasActiveProduct && (
           <ClientProjectChatWidget />
         )}
 
@@ -249,9 +201,9 @@ export default function ClientShell({ children }: { children: React.ReactNode })
           {/* Barra vertical de sidebar oculta — o sistema opera exclusivamente via barra de navegação horizontal (pílula) */}
 
           <motion.div 
-            initial={!isStandalonePublicRoute ? { scale: 1.02, opacity: 0 } : false}
-            animate={isInitializing && !isStandalonePublicRoute ? { scale: 1.02, opacity: 0 } : { scale: 1, opacity: 1 }}
-            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+            initial={!isStandalonePublicRoute ? { opacity: 0 } : false}
+            animate={isInitializing && !isStandalonePublicRoute ? { opacity: 0 } : { opacity: 1 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
             className="flex-1 flex flex-col h-full min-h-0 min-w-0 overflow-hidden relative z-10 w-full"
           >
             {!isStandalonePublicRoute && userRole && !isSidebarHidden && (

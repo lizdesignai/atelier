@@ -7,13 +7,12 @@ import {
   ArrowUpRight,
   BrainCircuit,
   Calendar,
-  Camera,
   Compass,
   Crown,
   DollarSign,
-  Film,
   FolderKanban,
   Globe2,
+  MessageCircle,
   Rocket,
   Settings,
   Users,
@@ -31,6 +30,13 @@ interface MobileAppEntry {
 }
 
 const OPERATION_APPS: MobileAppEntry[] = [
+  {
+    id: 'sintonia',
+    label: 'Sintonia',
+    subtitle: 'Canais, alinhamentos e mensagens',
+    href: '/admin/fio',
+    renderIcon: (s) => <MessageCircle size={s} strokeWidth={1.65} />,
+  },
   {
     id: 'agenda',
     label: 'Agenda',
@@ -66,13 +72,6 @@ const OPERATION_APPS: MobileAppEntry[] = [
     subtitle: 'Fórmula de lançamento e macrofases',
     href: '/admin/lancamentos',
     renderIcon: (s) => <Rocket size={s} strokeWidth={1.65} />,
-  },
-  {
-    id: 'motion',
-    label: 'Motion Studio',
-    subtitle: 'Composições SVG e direção em movimento',
-    href: '/admin/motion-studio',
-    renderIcon: (s) => <Film size={s} strokeWidth={1.65} />,
   },
 ];
 
@@ -120,13 +119,6 @@ const STRATEGY_APPS: MobileAppEntry[] = [
 
 const SHORTCUT_APPS: MobileAppEntry[] = [
   {
-    id: 'story',
-    label: 'Modo Story',
-    subtitle: 'Quadro visual de inspiração do estúdio',
-    href: '/home?view=story',
-    renderIcon: (s) => <Camera size={s} strokeWidth={1.65} />,
-  },
-  {
     id: 'settings',
     label: 'Configurações',
     subtitle: 'Preferências da conta e segurança',
@@ -138,12 +130,14 @@ const SHORTCUT_APPS: MobileAppEntry[] = [
 interface MobileAppsSheetProps {
   open: boolean;
   effectiveRole?: string | null;
+  unreadCount?: number;
   onClose: () => void;
 }
 
 export function MobileAppsSheet({
   open,
   effectiveRole,
+  unreadCount = 0,
   onClose,
 }: MobileAppsSheetProps) {
   const router = useRouter();
@@ -185,8 +179,13 @@ export function MobileAppsSheet({
                       {app.renderIcon(app.id === 'tessera' ? 17 : 16)}
                     </span>
                     <div className="min-w-0">
-                      <span className="block font-awesome text-[15px] leading-tight tracking-[0.03em] text-[var(--color-atelier-grafite)] truncate">
-                        {app.label}
+                      <span className="flex items-center gap-2 font-awesome text-[15px] leading-tight tracking-[0.03em] text-[var(--color-atelier-grafite)] truncate">
+                        <span className="truncate">{app.label}</span>
+                        {app.id === 'sintonia' && unreadCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[var(--color-veronna-bordo)] text-[#FAF7F2] font-roboto text-[9.5px] font-bold leading-none tabular-nums shrink-0">
+                            {unreadCount > 99 ? '99+' : unreadCount}
+                          </span>
+                        )}
                       </span>
                       <span className="block text-[11px] text-[var(--color-atelier-grafite)]/55 truncate mt-0.5">
                         {app.subtitle}

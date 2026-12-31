@@ -16,6 +16,7 @@ interface HomeNotificationCenterProps {
   items: HomeNotificationItem[];
   counts: HomeNotificationCounts;
   isManager?: boolean;
+  mobileUnconstrained?: boolean;
   onMarkedSeen?: () => void;
 }
 
@@ -55,6 +56,7 @@ export function HomeNotificationCenter({
   items,
   counts,
   isManager = false,
+  mobileUnconstrained = false,
   onMarkedSeen,
 }: HomeNotificationCenterProps) {
   const [tab, setTab] = useState<ChannelTab>('all');
@@ -102,8 +104,8 @@ export function HomeNotificationCenter({
         body: JSON.stringify({ keys }),
       });
       if (notifyParent) onMarkedSeen?.();
-    } catch {
-      // Falha silenciosa em keepalive de navegação; próximo load reconcilia
+    } catch (err) {
+      console.warn('[HomeNotificationCenter] Falha ao marcar notificação como vista:', err);
     }
   };
 
@@ -130,7 +132,11 @@ export function HomeNotificationCenter({
   return (
     <section
       aria-label="Central de notificações"
-      className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden"
+      className={
+        mobileUnconstrained
+          ? 'flex flex-col gap-3'
+          : 'flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden'
+      }
     >
       {/* Cabeçalho editorial sem caixa externa */}
       <div className="shrink-0 flex items-center justify-between gap-2 pb-2 border-b border-[#142C48]/12 dark:border-white/12">
@@ -208,8 +214,14 @@ export function HomeNotificationCenter({
         })}
       </div>
 
-      {/* Despachos não vistos em 2 colunas lado a lado */}
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-2.5 content-start pr-1">
+      {/* Despachos não vistos: fluxo natural no mobile, grade com scroll no desktop */}
+      <div
+        className={
+          mobileUnconstrained
+            ? 'grid grid-cols-1 gap-2.5 pb-4'
+            : 'flex-1 min-h-0 overflow-y-auto custom-scrollbar grid grid-cols-1 md:grid-cols-2 gap-2.5 content-start pr-1'
+        }
+      >
         {filtered.length === 0 ? (
           <div className="col-span-full min-h-[140px] flex flex-col items-center justify-center text-center px-4 gap-1.5 opacity-75">
             <CheckCheck size={20} className="text-emerald-600 dark:text-emerald-400" />

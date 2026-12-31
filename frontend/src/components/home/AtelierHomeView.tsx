@@ -3,8 +3,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
 import type { HomeOverviewPayload } from '@/lib/home/types';
+import { AtelierEditorialLoader } from '@/components/shared/AtelierEditorialLoader';
 import { HomeMasthead } from './HomeMasthead';
 import { HomeDemandsLedger } from './HomeDemandsLedger';
 import { HomeCaptureAgendaCard } from './HomeCaptureAgendaCard';
@@ -65,18 +65,24 @@ export function AtelierHomeView() {
     };
   }, [loadOverview]);
 
-  // Lê `?view=story` no cliente (evita mismatch de hidratação SSR).
+  // Lê `?view=story` apenas em Desktop (>= 1024px); mobile não possui Modo Story.
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('view') === 'story') {
+      if (params.get('view') === 'story' && window.innerWidth >= 1024) {
         setStoryMode(true);
       }
-    } catch {
-      // ignora URL inválida
+    } catch (err) {
+      console.warn('[AtelierHomeView] URL inválida ao ler view=story:', err);
     } finally {
       storyQueryReadyRef.current = true;
     }
+
+    const onResize = () => {
+      if (window.innerWidth < 1024) setStoryMode(false);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
   }, []);
 
   // Mantém `?view=story` sincronizado sem recarregar a página.
@@ -87,14 +93,15 @@ export function AtelierHomeView() {
       if (storyMode) url.searchParams.set('view', 'story');
       else url.searchParams.delete('view');
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-    } catch {
-      // ignora restrição de history
+    } catch (err) {
+      console.warn('[AtelierHomeView] Falha ao sincronizar query view=story:', err);
     }
   }, [storyMode]);
 
-  // Atalho global Shift+S para alternar Modo Story.
+  // Atalho global Shift+S para alternar Modo Story (somente Desktop >= 1024px).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (window.innerWidth < 1024) return;
       if (editorOpen || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -115,12 +122,7 @@ export function AtelierHomeView() {
   }, [editorOpen]);
 
   if (loading && !data) {
-    return (
-      <div className="flex flex-1 h-full items-center justify-center gap-3">
-        <Loader2 size={22} className="animate-spin text-[var(--tess-accent-text)]" />
-        <span className="tess-eyebrow">Preparando Painel do Atelier...</span>
-      </div>
-    );
+    return <AtelierEditorialLoader fullHeight />;
   }
 
   if (!data) {
@@ -165,8 +167,6 @@ export function AtelierHomeView() {
           <HomeMobileCockpit
             data={data}
             onRefresh={() => void loadOverview(true)}
-            onOpenStory={() => setStoryMode(true)}
-            onOpenSlideEditor={() => setEditorOpen(true)}
           />
 
           <div className="hidden lg:flex flex-1 min-h-0 flex-col gap-3.5 overflow-hidden pb-6">

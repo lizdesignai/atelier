@@ -71,7 +71,7 @@ export function HomeNotificationCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 18 }}
       transition={{ duration: 0.16 }}
-      className="relative rounded-2xl pl-3 pr-2 py-2 flex flex-col gap-1.5 bg-white/85 hover:bg-white dark:bg-white/[0.06] dark:hover:bg-white/[0.11] border border-[#142C48]/10 dark:border-white/12 shadow-[0_2px_10px_-5px_rgba(13,29,48,0.14)] transition"
+      className="relative rounded-2xl pl-3 pr-2 py-2.5 flex flex-col gap-1.5 bg-[var(--panel-bg)] border border-[var(--panel-border)] shadow-[0_2px_10px_-5px_rgba(13,29,48,0.14)] transition"
     >
       <span
         aria-hidden="true"

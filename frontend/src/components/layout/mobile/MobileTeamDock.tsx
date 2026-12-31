@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Crosshair, Home, LayoutGrid, MessageCircle, Plus } from 'lucide-react';
+import { BarChart3, Crosshair, Home, LayoutGrid, Plus } from 'lucide-react';
 import { MobileAppsSheet } from './MobileAppsSheet';
 import { QuickCaptureSheet, type QuickCaptureTab } from './QuickCaptureSheet';
 
@@ -49,11 +49,9 @@ export function MobileTeamDock({
     pathname === '/admin/jtbd' ||
     pathname.startsWith('/admin/jtbd/') ||
     pathname === '/tessera/focus';
-  const isSintonia =
-    pathname === '/admin/fio' ||
-    pathname.startsWith('/admin/fio/') ||
-    pathname === '/admin/sintonia';
-  const isMenuActive = appsOpen || (!isHome && !isFocus && !isSintonia);
+  const isAnalytics =
+    pathname === '/admin/analytics' || pathname.startsWith('/admin/analytics/');
+  const isMenuActive = appsOpen || (!isHome && !isFocus && !isAnalytics);
 
   const items = [
     {
@@ -73,12 +71,12 @@ export function MobileTeamDock({
       badge: 0,
     },
     {
-      id: 'sintonia',
-      label: 'Sintonia',
-      icon: MessageCircle,
-      active: !appsOpen && isSintonia,
-      onClick: () => router.push('/admin/fio'),
-      badge: unreadCount,
+      id: 'analytics',
+      label: 'Analytics',
+      icon: BarChart3,
+      active: !appsOpen && isAnalytics,
+      onClick: () => router.push('/admin/analytics'),
+      badge: 0,
     },
     {
       id: 'menu',
@@ -86,7 +84,7 @@ export function MobileTeamDock({
       icon: LayoutGrid,
       active: isMenuActive,
       onClick: () => setAppsOpen(true),
-      badge: 0,
+      badge: unreadCount,
     },
   ] as const;
 
@@ -172,6 +170,7 @@ export function MobileTeamDock({
       <MobileAppsSheet
         open={appsOpen}
         effectiveRole={effectiveRole}
+        unreadCount={unreadCount}
         onClose={() => setAppsOpen(false)}
       />
 

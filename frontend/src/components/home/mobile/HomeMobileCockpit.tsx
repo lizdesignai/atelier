@@ -6,24 +6,24 @@ import { useRouter } from 'next/navigation';
 import { triggerToast } from '@/app/ClientShell';
 import { broadcastOpsSync } from '@/lib/ops/opsBroadcast';
 import type { HomeDemandItem, HomeNotificationItem, HomeOverviewPayload } from '@/lib/home/types';
-import { buildUnblockQueue, selectHeroAction } from '@/lib/mobile/mobileBehavior';
+import {
+  buildActionDeckSlides,
+  buildCollaboratorFocusQueue,
+} from '@/lib/mobile/mobileActionDeck';
 import { QuickResolveSheet, type QuickResolveTarget } from '@/components/mobile/QuickResolveSheet';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { HomeCaptureAgendaCard } from '../HomeCaptureAgendaCard';
 import { HomeNotificationCenter } from '../HomeNotificationCenter';
-import { HomeVerticalShowcase } from '../HomeVerticalShowcase';
-import { HomeMobileHeroCard } from './HomeMobileHeroCard';
+import { HomeMobileActionDeck } from './HomeMobileActionDeck';
+import { HomeMobileMyQueue } from './HomeMobileMyQueue';
 import { HomeMobileRhythmStrip } from './HomeMobileRhythmStrip';
-import { HomeMobileUnblockList } from './HomeMobileUnblockList';
 
 interface HomeMobileCockpitProps {
   data: HomeOverviewPayload;
   onRefresh: () => void;
-  onOpenStory: () => void;
-  onOpenSlideEditor: () => void;
 }
 
-type SecondaryTab = 'captures' | 'notifications' | 'showcase';
+type SecondaryTab = 'captures' | 'notifications';
 
 function formatElapsed(startedIso: string, nowMs: number): string {
   const start = new Date(startedIso).getTime();
@@ -54,42 +54,17 @@ function toResolveTarget(d: HomeDemandItem): QuickResolveTarget {
   };
 }
 
-export function HomeMobileCockpit({
-  data,
-  onRefresh,
-  onOpenStory,
-  onOpenSlideEditor,
-}: HomeMobileCockpitProps) {
+export function HomeMobileCockpit({ data, onRefresh }: HomeMobileCockpitProps) {
   const router = useRouter();
   const [secondaryTab, setSecondaryTab] = useState<SecondaryTab>('captures');
   const [resolveTarget, setResolveTarget] = useState<QuickResolveTarget | null>(null);
   const [drawerItemId, setDrawerItemId] = useState<string | null>(null);
-  const [heroBusy, setHeroBusy] = useState(false);
+  const [busyDemandId, setBusyDemandId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const hero = useMemo(
-    () => selectHeroAction(data.demands, data.viewer.id, data.viewer.is_manager),
-    [data.demands, data.viewer.id, data.viewer.is_manager],
-  );
-
-  const liveSession = useMemo(() => {
-    if (hero.kind !== 'live' || !hero.demand) return null;
-    return (
-      data.studio_pulse.live_sessions.find(
-        (s) => s.work_item_id === hero.demand?.id && s.user_id === data.viewer.id,
-      ) || null
-    );
-  }, [hero, data.studio_pulse.live_sessions, data.viewer.id]);
-
-  useEffect(() => {
-    if (!liveSession) return;
-    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, [liveSession]);
-
-  const unblockEntries = useMemo(
+  const deckSlides = useMemo(
     () =>
-      buildUnblockQueue(
+      buildActionDeckSlides(
         data.demands,
         data.notifications.items,
         data.viewer.id,
@@ -98,36 +73,58 @@ export function HomeMobileCockpit({
     [data.demands, data.notifications.items, data.viewer.id, data.viewer.is_manager],
   );
 
-  const handleHeroPrimary = async () => {
-    if (!hero.demand) {
-      router.push('/admin/jtbd');
-      return;
+  const myLiveSessions = useMemo(
+    () => data.studio_pulse.live_sessions.filter((s) => s.user_id === data.viewer.id),
+    [data.studio_pulse.live_sessions, data.viewer.id],
+  );
+
+  useEffect(() => {
+    if (myLiveSessions.length === 0) return;
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [myLiveSessions.length]);
+
+  const elapsedByDemandId = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const s of myLiveSessions) {
+      map[s.work_item_id] = formatElapsed(s.started_at, nowMs);
     }
-    if (hero.kind === 'unblock' || hero.kind === 'qa') {
-      setResolveTarget(toResolveTarget(hero.demand));
-      return;
-    }
-    setHeroBusy(true);
+    return map;
+  }, [myLiveSessions, nowMs]);
+
+  const collaboratorQueue = useMemo(
+    () =>
+      buildCollaboratorFocusQueue(
+        data.demands.mine,
+        deckSlides[0]?.demand?.id ?? null,
+        6,
+      ),
+    [data.demands.mine, deckSlides],
+  );
+
+  const handleToggleFocus = async (demand: HomeDemandItem) => {
+    setBusyDemandId(demand.id);
     try {
-      const action = hero.kind === 'live' ? 'stop' : 'start';
+      const action = demand.is_live ? 'stop' : 'start';
       const res = await fetch('/api/tessera/focus/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ action, work_item_id: hero.demand.id }),
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ action, work_item_id: demand.id }),
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
         triggerToast(json?.error || 'Não foi possível atualizar a sessão.');
         return;
       }
-      broadcastOpsSync('focus', `mobile_hero_${action}`);
+      broadcastOpsSync('focus', `mobile_deck_${action}`);
       triggerToast(action === 'stop' ? 'Sessão pausada · progresso salvo' : 'Foco iniciado · bom fluxo');
       onRefresh();
     } catch {
       triggerToast('Falha de conexão ao acionar foco.');
     } finally {
-      setHeroBusy(false);
+      setBusyDemandId(null);
     }
   };
 
@@ -138,89 +135,89 @@ export function HomeMobileCockpit({
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         keepalive: true,
+        signal: AbortSignal.timeout(10000),
         body: JSON.stringify({ keys: [n.id] }),
-      }).catch(() => {});
+      }).catch((err) => {
+        console.warn('[HomeMobileCockpit] Falha ao marcar notificação como vista:', err);
+      });
     }
     router.push(n.href);
   };
 
   return (
-    <div className="flex lg:hidden flex-col gap-5 pb-dock-safe w-full pt-1">
-      <HomeMobileRhythmStrip
-        viewerName={data.viewer.name}
-        pulse={data.studio_pulse}
-        studioDemands={data.demands.studio}
-        onOpenStory={onOpenStory}
-      />
+    <div className="flex lg:hidden flex-col gap-6 pb-10 w-full pt-1">
+      <HomeMobileRhythmStrip viewerName={data.viewer.name} />
 
-      <HomeMobileHeroCard
-        hero={hero}
-        elapsedLabel={liveSession ? formatElapsed(liveSession.started_at, nowMs) : null}
-        busy={heroBusy}
-        onPrimary={() => void handleHeroPrimary()}
-        onOpenActions={() => hero.demand && setResolveTarget(toResolveTarget(hero.demand))}
+      <HomeMobileActionDeck
+        slides={deckSlides}
+        elapsedByDemandId={elapsedByDemandId}
+        busyDemandId={busyDemandId}
+        onToggleFocus={(d) => void handleToggleFocus(d)}
+        onQuickResolve={(d) => setResolveTarget(toResolveTarget(d))}
+        onOpenNotification={handleSelectNotification}
         onQuickCapture={() =>
-          window.dispatchEvent(new CustomEvent('atelier:openQuickCapture', { detail: { tab: 'demand' } }))
+          window.dispatchEvent(
+            new CustomEvent('atelier:openQuickCapture', { detail: { tab: 'demand' } }),
+          )
         }
       />
 
-      <HomeMobileUnblockList
-        entries={unblockEntries}
-        onSelectDemand={(d) => setResolveTarget(toResolveTarget(d))}
-        onSelectNotification={handleSelectNotification}
-      />
+      {data.viewer.is_manager ? (
+        <section className="space-y-3.5 pt-1">
+          <div className="flex items-center gap-6 border-b border-[var(--color-atelier-grafite)]/12 overflow-x-auto no-scrollbar">
+            {([
+              { id: 'captures', label: 'Agenda', count: data.captures?.length || 0 },
+              {
+                id: 'notifications',
+                label: 'Central',
+                count: data.notifications.counts.total_attention,
+              },
+            ] as const).map((t) => {
+              const active = secondaryTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSecondaryTab(t.id)}
+                  className={`pb-2 text-[13px] whitespace-nowrap transition inline-flex items-baseline gap-1.5 cursor-pointer ${
+                    active
+                      ? 'font-medium text-[var(--color-veronna-bordo)] dark:text-[var(--tess-accent-text)] border-b-2 border-current -mb-px'
+                      : 'text-[var(--color-atelier-grafite)]/55'
+                  }`}
+                >
+                  <span>{t.label}</span>
+                  {t.count > 0 && (
+                    <span className="text-[10px] font-analog tabular-nums opacity-75">
+                      {String(t.count).padStart(2, '0')}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
-      <section className="space-y-3.5 pt-1">
-        <div className="flex items-center gap-6 border-b border-[var(--color-atelier-grafite)]/12 overflow-x-auto no-scrollbar">
-          {([
-            { id: 'captures', label: `Agenda`, count: data.captures?.length || 0 },
-            { id: 'notifications', label: `Central`, count: data.notifications.counts.total_attention },
-            { id: 'showcase', label: 'Vitrine', count: 0 },
-          ] as const).map((t) => {
-            const active = secondaryTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setSecondaryTab(t.id)}
-                className={`pb-2 text-[13px] whitespace-nowrap transition inline-flex items-baseline gap-1.5 cursor-pointer ${
-                  active
-                    ? 'font-medium text-[var(--color-veronna-bordo)] dark:text-[var(--tess-accent-text)] border-b-2 border-current -mb-px'
-                    : 'text-[var(--color-atelier-grafite)]/55'
-                }`}
-              >
-                <span>{t.label}</span>
-                {t.count > 0 && (
-                  <span className="text-[10px] font-analog tabular-nums opacity-75">
-                    {String(t.count).padStart(2, '0')}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className={secondaryTab === 'captures' ? 'min-h-[260px]' : secondaryTab === 'notifications' ? 'min-h-[300px]' : 'min-h-[480px]'}>
-          {secondaryTab === 'captures' ? (
-            <HomeCaptureAgendaCard captures={data.captures || []} />
-          ) : secondaryTab === 'notifications' ? (
-            <HomeNotificationCenter
-              items={data.notifications.items}
-              counts={data.notifications.counts}
-              isManager={data.viewer.is_manager}
-              onMarkedSeen={onRefresh}
-            />
-          ) : (
-            <HomeVerticalShowcase
-              slides={data.deck}
-              viewerName={data.viewer.name}
-              viewerAvatar={data.viewer.avatar_url}
-              isManager={data.viewer.is_manager}
-              onOpenEditor={onOpenSlideEditor}
-            />
-          )}
-        </div>
-      </section>
+          <div className="min-w-0">
+            {secondaryTab === 'captures' ? (
+              <HomeCaptureAgendaCard captures={data.captures || []} />
+            ) : (
+              <HomeNotificationCenter
+                items={data.notifications.items}
+                counts={data.notifications.counts}
+                isManager={data.viewer.is_manager}
+                mobileUnconstrained
+                onMarkedSeen={onRefresh}
+              />
+            )}
+          </div>
+        </section>
+      ) : (
+        <HomeMobileMyQueue
+          items={collaboratorQueue}
+          busyDemandId={busyDemandId}
+          onToggleFocus={(d) => void handleToggleFocus(d)}
+          onSelectDemand={(d) => setResolveTarget(toResolveTarget(d))}
+        />
+      )}
 
       <QuickResolveSheet
         target={resolveTarget}
