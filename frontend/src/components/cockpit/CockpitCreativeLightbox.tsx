@@ -23,7 +23,7 @@ interface CockpitCreativeLightboxProps {
   onClose: () => void;
   onPrevItem: () => void;
   onNextItem: () => void;
-  onApprove: (itemId: string) => void;
+  onApprove: (itemId: string, optionalComment?: string) => void;
   onRequestAdjust: (itemId: string, comment: string, adjustType: string) => void;
   onComment: (itemId: string, comment: string) => void;
 }

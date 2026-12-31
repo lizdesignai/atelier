@@ -121,10 +121,10 @@ export default function TesseraWorkloadPage() {
   const projectsList = data?.projects_health ?? [];
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+    <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto lg:overflow-hidden">
       <TesseraSubHeader>
-        <div className="w-full flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex rounded-xl tess-surface p-0.5 border border-[var(--color-atelier-grafite)]/12 text-xs flex-wrap">
+        <div className="w-full flex items-center justify-between gap-2 flex-nowrap">
+          <div className="inline-flex rounded-xl tess-surface p-0.5 border border-[var(--color-atelier-grafite)]/12 text-xs overflow-x-auto no-scrollbar flex-nowrap max-w-full">
             {([
               ['all', `Ativos (${team.length})`],
               ['overloaded', `Carga alta (${team.filter(m => m.utilization_pct >= warningPct).length})`],
@@ -136,7 +136,7 @@ export default function TesseraWorkloadPage() {
                 key={key}
                 type="button"
                 onClick={() => setFilterMode(key)}
-                className={`px-2.5 py-1 rounded-lg font-medium transition ${
+                className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg font-medium transition ${
                   filterMode === key
                     ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)] shadow-xs'
                     : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
@@ -147,7 +147,7 @@ export default function TesseraWorkloadPage() {
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="hidden md:flex flex-wrap items-center gap-1.5">
             <div className="relative">
               <Search className="w-3 h-3 text-[var(--color-atelier-grafite)]/50 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input

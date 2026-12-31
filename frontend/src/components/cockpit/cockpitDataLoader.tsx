@@ -10,6 +10,7 @@ import {
   isClientVisibleTask,
   parseSafeLocalDate,
 } from '@/lib/presenca/demandTypes';
+import { isInstagramPresenceProject } from '@/lib/presenca/projectFilter';
 import { getProductTypeFromProject } from '@/lib/productHelper';
 import type { EditorialPlanRecord } from '@/lib/presenca/editorialPlanTypes';
 import DirecionamentoEstrategicoPDF from '@/components/pdf/DirecionamentoEstrategicoPDF';
@@ -37,18 +38,25 @@ export interface CockpitLoadedSnapshot {
 export async function loadCockpitSnapshot(): Promise<CockpitLoadedSnapshot> {
   let sessionUser: any = null;
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.user) sessionUser = session.user;
-  } catch { /* fallback cookie auth */ }
+    const meRes = await fetch('/api/auth/me', {
+      credentials: 'include',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (meRes.ok) {
+      const meData = await meRes.json();
+      if (meData?.user) sessionUser = meData.user;
+    }
+  } catch (err) {
+    console.warn('[cockpitDataLoader] Falha ao consultar /api/auth/me:', err);
+  }
 
   if (!sessionUser) {
     try {
-      const meRes = await fetch('/api/auth/me', { credentials: 'include' });
-      if (meRes.ok) {
-        const meData = await meRes.json();
-        if (meData?.user) sessionUser = meData.user;
-      }
-    } catch { /* unauthenticated */ }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) sessionUser = session.user;
+    } catch (err) {
+      console.warn('[cockpitDataLoader] Fallback session indisponível:', err);
+    }
   }
 
   let clientId = '';
@@ -88,12 +96,9 @@ export async function loadCockpitSnapshot(): Promise<CockpitLoadedSnapshot> {
   } else {
     const { data } = await (supabase.from('projects') as any)
       .select('*')
-      .or('service_type.eq.Gestão de Instagram,type.ilike.%Instagram%,type.ilike.%Pacote%')
       .in('status', ['active', 'delivered'])
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    proj = data;
+      .order('created_at', { ascending: false });
+    proj = ((data || []) as any[]).find(p => isInstagramPresenceProject(p)) || null;
   }
 
   if (proj && sessionUser?.role === 'client') {

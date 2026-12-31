@@ -5,13 +5,13 @@ import { useSearchParams } from 'next/navigation';
 import { updateProjectAction } from '@/app/actions/projects';
 import { toIsoDateOnly } from '@/lib/dateInput';
 import { useGlobalStore } from '@/contexts/GlobalStore';
-import { NotificationEngine } from '@/lib/NotificationEngine';
 import { supabase } from '@/lib/supabase';
 import type { TesseraWorkItem } from '@/lib/tessera/types';
 import {
   exportBriefingPdf,
   exportCuradoriaPdf,
   requestBriefingInsight,
+  requestBriefingRevision,
   requestCuradoriaInsight,
   showIdvToast,
   syncBriefingCompetitors,
@@ -238,18 +238,13 @@ export function useIdvWorkspace() {
   const handleReturnBriefing = async () => {
     if (!activeProjectId || !clientBriefing) return;
     if (!window.confirm('Solicitar revisão do briefing para o cliente?')) return;
-    setClientBriefing(null);
-    await (supabase.from('client_briefings') as any).update({ is_completed: false }).eq('project_id', activeProjectId);
-    if (currentProject?.client_id) {
-      await NotificationEngine.notifyUser(
-        currentProject.client_id,
-        'Briefing Devolvido (Revisão Necessária)',
-        'A equipe analisou seu Briefing e solicita mais detalhes. Por favor, revise-o no Meu Espaço.',
-        'action',
-        '/',
-      );
+    try {
+      await requestBriefingRevision(activeProjectId);
+      setClientBriefing(null);
+      showIdvToast('Solicitação de revisão enviada ao cliente.');
+    } catch (err: any) {
+      showIdvToast(err?.message || 'Erro ao solicitar revisão do briefing.');
     }
-    showIdvToast('Solicitação de revisão enviada ao cliente.');
   };
 
   const handleGenerateBriefingInsight = async () => {
@@ -318,7 +313,12 @@ export function useIdvWorkspace() {
     }
     setIsSendingRef(true);
     try {
-      const created = await uploadCuradoriaDirection(activeProjectId, newRefTitle, newRefImageFiles);
+      const created = await uploadCuradoriaDirection(
+        activeProjectId,
+        newRefTitle,
+        newRefImageFiles,
+        currentProject?.client_id || null,
+      );
       if (created) setAdminRefs(prev => [...prev.filter(Boolean), created]);
       setNewRefTitle('');
       setNewRefImageFiles([]);

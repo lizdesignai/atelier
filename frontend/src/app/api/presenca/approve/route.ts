@@ -6,6 +6,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAppPrincipal } from '@/lib/identity/principal';
 import { getDb } from '@/lib/db';
 import { ensurePresencaSchema } from '@/lib/presenca/schema';
+import {
+  buildApprovalNotificationMessage,
+  buildApprovalThreadEntry,
+} from '@/lib/presenca/approvalCommentHelper';
 import { NotificationEngine } from '@/lib/NotificationEngine';
 import { syncClientDecisionToTessera, type ClientDecisionAction } from '@/lib/tessera/clientDecisionBridge';
 
@@ -103,13 +107,13 @@ export async function POST(request: NextRequest) {
 
     switch (action as ClientDecisionAction) {
       case 'approve': {
-        updatedThread.push({
-          id: `msg-${Date.now()}`,
-          authorName: effectiveActorName,
-          role: 'client',
-          content: comment || 'Aprovado pelo cliente no Cockpit.',
-          createdAt: now,
-        });
+        updatedThread.push(
+          buildApprovalThreadEntry({
+            actorName: effectiveActorName,
+            comment,
+            nowIso: now,
+          }),
+        );
 
         if (canonicalTaskId) {
           await sql`
@@ -136,9 +140,9 @@ export async function POST(request: NextRequest) {
         try {
           await NotificationEngine.notifyManagement(
             'Entrega Aprovada pelo Cliente',
-            `${effectiveActorName} aprovou "${itemTitle}".`,
+            buildApprovalNotificationMessage(effectiveActorName, itemTitle, comment),
             'success',
-            '/tessera',
+            `/admin/gerenciamento?projectId=${projectId}`,
           );
         } catch { /* non-blocking */ }
         break;

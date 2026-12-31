@@ -249,7 +249,7 @@ export function PresencaCycleHeaderBar({
         {/* Tier 3: Trilho Editorial Contínuo de Movimentos (Sem caixas, 06 oculto sem dados) */}
         <nav
           aria-label="Movimentos do Ciclo"
-          className="px-6 sm:px-8 py-3.5 bg-white flex flex-wrap lg:flex-nowrap items-center justify-between gap-y-2.5 gap-x-2"
+          className="px-4 sm:px-8 py-3 bg-white flex flex-nowrap items-center justify-between gap-3 overflow-x-auto no-scrollbar"
         >
           {visibleMovements.map((m, idx) => {
             const isActive = idx === activeIdx;

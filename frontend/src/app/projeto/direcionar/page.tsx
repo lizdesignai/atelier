@@ -158,25 +158,19 @@ export default function DirecionarPage({ initialTab }: DirecionarPageProps = {})
     window.dispatchEvent(new CustomEvent('showToast', { detail: 'Enviando avaliação para a equipe...' }));
 
     try {
-      const { error } = await (supabase
-        .from('design_directions') as any)
-        .update({
-          score: currentDir.score || 0,
-          feedback: currentDir.feedback,
-          status: 'evaluated'
-        })
-        .eq('id', currentDir.id);
+      const res = await fetch(`/api/client/idv-portal/curadoria/${currentDir.id}/rate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({
+          score: Number(currentDir.score || 0),
+          feedback: currentDir.feedback || {},
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Falha ao salvar avaliação.');
 
-      if (error) throw error;
-
-      await NotificationEngine.notifyManagement(
-        "✨ Curadoria Visual Avaliada",
-        `O cliente ${profile?.nome?.split(' ')[0] || 'do projeto'} avaliou a Direção "${currentDir.title}" com nota ${currentDir.score || 0}/10.`,
-        currentDir.score && currentDir.score >= 8 ? "success" : "info",
-        "/admin/projetos"
-      );
-
-      window.dispatchEvent(new CustomEvent('showToast', { detail: '✨ Avaliação enviada com sucesso para o Studio Veronna!' }));
+      window.dispatchEvent(new CustomEvent('showToast', { detail: 'Avaliação enviada com sucesso para o Studio Veronna!' }));
     } catch (err) {
       console.error(err);
       window.dispatchEvent(new CustomEvent('showToast', { detail: 'Erro ao salvar avaliação.' }));
@@ -189,34 +183,24 @@ export default function DirecionarPage({ initialTab }: DirecionarPageProps = {})
   // MOTORES DO 003 - DIRECIONAMENTO CRIATIVO
   // ==========================================
   const handleApproveDirecionamento = async (planId: string) => {
+    if (!project?.id) return;
     setIsActionProcessing(true);
     try {
-      // 1. Atualiza content_planning para 'approved'
-      await (supabase.from('content_planning') as any)
-        .update({ status: 'approved' })
-        .eq('id', planId);
-
-      // 2. Conclui tarefa associada de Direcionamento Criativo no Kanban/Analytics
-      if (project?.id) {
-        await (supabase.from('tasks') as any)
-          .update({ 
-            status: 'completed', 
-            completed_at: new Date().toISOString() 
-          })
-          .eq('project_id', project.id)
-          .ilike('title', '%direcionamento%');
-      }
-
-      // 3. Notifica o estúdio
-      await NotificationEngine.notifyManagement(
-        "✅ Direcionamento Criativo Aprovado",
-        `O cliente ${profile?.nome || 'do projeto'} aprovou o Direcionamento Criativo Oficial da marca!`,
-        "success",
-        "/admin/projetos"
-      );
+      const res = await fetch(`/api/projects/${project.id}/direcionamento`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({
+          action: 'client_decide',
+          planId,
+          decision: 'approve',
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Falha ao aprovar direcionamento.');
 
       setCreativeDirections(prev => prev.map(p => p.id === planId ? { ...p, status: 'approved' } : p));
-      window.dispatchEvent(new CustomEvent('showToast', { detail: '✨ Direcionamento Criativo aprovado com sucesso! Projeto liberado para Construção.' }));
+      window.dispatchEvent(new CustomEvent('showToast', { detail: 'Direcionamento Criativo aprovado com sucesso!' }));
     } catch (e) {
       console.error(e);
       window.dispatchEvent(new CustomEvent('showToast', { detail: 'Erro ao aprovar o direcionamento.' }));
@@ -227,6 +211,7 @@ export default function DirecionarPage({ initialTab }: DirecionarPageProps = {})
 
   const handleRejectDirecionamento = async (planId: string) => {
     const feedback = feedbackText[planId];
+    if (!project?.id) return;
     if (!feedback || feedback.trim() === "") {
       window.dispatchEvent(new CustomEvent('showToast', { detail: 'Por favor, descreva o que precisa ser ajustado.' }));
       return;
@@ -234,33 +219,23 @@ export default function DirecionarPage({ initialTab }: DirecionarPageProps = {})
 
     setIsActionProcessing(true);
     try {
-      // 1. Atualiza content_planning para 'needs_revision' e salva feedback
-      await (supabase.from('content_planning') as any)
-        .update({ 
-          status: 'needs_revision', 
-          feedback: feedback.trim() 
-        })
-        .eq('id', planId);
-
-      // 2. Regride tarefa associada para 'review' para chamar atenção da equipe
-      if (project?.id) {
-        await (supabase.from('tasks') as any)
-          .update({ status: 'review' })
-          .eq('project_id', project.id)
-          .ilike('title', '%direcionamento%');
-      }
-
-      // 3. Notifica a gestão
-      await NotificationEngine.notifyManagement(
-        "⚠️ Ajuste Solicitado no Direcionamento",
-        `O cliente ${profile?.nome || 'do projeto'} solicitou ajustes no Direcionamento Criativo: "${feedback.trim()}"`,
-        "warning",
-        "/admin/projetos"
-      );
+      const res = await fetch(`/api/projects/${project.id}/direcionamento`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({
+          action: 'client_decide',
+          planId,
+          decision: 'request_revision',
+          feedback: feedback.trim(),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Falha ao enviar ajuste.');
 
       setCreativeDirections(prev => prev.map(p => p.id === planId ? { ...p, status: 'needs_revision', feedback: feedback.trim() } : p));
       setActiveFeedbackId(null);
-      window.dispatchEvent(new CustomEvent('showToast', { detail: 'Solicitação de revisão enviada com sucesso! A equipe do Studio Veronna já foi notificada.' }));
+      window.dispatchEvent(new CustomEvent('showToast', { detail: 'Solicitação de revisão enviada ao Studio Veronna!' }));
     } catch (e) {
       console.error(e);
       window.dispatchEvent(new CustomEvent('showToast', { detail: 'Erro ao enviar feedback de revisão.' }));

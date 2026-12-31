@@ -17,10 +17,11 @@ interface BriefingModalProps {
   onClose: () => void;
   projectId: string;
   clientId: string;
+  initialAnswers?: Record<string, any> | null;
   onSuccess: () => void;
 }
 
-export default function BriefingModal({ isOpen, onClose, projectId, clientId, onSuccess }: BriefingModalProps) {
+export default function BriefingModal({ isOpen, onClose, projectId, clientId, initialAnswers, onSuccess }: BriefingModalProps) {
   const [step, setStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -31,16 +32,16 @@ export default function BriefingModal({ isOpen, onClose, projectId, clientId, on
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const [formData, setFormData] = useState({
-    nome: '', whatsapp: '', email: '',
-    nome_logo: '', significado_nome: '', tagline: '', slogan: '', produtos_servicos: '',
-    motivo_abertura: '', proposito: '', tempo_mercado: '', emoji: '', musica: '', sentimento: '', visao_5_anos: '', 
-    genero: '', genero_outro: '', classe: '', classe_outro: '', idade: '', idade_outro: '', resumo_publico: '',
-    concorrentes: '', concorrentes_links: '', concorrentes_bom: '', fazer_diferente: '', evitar_mercado: '', diferenca_percebida: '', nao_fazer: '', diferencial: '', referencias: '',
-    sentimento_marca: '', sentimento_consumidor: '', missao: '', 
-    adjetivos_positivos: [] as string[], adjetivos_positivos_outro: '', top_3_adjetivos: '', 
-    adjetivos_negativos: [] as string[], adjetivos_negativos_outro: '',
-    simbolo: '', cor_desejada: '', cor_nao_desejada: '', onde_verao: '', logo_atual: '', logo_atual_url: '',
-    motivo_escolha: '', ideias_livres: ''
+    nome: initialAnswers?.nome || '', whatsapp: initialAnswers?.whatsapp || '', email: initialAnswers?.email || '',
+    nome_logo: initialAnswers?.nome_logo || '', significado_nome: initialAnswers?.significado_nome || '', tagline: initialAnswers?.tagline || '', slogan: initialAnswers?.slogan || '', produtos_servicos: initialAnswers?.produtos_servicos || '',
+    motivo_abertura: initialAnswers?.motivo_abertura || '', proposito: initialAnswers?.proposito || '', tempo_mercado: initialAnswers?.tempo_mercado || '', emoji: initialAnswers?.emoji || '', musica: initialAnswers?.musica || '', sentimento: initialAnswers?.sentimento || '', visao_5_anos: initialAnswers?.visao_5_anos || '',
+    genero: initialAnswers?.genero || '', genero_outro: initialAnswers?.genero_outro || '', classe: initialAnswers?.classe || '', classe_outro: initialAnswers?.classe_outro || '', idade: initialAnswers?.idade || '', idade_outro: initialAnswers?.idade_outro || '', resumo_publico: initialAnswers?.resumo_publico || '',
+    concorrentes: initialAnswers?.concorrentes || '', concorrentes_links: initialAnswers?.concorrentes_links || '', concorrentes_bom: initialAnswers?.concorrentes_bom || '', fazer_diferente: initialAnswers?.fazer_diferente || '', evitar_mercado: initialAnswers?.evitar_mercado || '', diferenca_percebida: initialAnswers?.diferenca_percebida || '', nao_fazer: initialAnswers?.nao_fazer || '', diferencial: initialAnswers?.diferencial || '', referencias: initialAnswers?.referencias || '',
+    sentimento_marca: initialAnswers?.sentimento_marca || '', sentimento_consumidor: initialAnswers?.sentimento_consumidor || '', missao: initialAnswers?.missao || '',
+    adjetivos_positivos: (Array.isArray(initialAnswers?.adjetivos_positivos) ? initialAnswers.adjetivos_positivos : []) as string[], adjetivos_positivos_outro: initialAnswers?.adjetivos_positivos_outro || '', top_3_adjetivos: initialAnswers?.top_3_adjetivos || '',
+    adjetivos_negativos: (Array.isArray(initialAnswers?.adjetivos_negativos) ? initialAnswers.adjetivos_negativos : []) as string[], adjetivos_negativos_outro: initialAnswers?.adjetivos_negativos_outro || '',
+    simbolo: initialAnswers?.simbolo || '', cor_desejada: initialAnswers?.cor_desejada || '', cor_nao_desejada: initialAnswers?.cor_nao_desejada || '', onde_verao: initialAnswers?.onde_verao || '', logo_atual: initialAnswers?.logo_atual || '', logo_atual_url: initialAnswers?.logo_atual_url || '',
+    motivo_escolha: initialAnswers?.motivo_escolha || '', ideias_livres: initialAnswers?.ideias_livres || ''
   });
 
   const handleInput = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -124,16 +125,20 @@ export default function BriefingModal({ isOpen, onClose, projectId, clientId, on
         setIsUploadingLogo(false);
       }
 
-      const finalData = { ...formData, logo_atual_url: finalLogoUrl };
+      const finalData = { ...formData, logo_atual_url: finalLogoUrl || formData.logo_atual_url || '' };
 
-      const { error } = await (supabase.from('client_briefings') as any).upsert({
-        project_id: projectId,
-        client_id: clientId,
-        answers: finalData,
-        is_completed: true
-      }, { onConflict: 'project_id' });
-
-      if (error) throw error;
+      const saveRes = await fetch('/api/client/idv-portal/briefing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({
+          projectId,
+          clientId,
+          answers: finalData,
+        }),
+      });
+      const saveJson = await saveRes.json().catch(() => ({}));
+      if (!saveRes.ok) throw new Error(saveJson.error || 'Falha ao enviar briefing.');
 
       setIsSuccess(true);
       setTimeout(() => {

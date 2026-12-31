@@ -44,7 +44,10 @@ type WorkViewMode = 'kanban' | 'list' | 'calendar' | 'portfolio';
 
 function TesseraProjectsContent() {
   const searchParams = useSearchParams();
-  const [viewMode, setViewMode] = useState<WorkViewMode>('kanban');
+  const [viewMode, setViewMode] = useState<WorkViewMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'list' : 'kanban',
+  );
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [items, setItems] = useState<TesseraWorkItem[]>([]);
   const [wipLimits, setWipLimits] = useState<Record<string, number>>({});
   const [members, setMembers] = useState<OrgMember[]>([]);
@@ -165,29 +168,30 @@ function TesseraProjectsContent() {
   };
 
   return (
-    <div className="w-full max-w-[1500px] mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+    <div className="w-full max-w-[1500px] mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto lg:overflow-hidden">
       <TesseraSubHeader hideGlobalNewButton>
-        <div className="w-full flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl tess-surface p-0.5 border border-[var(--color-atelier-grafite)]/12 text-xs">
+        <div className="w-full flex items-center justify-between gap-2 flex-nowrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="inline-flex rounded-xl tess-surface p-0.5 border border-[var(--color-atelier-grafite)]/12 text-xs overflow-x-auto no-scrollbar flex-nowrap max-w-full">
               {([
-                ['kanban', 'Quadro', Columns3],
-                ['list', 'Lista', List],
-                ['calendar', 'Calendário', CalendarIcon],
-                ['portfolio', `Projetos e Clientes (${projects.length})`, Briefcase],
-              ] as const).map(([mode, label, Icon]) => (
+                ['kanban', 'Quadro', 'Quadro', Columns3],
+                ['list', 'Lista', 'Lista', List],
+                ['calendar', 'Calendário', 'Agenda', CalendarIcon],
+                ['portfolio', `Projetos e Clientes (${projects.length})`, `Carteira (${projects.length})`, Briefcase],
+              ] as const).map(([mode, label, shortLabel, Icon]) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => setViewMode(mode)}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-medium transition ${
+                  className={`shrink-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg font-medium whitespace-nowrap transition ${
                     viewMode === mode
                       ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)] shadow-xs'
                       : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
+                  <span className="hidden sm:inline">{label}</span>
+                  <span className="sm:hidden">{shortLabel}</span>
                 </button>
               ))}
             </div>
@@ -243,8 +247,32 @@ function TesseraProjectsContent() {
           </div>
         </div>
       </TesseraSubHeader>
+      {/* Toggle compacto de filtros no mobile */}
+      <div className="md:hidden shrink-0 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setMobileFiltersOpen(o => !o)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--panel-bg)] border border-[var(--panel-border)] text-[11.5px] font-semibold text-[var(--color-atelier-grafite)] cursor-pointer"
+        >
+          <Search className="w-3.5 h-3.5" />
+          <span>{mobileFiltersOpen ? 'Ocultar filtros' : 'Filtros'}</span>
+        </button>
+        {(searchQ || filterProject || filterOwner || filterPriority || dateFrom || dateTo || onlyBlocked) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQ(''); setFilterProject(''); setFilterOwner(''); setFilterPriority('');
+              setDateFrom(''); setDateTo(''); setOnlyBlocked(false);
+            }}
+            className="text-[11px] font-semibold text-[var(--tess-bordo)] underline cursor-pointer"
+          >
+            Limpar
+          </button>
+        )}
+      </div>
+
       {/* Barra compacta de filtros */}
-      <div className="shrink-0 p-2.5 tess-card flex flex-wrap items-center gap-2">
+      <div className={`${mobileFiltersOpen ? 'flex' : 'hidden'} md:flex shrink-0 p-2.5 tess-card flex-wrap items-center gap-2`}>
         <div className="relative flex-1 min-w-[170px]">
           <Search className="w-3.5 h-3.5 text-[var(--color-atelier-grafite)]/50 absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input

@@ -209,19 +209,24 @@ export function ClientIdvQuickDeck({
             />
 
             {mode === 'curadoria' && currentRef ? (
-              <div className="grid grid-cols-5 gap-1.5">
-                {[1, 2, 3, 4, 5].map(score => (
-                  <button
-                    key={score}
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => handleRateCuradoria(score)}
-                    className="py-2.5 rounded-full bg-white/15 hover:bg-white text-white hover:text-[var(--color-veronna-navy)] text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
-                  >
-                    {submitting ? <Loader2 size={12} className="animate-spin" /> : <Star size={11} />}
-                    <span>{score}</span>
-                  </button>
-                ))}
+              <div className="space-y-1.5">
+                <span className="block text-[9.5px] font-bold uppercase tracking-[0.18em] text-white/70">
+                  Nota de 1 a 10
+                </span>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(score => (
+                    <button
+                      key={score}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleRateCuradoria(score)}
+                      className="py-2 rounded-full bg-white/15 hover:bg-white text-white hover:text-[var(--color-veronna-navy)] text-xs font-bold inline-flex items-center justify-center gap-0.5 transition-colors cursor-pointer"
+                    >
+                      {submitting ? <Loader2 size={11} className="animate-spin" /> : <Star size={9} />}
+                      <span>{score}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : currentTerritory ? (
               <SlideToSeal

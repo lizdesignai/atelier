@@ -18,6 +18,7 @@ import { QualityProjectsWidget } from './command/QualityProjectsWidget';
 import { SuggestionsCarouselWidget } from './command/SuggestionsCarouselWidget';
 import { TeamLoadWidget } from './command/TeamLoadWidget';
 import { WorkItemsQueueWidget } from './command/WorkItemsQueueWidget';
+import { TesseraMobileCommandView } from './mobile/TesseraMobileCommandView';
 import {
   EMPTY_CENTRAL_FILTERS,
   type CentralFilterState,
@@ -54,7 +55,9 @@ export const CommandCenterView: React.FC = () => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (Array.isArray(saved) && saved.length >= 2 && saved.length <= 3) return saved;
-    } catch {}
+    } catch (err) {
+      console.warn('[CommandCenterView] Preferência de widgets indisponível:', err);
+    }
     return DEFAULT_WIDGETS;
   });
 
@@ -112,7 +115,9 @@ export const CommandCenterView: React.FC = () => {
       }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {}
+      } catch (err) {
+      console.warn('[CommandCenterView] Preferência de widgets indisponível:', err);
+    }
       return next;
     });
   };
@@ -249,14 +254,14 @@ export const CommandCenterView: React.FC = () => {
   );
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto lg:overflow-hidden pb-dock-safe lg:pb-0">
+    <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto lg:overflow-hidden pb-6 lg:pb-0">
       <TesseraSubHeader>
-        <div className="w-full flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex rounded-full tess-surface p-1 border border-[var(--color-atelier-grafite)]/12 text-xs">
+        <div className="w-full flex items-center justify-between gap-2 flex-nowrap">
+          <div className="inline-flex rounded-full tess-surface p-1 border border-[var(--color-atelier-grafite)]/12 text-xs shrink-0">
             <button
               type="button"
               onClick={() => setCenterMode('overview')}
-              className={`px-3.5 py-1 rounded-full font-semibold transition ${
+              className={`px-3.5 py-1 rounded-full font-semibold transition whitespace-nowrap ${
                 centerMode === 'overview'
                   ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)] shadow-xs'
                   : 'text-[var(--color-atelier-grafite)]/65 hover:text-[var(--color-atelier-grafite)]'
@@ -267,7 +272,7 @@ export const CommandCenterView: React.FC = () => {
             <button
               type="button"
               onClick={() => setCenterMode('triage')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full font-semibold transition whitespace-nowrap ${
                 centerMode === 'triage'
                   ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)] shadow-xs'
                   : 'text-[var(--color-atelier-grafite)]/65 hover:text-[var(--color-atelier-grafite)]'
@@ -282,27 +287,52 @@ export const CommandCenterView: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             {feedback && (
-              <span className={`text-[11px] font-semibold px-3 py-1 rounded-full ${feedback.tone === 'ok' ? 'bg-emerald-500/12 text-emerald-700' : 'bg-[var(--tess-danger)]/12 text-[var(--tess-danger)]'}`}>
+              <span className={`hidden sm:inline text-[11px] font-semibold px-3 py-1 rounded-full ${feedback.tone === 'ok' ? 'bg-emerald-500/12 text-emerald-700' : 'bg-[var(--tess-danger)]/12 text-[var(--tess-danger)]'}`}>
                 {feedback.text}
               </span>
             )}
-            <button type="button" onClick={exportPdf} disabled={!ops || exporting} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/14 text-xs font-medium text-[var(--color-atelier-grafite)]/85 hover:border-[var(--tess-accent)]/40 transition">
+            <button type="button" onClick={exportPdf} disabled={!ops || exporting} className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/14 text-xs font-medium text-[var(--color-atelier-grafite)]/85 hover:border-[var(--tess-accent)]/40 transition">
               <Download className="w-3.5 h-3.5" /> {exporting ? 'PDF...' : 'PDF'}
             </button>
-            <button type="button" onClick={() => void loadData()} disabled={isLoading} title="Atualizar" className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/14 text-xs font-medium text-[var(--color-atelier-grafite)]/85 hover:text-[var(--tess-accent-text)] transition">
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Atualizar
+            <button type="button" onClick={() => void loadData()} disabled={isLoading} title="Atualizar" aria-label="Atualizar" className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full tess-surface border border-[var(--color-atelier-grafite)]/14 text-xs font-medium text-[var(--color-atelier-grafite)]/85 hover:text-[var(--tess-accent-text)] transition">
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Atualizar</span>
             </button>
           </div>
         </div>
       </TesseraSubHeader>
+      {feedback && (
+        <div className={`sm:hidden shrink-0 text-[11.5px] font-semibold px-3.5 py-2 rounded-xl ${feedback.tone === 'ok' ? 'bg-emerald-500/12 text-emerald-700' : 'bg-[var(--tess-danger)]/12 text-[var(--tess-danger)]'}`}>
+          {feedback.text}
+        </div>
+      )}
       {centerMode === 'triage' ? (
         <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
           <TriageQueueSection onOpenDrawer={setDrawerItemId} onChanged={loadData} />
         </div>
       ) : (
         <>
+          <TesseraMobileCommandView
+            ops={ops}
+            workItems={workItems}
+            mlByItemId={mlByItemId}
+            nudgedIds={nudgedIds}
+            onNudge={handleNudge}
+            onOpenItem={setDrawerItemId}
+            onQuickQaApprove={handleQuickQaApprove}
+            onUnblockById={handleUnblockById}
+            onEditMember={setEditingMemberId}
+            onChanged={msg => {
+              flash('ok', msg);
+              void loadData();
+              void refreshMlRef.current();
+            }}
+            onError={msg => flash('err', msg)}
+          />
+
+          <div className="hidden lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:gap-3.5">
           <div className="shrink-0 grid grid-cols-1 xl:grid-cols-2 gap-3.5">
             <InterventionCarouselWidget
               alerts={ops?.flow_alerts ?? []}
@@ -391,6 +421,7 @@ export const CommandCenterView: React.FC = () => {
                 />
               );
             })}
+          </div>
           </div>
         </>
       )}

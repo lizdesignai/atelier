@@ -19,7 +19,7 @@ interface LightboxDecisionPanelProps {
   item: CockpitCurationItem;
   areFoundationalApproved: boolean;
   isBusy: boolean;
-  onApprove: (itemId: string) => void;
+  onApprove: (itemId: string, optionalComment?: string) => void;
   onRequestAdjust: (itemId: string, comment: string, adjustType: string) => void;
   onComment: (itemId: string, comment: string) => void;
 }
@@ -35,10 +35,12 @@ export function LightboxDecisionPanel({
   const [mode, setMode] = useState<'idle' | 'adjust' | 'comment'>('idle');
   const [adjustType, setAdjustType] = useState('visual');
   const [textDraft, setTextDraft] = useState('');
+  const [approvalNote, setApprovalNote] = useState('');
 
   useEffect(() => {
     setMode('idle');
     setTextDraft('');
+    setApprovalNote('');
     const opts = getRevisionOptionsForCategory(item.meta.category);
     setAdjustType(opts[0]?.id || 'visual');
   }, [item.id, item.meta.category]);
@@ -253,15 +255,29 @@ export function LightboxDecisionPanel({
         ) : (
           <div className="space-y-2.5">
             {item.requiresClientApproval && (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => onApprove(item.id)}
-                className="w-full py-3.5 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[11px] font-bold uppercase tracking-[0.16em] transition-all active:scale-[0.99] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {isBusy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
-                <span>{item.meta.category === 'briefing' ? 'Confirmar Reunião Realizada' : `Aprovar ${item.meta.typeLabel}`}</span>
-              </button>
+              <>
+                <input
+                  type="text"
+                  value={approvalNote}
+                  onChange={e => setApprovalNote(e.target.value)}
+                  maxLength={280}
+                  placeholder="Deixar uma observação opcional..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[var(--color-veronna-navy)]/15 text-base sm:text-xs text-[var(--color-veronna-grafite)] placeholder:text-[var(--color-veronna-grafite)]/45 outline-none focus:border-[var(--color-veronna-navy)]/40"
+                />
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    const clean = approvalNote.trim();
+                    onApprove(item.id, clean || undefined);
+                    setApprovalNote('');
+                  }}
+                  className="w-full py-3.5 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[11px] font-bold uppercase tracking-[0.16em] transition-all active:scale-[0.99] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {isBusy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+                  <span>{item.meta.category === 'briefing' ? 'Confirmar Reunião Realizada' : `Aprovar ${item.meta.typeLabel}`}</span>
+                </button>
+              </>
             )}
             <div className="grid grid-cols-2 gap-2.5">
               {item.requiresClientApproval && item.meta.category !== 'briefing' && (

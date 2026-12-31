@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight, Camera, ChevronDown, Clock, Edit3,
-  FolderKanban, Loader2, Lock, Sparkles,
+  FolderKanban, Layers, Loader2, Lock,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/tessera/StatusBadge';
 import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
@@ -122,8 +122,8 @@ export function IdvOverviewTrailTab({
         onContractClear={onContractClear}
       />
 
-      {/* Trilha da Marca em Acordeão com Scroll Interno */}
-      <section className="flex-1 min-h-0 flex flex-col bg-white rounded-2xl border border-[var(--color-veronna-navy)]/10 overflow-hidden">
+      {/* Trilha da Marca em Acordeão com Scroll Interno no desktop e fluxo livre no mobile */}
+      <section className="flex-1 lg:min-h-0 flex flex-col bg-[var(--panel-bg)] rounded-2xl border border-[var(--panel-border)] overflow-hidden">
         <div className="shrink-0 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-veronna-navy)]/8">
           <div>
             <h2 className="font-elegant text-xl sm:text-2xl text-[var(--color-veronna-grafite)] leading-tight">
@@ -152,7 +152,7 @@ export function IdvOverviewTrailTab({
                 disabled={isGeneratingTrail}
                 className="px-4 py-2 rounded-full bg-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-royal)] text-white text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                {isGeneratingTrail ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                {isGeneratingTrail ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
                 <span>Gerar Trilha da Marca</span>
               </button>
             ) : (

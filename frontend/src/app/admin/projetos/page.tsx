@@ -1,7 +1,8 @@
 'use client';
 
 import React, { Suspense, useState } from 'react';
-import { FolderKanban, Loader2 } from 'lucide-react';
+import { FolderKanban } from 'lucide-react';
+import { AtelierEditorialLoader } from '@/components/shared/AtelierEditorialLoader';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { useDynamicTitle } from '@/hooks/useDynamicTitle';
 import { IdvBriefingTab } from '@/components/projetos/IdvBriefingTab';
@@ -24,14 +25,7 @@ function IdvWorkspaceShell() {
   });
 
   if (ws.isLoadingProjects) {
-    return (
-      <div className="flex flex-col flex-1 h-full items-center justify-center gap-3">
-        <Loader2 size={26} className="animate-spin text-[var(--color-veronna-navy)]" />
-        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-veronna-navy)]/55">
-          Carregando Studio Veronna · Identidade Visual
-        </span>
-      </div>
-    );
+    return <AtelierEditorialLoader fullHeight />;
   }
 
   if (!ws.currentProject || !ws.activeProjectId) {
@@ -51,7 +45,7 @@ function IdvWorkspaceShell() {
   const projectName = ws.currentProject.profiles?.nome || ws.currentProject.profiles?.empresa || 'Cliente';
 
   return (
-    <div className="flex flex-col gap-3 w-full max-w-[1380px] mx-auto h-full min-h-0 overflow-hidden px-1 sm:px-4 pt-1 pb-12">
+    <div className="flex flex-col gap-3 w-full max-w-[1380px] mx-auto h-full min-h-0 overflow-y-auto lg:overflow-hidden px-1 sm:px-4 pt-1 pb-24 lg:pb-12">
       <IdvWorkspaceHeader
         projects={ws.projects}
         currentProject={ws.currentProject}
@@ -65,12 +59,9 @@ function IdvWorkspaceShell() {
         onReactivateProject={() => ws.handleStatusTransition('reactivate')}
       />
 
-      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col lg:overflow-hidden">
         {ws.isLoadingWorkspace ? (
-          <div className="flex-1 flex items-center justify-center gap-2 text-xs text-[var(--color-veronna-navy)]/60">
-            <Loader2 size={18} className="animate-spin" />
-            <span>Sincronizando Trilha & Dossiê...</span>
-          </div>
+          <AtelierEditorialLoader fullHeight />
         ) : (
           <>
             {activeTab === 'trilha' && (
@@ -173,13 +164,7 @@ function IdvWorkspaceShell() {
 
 export default function ProjetosAdminPage() {
   return (
-      <Suspense
-        fallback={
-          <div className="flex flex-1 h-full items-center justify-center text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-veronna-navy)]/50">
-            Carregando Identidade Visual...
-          </div>
-        }
-      >
+    <Suspense fallback={<AtelierEditorialLoader fullHeight />}>
       <IdvWorkspaceShell />
     </Suspense>
   );

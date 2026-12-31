@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CalendarClock, Compass, Loader2, Package, Send } from 'lucide-react';
+import { CalendarClock, Compass, Package, Send } from 'lucide-react';
+import { AtelierEditorialLoader } from '@/components/shared/AtelierEditorialLoader';
 import { TaskDrawer } from '@/components/tessera/TaskDrawer';
 import { deriveStatus } from '@/lib/presenca/constants';
 import { PresencaCycleHeaderBar } from '@/components/presenca/cycle/PresencaCycleHeaderBar';
@@ -58,14 +59,7 @@ export default function PresencaDashboard({
   }, [activeProjectId]);
 
   if (c.loading) {
-    return (
-      <div className="py-24 flex flex-col items-center justify-center gap-3">
-        <Loader2 className="animate-spin text-[var(--color-veronna-navy)]" size={26} />
-        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-veronna-navy)]/55">
-          Sincronizando ciclo editorial
-        </span>
-      </div>
-    );
+    return <AtelierEditorialLoader className="py-20" />;
   }
 
   if (!c.data?.cycle) {

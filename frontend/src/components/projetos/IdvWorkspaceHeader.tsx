@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Archive, ArrowUpRight, CheckCircle2, ChevronDown, Compass,
-  FileText, FolderKanban, Layers, PackageOpen, RotateCcw, Search, X,
+  FileText, Layers, PackageOpen, RotateCcw, Search, X,
 } from 'lucide-react';
 import { ClientAvatar } from '@/components/clientes/ClientAvatar';
 import { ClientTagsPills } from '@/components/shared/ClientTagsPills';
@@ -67,9 +67,6 @@ export function IdvWorkspaceHeader({
     rawCompany.toLowerCase() !== clientDisplayName.trim().toLowerCase()
       ? rawCompany
       : '';
-  const rawProductLabel = String(currentProject.idv_product || currentProject.type || '').trim();
-  const extraProductLabel =
-    rawProductLabel && rawProductLabel.toLowerCase() !== 'identidade visual' ? rawProductLabel : '';
   const clientId = currentProject.client_id || currentProject.profiles?.id;
   const contractDaysLeft = utcDaysUntil(currentProject.contract_end);
   const status = currentProject.status || 'active';
@@ -79,7 +76,7 @@ export function IdvWorkspaceHeader({
       ? { label: 'Arquivado', cls: 'text-[var(--color-veronna-grafite)]/55' }
       : status === 'delivered'
         ? { label: 'Entregue · 15d', cls: 'text-amber-700' }
-        : { label: 'Ativo', cls: 'text-[#1F513F]' };
+        : null;
 
   const filteredProjects = useMemo(() => {
     if (!searchTerm.trim()) return projects;
@@ -93,48 +90,36 @@ export function IdvWorkspaceHeader({
 
   return (
     <header className="space-y-3 relative z-30 shrink-0">
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3 pb-3.5 border-b border-[var(--color-veronna-navy)]/12">
-        <div className="flex items-start sm:items-center gap-4 min-w-0 relative">
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3 pb-3 border-b border-[var(--color-veronna-navy)]/12">
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0 relative pr-12 xl:pr-0">
           <ClientAvatar
             name={clientDisplayName}
             avatarUrl={currentProject.profiles?.avatar_url}
             size="md"
           />
 
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-roboto font-bold uppercase tracking-[0.22em]">
-              <span className="w-5 h-[1px] bg-[var(--color-veronna-bordo)]" />
-              <span className="text-[var(--color-veronna-navy)]">Studio Veronna · Identidade Visual</span>
-              <span className="text-[var(--color-veronna-navy)]/25">·</span>
-              <span className={statusMeta.cls}>{statusMeta.label}</span>
-              {extraProductLabel && (
-                <>
-                  <span className="text-[var(--color-veronna-navy)]/25">·</span>
-                  <span className="text-[var(--color-veronna-grafite)]/60">
-                    {extraProductLabel}
-                  </span>
-                </>
-              )}
-              {contractDaysLeft !== null && contractDaysLeft <= 30 && (
-                <>
-                  <span className="text-[var(--color-veronna-navy)]/25">·</span>
+          <div className="space-y-1 min-w-0">
+            {(statusMeta || (contractDaysLeft !== null && contractDaysLeft <= 30)) && (
+              <div className="flex flex-wrap items-center gap-2 text-[10px] font-roboto font-bold uppercase tracking-[0.2em]">
+                {statusMeta && <span className={statusMeta.cls}>{statusMeta.label}</span>}
+                {contractDaysLeft !== null && contractDaysLeft <= 30 && (
                   <span className="text-[var(--color-veronna-bordo)]">
                     {contractDaysLeft < 0 ? 'Contrato vencido' : `Contrato vence em ${contractDaysLeft}d`}
                   </span>
-                </>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
             <button
               type="button"
               onClick={() => setMenuOpen(o => !o)}
-              className="group text-left inline-flex items-center gap-2.5 max-w-full cursor-pointer"
+              className="group text-left inline-flex items-center gap-2 max-w-full cursor-pointer"
             >
               <h1 className="font-elegant text-2xl sm:text-3xl lg:text-[2.2rem] text-[var(--color-veronna-grafite)] leading-none tracking-[-0.02em] truncate group-hover:text-[var(--color-veronna-navy)] transition-colors">
                 {clientDisplayName}
               </h1>
               <ChevronDown
-                size={20}
+                size={18}
                 className={`text-[var(--color-veronna-navy)]/50 transition-transform shrink-0 ${menuOpen ? 'rotate-180' : ''}`}
               />
             </button>
@@ -154,9 +139,9 @@ export function IdvWorkspaceHeader({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 8, scale: 0.98 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 36 }}
-                className="absolute top-full left-0 mt-3 w-[calc(100vw-2rem)] max-w-md rounded-2xl bg-white border border-[var(--color-veronna-navy)]/15 shadow-[0_24px_64px_rgba(13,29,48,0.18)] overflow-hidden z-50"
+                className="absolute top-full left-0 mt-3 w-[calc(100vw-2rem)] max-w-md rounded-2xl bg-[var(--panel-bg)] backdrop-blur-2xl border border-[var(--panel-border)] shadow-[0_24px_64px_rgba(13,29,48,0.2)] overflow-hidden z-50"
               >
-                <div className="p-3.5 bg-[#FAF7F2] border-b border-[var(--color-veronna-navy)]/10 flex items-center gap-2.5">
+                <div className="p-3.5 bg-[var(--color-atelier-creme)]/75 border-b border-[var(--panel-border)] flex items-center gap-2.5">
                   <Search size={14} className="text-[var(--color-veronna-navy)]/50 shrink-0" />
                   <input
                     type="text"
@@ -164,7 +149,7 @@ export function IdvWorkspaceHeader({
                     onChange={e => setSearchTerm(e.target.value)}
                     placeholder={`Buscar entre ${projects.length} projetos IDV...`}
                     autoFocus
-                    className="w-full bg-transparent text-xs text-[var(--color-veronna-grafite)] outline-none"
+                    className="w-full bg-transparent text-base sm:text-xs text-[var(--color-veronna-grafite)] outline-none"
                   />
                   {searchTerm && (
                     <button type="button" onClick={() => setSearchTerm('')} className="text-[var(--color-veronna-grafite)]/45 cursor-pointer">
@@ -173,7 +158,7 @@ export function IdvWorkspaceHeader({
                   )}
                 </div>
 
-                <div className="max-h-72 overflow-y-auto divide-y divide-[var(--color-veronna-navy)]/6">
+                <div className="max-h-72 overflow-y-auto divide-y divide-[var(--color-veronna-navy)]/8">
                   {filteredProjects.map((p: any) => {
                     const pName = p.profiles?.nome || p.profiles?.empresa || 'Projeto IDV';
                     const active = p.id === activeProjectId;
@@ -187,7 +172,7 @@ export function IdvWorkspaceHeader({
                           setSearchTerm('');
                         }}
                         className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                          active ? 'bg-[#FAF7F2]' : 'hover:bg-[#FAF7F2]/60'
+                          active ? 'bg-[var(--color-atelier-creme)]/80' : 'hover:bg-[var(--color-atelier-creme)]/50'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -197,7 +182,7 @@ export function IdvWorkspaceHeader({
                               {pName}
                             </p>
                             <p className="text-[10px] text-[var(--color-veronna-grafite)]/55 truncate">
-                              {p.idv_product || p.type || 'Identidade Visual'} · {p.trail_done ?? 0}/{p.trail_total ?? 0} etapas
+                              {p.trail_done ?? 0}/{p.trail_total ?? 0} etapas
                             </p>
                           </div>
                         </div>
@@ -213,30 +198,33 @@ export function IdvWorkspaceHeader({
           </AnimatePresence>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
+          <a
+            href={`/?project_id=${activeProjectId}`}
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-full bg-[var(--panel-bg)] border border-[var(--panel-border)] text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)] hover:bg-[var(--tess-accent)] hover:text-[var(--tess-on-accent)] transition-colors inline-flex items-center gap-1.5"
+          >
+            <span>Espelhar Portal</span>
+            <ArrowUpRight size={12} />
+          </a>
+
           {clientId && (
             <Link
               href={`/admin/clientes/${clientId}`}
-              className="px-3.5 py-2 rounded-full bg-white border border-[var(--color-veronna-navy)]/15 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-navy)] hover:bg-[var(--color-veronna-navy)] hover:text-white transition-colors inline-flex items-center gap-1.5"
+              className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-full bg-[var(--panel-bg)] border border-[var(--panel-border)] text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-atelier-grafite)]/80 hover:text-[var(--color-veronna-navy)] transition-colors inline-flex items-center gap-1.5"
             >
               <span>Dossiê CRM</span>
               <ArrowUpRight size={12} />
             </Link>
           )}
-          <Link
-            href={`/tessera/projects?project_id=${activeProjectId}`}
-            className="px-3.5 py-2 rounded-full bg-white border border-[var(--color-veronna-navy)]/15 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--color-veronna-grafite)] hover:border-[var(--color-veronna-navy)] transition-colors inline-flex items-center gap-1.5"
-          >
-            <FolderKanban size={12} />
-            <span>Abrir no Tessera</span>
-          </Link>
 
           {status === 'archived' ? (
             <button
               type="button"
               disabled={isTogglingStatus}
               onClick={onReactivateProject}
-              className="px-3.5 py-2 rounded-full bg-[var(--color-veronna-navy)] text-white text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-full bg-[var(--color-veronna-navy)] text-white text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <RotateCcw size={12} />
               <span>Reativar</span>
@@ -246,7 +234,7 @@ export function IdvWorkspaceHeader({
               type="button"
               disabled={isTogglingStatus}
               onClick={onArchiveProject}
-              className="px-3.5 py-2 rounded-full bg-[var(--color-veronna-bordo)] text-white text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-full bg-[var(--color-veronna-bordo)] text-white text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Archive size={12} />
               <span>Arquivar</span>
@@ -256,7 +244,7 @@ export function IdvWorkspaceHeader({
               type="button"
               disabled={isTogglingStatus}
               onClick={onMarkDelivered}
-              className="px-3.5 py-2 rounded-full bg-[#1F513F] text-white text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-full bg-[#1F513F] text-white text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <CheckCircle2 size={12} />
               <span>Entregar</span>
@@ -265,7 +253,11 @@ export function IdvWorkspaceHeader({
         </div>
       </div>
 
-      <nav aria-label="Áreas de Identidade Visual" className="flex flex-wrap items-center gap-1.5 p-1 rounded-full bg-white border border-[var(--color-veronna-navy)]/10 w-fit shadow-[0_6px_20px_rgba(20,44,72,0.03)]">
+      {/* Trilho horizontal único — zero quebra em 2+ linhas no mobile */}
+      <nav
+        aria-label="Áreas de Identidade Visual"
+        className="flex items-center gap-1 p-1 rounded-full bg-[var(--panel-bg)] border border-[var(--panel-border)] w-full sm:w-fit overflow-x-auto no-scrollbar flex-nowrap"
+      >
         {WORKSPACE_TABS.map(tab => {
           const active = activeTab === tab.id;
           return (
@@ -273,10 +265,10 @@ export function IdvWorkspaceHeader({
               key={tab.id}
               type="button"
               onClick={() => onSelectTab(tab.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs transition-all inline-flex items-center gap-2 cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs transition-all inline-flex items-center gap-1.5 cursor-pointer ${
                 active
-                  ? 'bg-[var(--color-veronna-navy)] text-white font-semibold shadow-2xs'
-                  : 'text-[var(--color-veronna-grafite)]/70 hover:text-[var(--color-veronna-grafite)] hover:bg-[#FAF7F2]'
+                  ? 'bg-[var(--tess-accent)] text-[var(--tess-on-accent)] font-semibold shadow-2xs'
+                  : 'text-[var(--color-atelier-grafite)]/70 hover:text-[var(--color-atelier-grafite)]'
               }`}
             >
               {tab.icon}

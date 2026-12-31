@@ -85,7 +85,25 @@ export async function exportBriefingPdf(params: {
   URL.revokeObjectURL(url);
 }
 
-export async function uploadCuradoriaDirection(projectId: string, title: string, files: File[]) {
+export async function requestBriefingRevision(projectId: string) {
+  const res = await fetch(`/api/projects/${projectId}/briefing`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ action: 'request_revision' }),
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(json.error || 'Erro ao solicitar revisão do briefing.');
+  }
+}
+
+export async function uploadCuradoriaDirection(
+  projectId: string,
+  title: string,
+  files: File[],
+  clientId?: string | null,
+) {
   const uploadedUrls = await Promise.all(
     files.map(async file => {
       const ext = file.name.split('.').pop();
@@ -105,6 +123,15 @@ export async function uploadCuradoriaDirection(projectId: string, title: string,
     })
     .select();
   if (error) throw error;
+  if (clientId) {
+    await NotificationEngine.notifyUser(
+      clientId,
+      'Nova Curadoria Visual Disponível',
+      `O Studio Veronna enviou a direção visual "${title}" para sua avaliação.`,
+      'action',
+      '/',
+    ).catch(err => console.warn('[idvWorkspaceActions] Notify curadoria falhou:', err));
+  }
   return inserted?.[0] || null;
 }
 

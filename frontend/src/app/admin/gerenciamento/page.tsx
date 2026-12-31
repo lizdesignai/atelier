@@ -3,7 +3,8 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Loader2, Smartphone } from 'lucide-react';
+import { Smartphone } from 'lucide-react';
+import { AtelierEditorialLoader } from '@/components/shared/AtelierEditorialLoader';
 import { supabase } from '@/lib/supabase';
 import { useGlobalStore } from '@/contexts/GlobalStore';
 import { isInstagramPresenceProject } from '@/lib/presenca/projectFilter';
@@ -111,14 +112,7 @@ function GerenciamentoInstagram() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col h-[calc(100vh-120px)] items-center justify-center gap-3">
-        <Loader2 size={26} className="animate-spin text-[var(--color-veronna-navy)]" />
-        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-veronna-navy)]/55">
-          Carregando Direção de Presença
-        </span>
-      </div>
-    );
+    return <AtelierEditorialLoader fullHeight />;
   }
 
   const currentProject = dbProjects.find(p => p.id === activeProjectId);
@@ -139,7 +133,7 @@ function GerenciamentoInstagram() {
     activeTab === 'desempenho' && !hasSynthesisData ? 'presenca' : activeTab;
 
   return (
-    <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-8 pt-4 pb-28 space-y-8">
+    <div className="w-full max-w-[1380px] mx-auto px-2 sm:px-8 pt-2 sm:pt-4 pb-24 space-y-5 sm:space-y-8">
       <PresencaWorkspaceHeader
         projects={dbProjects}
         currentProject={currentProject}
@@ -194,13 +188,7 @@ function GerenciamentoInstagram() {
 
 export default function GerenciamentoPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex h-[calc(100vh-120px)] items-center justify-center text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--color-veronna-navy)]/50">
-          Carregando Direção de Presença...
-        </div>
-      }
-    >
+    <Suspense fallback={<AtelierEditorialLoader fullHeight />}>
       <GerenciamentoInstagram />
     </Suspense>
   );

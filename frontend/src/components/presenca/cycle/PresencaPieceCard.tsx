@@ -7,6 +7,7 @@ import {
   Loader2, RotateCcw, Send, UploadCloud, Video,
 } from 'lucide-react';
 import { deriveStatus, PIECE_STATUS, PILLARS } from '@/lib/presenca/constants';
+import { extractApprovalNoteFromThread } from '@/lib/presenca/approvalCommentHelper';
 import { AssigneeBadge } from '@/components/shared/AssigneeBadge';
 import { normalizeImageUrl } from '@/lib/imageUtils';
 
@@ -54,6 +55,10 @@ export function PresencaPieceCard({
   })();
 
   const latestFeedback = feedbackMessages[feedbackMessages.length - 1] || null;
+  const approvalNote =
+    status === 'approved' || status === 'scheduled' || status === 'published'
+      ? extractApprovalNoteFromThread(feedbackMessages)
+      : null;
   const caption = linkedPost?.caption || piece.caption || null;
 
   return (
@@ -93,6 +98,13 @@ export function PresencaPieceCard({
                 <span className="truncate">Ajuste: {latestFeedback.content || latestFeedback.text}</span>
               </span>
               <span className="text-[9px] uppercase tracking-wider shrink-0 opacity-75">{latestFeedback.authorName || 'Cliente'}</span>
+            </div>
+          )}
+
+          {!isAdjust && approvalNote && (
+            <div className="px-2.5 py-1 rounded-lg bg-[#1F513F]/[0.07] text-[11px] text-[#1F513F] font-medium flex items-center gap-1.5">
+              <Check size={11} className="shrink-0" />
+              <span className="truncate">“{approvalNote}”</span>
             </div>
           )}
 

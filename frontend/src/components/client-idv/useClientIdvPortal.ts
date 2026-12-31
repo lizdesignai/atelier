@@ -117,7 +117,20 @@ export function useClientIdvPortal() {
   const pendingActions = useMemo<ClientPendingAction[]>(() => {
     if (!payload?.project) return [];
     const list: ClientPendingAction[] = [];
-    const { isDirecionamentoPending, isTerritoryPending, hasPendingCuradoria } = payload.signals;
+    const { isBriefingPending, isDirecionamentoPending, isTerritoryPending, hasPendingCuradoria } = payload.signals;
+
+    if (isBriefingPending) {
+      list.push({
+        id: 'briefing',
+        stageId: 'discover',
+        badge: 'Capítulo 01 · Descoberta & Briefing',
+        title: 'Preencher Briefing Estratégico',
+        description: 'Responda às perguntas-chave da sua marca para iniciarmos a direção criativa.',
+        guidance: 'Suas respostas vão direto para o dossiê do estúdio.',
+        buttonLabel: 'Responder Briefing',
+        onTrigger: () => setActiveModal('descobrir'),
+      });
+    }
 
     if (isDirecionamentoPending) {
       list.push({

@@ -3,7 +3,7 @@
 import React from 'react';
 import {
   BrainCircuit, CheckCircle2, Compass, Download, FileText,
-  Loader2, RotateCcw, Sparkles, X,
+  Layers, Loader2, RotateCcw, X,
 } from 'lucide-react';
 
 interface IdvBriefingTabProps {
@@ -99,7 +99,7 @@ export function IdvBriefingTab({
             disabled={isSyncingCompetitors}
             className="px-3.5 py-2 rounded-full bg-[#FAF7F2] border border-[var(--color-veronna-navy)]/20 text-[var(--color-veronna-navy)] text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 hover:bg-[var(--color-veronna-navy)] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
           >
-            {isSyncingCompetitors ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+            {isSyncingCompetitors ? <Loader2 size={12} className="animate-spin" /> : <Layers size={12} />}
             <span>Concorrentes (Apify)</span>
           </button>
 
@@ -192,7 +192,7 @@ export function IdvBriefingTab({
           {competitorsData && competitorsData.length > 0 && (
             <div className="p-4 rounded-xl bg-[#FAF7F2] border border-[var(--color-veronna-navy)]/12 space-y-3">
               <span className="text-[10px] uppercase tracking-widest font-bold text-[var(--color-veronna-navy)] flex items-center gap-1.5">
-                <Sparkles size={12} /> Telemetria de Concorrentes (Apify)
+                <Layers size={12} /> Telemetria de Concorrentes (Apify)
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {competitorsData.map((comp: any, idx: number) => (

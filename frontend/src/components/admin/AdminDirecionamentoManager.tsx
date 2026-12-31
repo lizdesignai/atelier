@@ -36,43 +36,15 @@ export function AdminDirecionamentoManager({
     if (!projectId) return;
     setIsLoading(true);
     try {
-      const [plansRes, projectRes, taskRes] = await Promise.all([
-        (supabase
-          .from("content_planning") as any)
-          .select("*")
-          .eq("project_id", projectId)
-          .order("created_at", { ascending: false }),
-        (supabase
-          .from("projects") as any)
-          .select("client_id, profiles(nome)")
-          .eq("id", projectId)
-          .maybeSingle(),
-        taskId
-          ? (supabase.from("tasks") as any).select("*").eq("id", taskId).maybeSingle()
-          : (supabase.from("tasks") as any)
-              .select("*")
-              .eq("project_id", projectId)
-              .ilike("title", "%direcionamento%")
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle()
-      ]);
-
-      if (plansRes.data) {
-        // Filtra por itens de direcionamento ou mostra os mais recentes
-        const dirPlans = plansRes.data.filter((p: any) => 
-          p.pillar === 'Direcionamento Criativo' || 
-          p.hook?.toLowerCase().includes('direcionamento') ||
-          p.hook?.toLowerCase().includes('direção')
-        );
-        setPlans(dirPlans.length > 0 ? dirPlans : plansRes.data);
-      }
-      if ((projectRes.data as any)?.profiles?.nome) {
-        setProjectName((projectRes.data as any).profiles.nome);
-      }
-      if (taskRes.data) {
-        setTaskData(taskRes.data);
-      }
+      const res = await fetch(`/api/projects/${projectId}/direcionamento`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw new Error('Falha ao carregar direcionamento.');
+      const json = await res.json();
+      setPlans(Array.isArray(json.plans) ? json.plans : []);
+      if (json.projectName) setProjectName(String(json.projectName));
+      setTaskData(json.workItem || null);
     } catch (e) {
       console.error("[AdminDirecionamentoManager] Erro ao carregar dados:", e);
     } finally {

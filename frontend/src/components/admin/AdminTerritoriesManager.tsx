@@ -19,13 +19,13 @@ export function AdminTerritoriesManager({ projectId, taskId, currentUser }: { pr
     if (!currentUser) {
       (async () => {
         try {
-          const { data } = await supabase.auth.getUser();
-          if (data?.user) {
-            const res: any = await supabase.from('profiles').select('role').eq('id', data.user.id).single();
-            if (res?.data) setUserRole(res.data.role);
+          const res = await fetch('/api/auth/me', { signal: AbortSignal.timeout(10000) });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.user?.role) setUserRole(data.user.role);
           }
         } catch (err) {
-          console.warn('[AdminTerritoriesManager] User/Profile fetch error:', err);
+          console.warn('[AdminTerritoriesManager] Auth fetch error:', err);
         }
       })();
     }
@@ -204,7 +204,7 @@ export function AdminTerritoriesManager({ projectId, taskId, currentUser }: { pr
                   {ev.status === 'draft' ? (
                     <div className="flex items-center gap-2">
                       <span className="px-3 py-1 rounded-full bg-yellow-100 text-yellow-700 text-[10px] font-bold uppercase tracking-widest">Aguardando Aprovação Interna</span>
-                      {(currentUser?.role === 'admin' || currentUser?.role === 'gestor') && (
+                      {(['admin', 'gestor'].includes(userRole)) && (
                         <button onClick={() => handleApprove(ev.id)} className="px-3 py-1 bg-green-500 text-white text-[10px] font-bold uppercase tracking-widest rounded-full hover:bg-green-600 transition-colors">Aprovar e Liberar</button>
                       )}
                     </div>

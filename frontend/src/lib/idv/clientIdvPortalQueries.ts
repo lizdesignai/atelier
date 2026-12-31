@@ -1,5 +1,6 @@
 import { getDb } from '@/lib/db';
 import { getProductTypeFromProject } from '@/lib/productHelper';
+import { computeIdvClientSignals } from './idvBidirectionalHelpers';
 import type { ClientIdvStageId } from './clientIdvStages';
 import { extractStageCoversFromWorkItems, isInternalIdvCoverItem } from './idvCoverTasks';
 import { backfillLegacyIdvTasksToTessera } from './idvTrailService';
@@ -28,6 +29,7 @@ export interface ClientIdvPortalPayload {
     metadata: Record<string, any> | null;
   }>;
   signals: {
+    isBriefingPending: boolean;
     isDirecionamentoPending: boolean;
     isTerritoryPending: boolean;
     hasPendingCuradoria: boolean;
@@ -126,6 +128,7 @@ export async function loadClientIdvPortalData(params: {
         project: null,
         workItems: [],
         signals: {
+          isBriefingPending: false,
           isDirecionamentoPending: false,
           isTerritoryPending: false,
           hasPendingCuradoria: false,
@@ -150,6 +153,7 @@ export async function loadClientIdvPortalData(params: {
       project: null,
       workItems: [],
       signals: {
+        isBriefingPending: false,
         isDirecionamentoPending: false,
         isTerritoryPending: false,
         hasPendingCuradoria: false,
@@ -175,9 +179,9 @@ export async function loadClientIdvPortalData(params: {
   }
 
   const profileTargetId = project.client_id || userId;
-  const [profileRows, workRows, territoryRows, directionRows, planningRows, studioUpdateRows] = await Promise.all([
+  const [profileRows, workRows, briefingRows, territoryRows, directionRows, planningRows, studioUpdateRows] = await Promise.all([
     sql`
-      SELECT id, nome, empresa, avatar_url
+      SELECT id, nome, email, empresa, avatar_url
       FROM public.profiles
       WHERE id = ${profileTargetId}::uuid
       LIMIT 1
@@ -208,24 +212,42 @@ export async function loadClientIdvPortalData(params: {
       return [];
     }),
     sql`
+      SELECT is_completed
+      FROM public.client_briefings
+      WHERE project_id = ${project.id}::uuid
+      LIMIT 1
+    `.catch(err => {
+      console.error('[clientIdvPortalQueries] Erro ao carregar client_briefings:', err);
+      return [];
+    }),
+    sql`
       SELECT id, status, territories, chosen_territory_id, feedback
       FROM public.territory_evaluations
       WHERE project_id = ${project.id}::uuid
       ORDER BY created_at DESC
       LIMIT 1
-    `.catch(() => []),
+    `.catch(err => {
+      console.error('[clientIdvPortalQueries] Erro ao carregar territory_evaluations:', err);
+      return [];
+    }),
     sql`
-      SELECT id, title, image_url, score, client_feedback, status
+      SELECT id, title, image_url, image_urls, score, feedback, created_at
       FROM public.design_directions
       WHERE project_id = ${project.id}::uuid
       ORDER BY created_at ASC
-    `.catch(() => []),
+    `.catch(err => {
+      console.error('[clientIdvPortalQueries] Erro ao carregar design_directions:', err);
+      return [];
+    }),
     sql`
-      SELECT id, title, pillar, status, planning_file_url, created_at
+      SELECT id, hook AS title, hook, pillar, briefing, status, feedback, planning_file_url, created_at
       FROM public.content_planning
       WHERE project_id = ${project.id}::uuid
       ORDER BY created_at DESC
-    `.catch(() => []),
+    `.catch(err => {
+      console.error('[clientIdvPortalQueries] Erro ao carregar content_planning:', err);
+      return [];
+    }),
     sql`
       SELECT
         u.id, u.stage_id, u.caption, u.image_url,
@@ -236,36 +258,47 @@ export async function loadClientIdvPortalData(params: {
       WHERE u.project_id = ${project.id}::uuid
       ORDER BY u.created_at DESC
       LIMIT 12
-    `.catch(() => []),
+    `.catch(err => {
+      console.error('[clientIdvPortalQueries] Erro ao carregar idv_studio_updates:', err);
+      return [];
+    }),
   ]);
 
   const evalRow: any = territoryRows[0] || null;
-  const isTerritoryPending = Boolean(
-    evalRow &&
-      evalRow.status === 'pending' &&
-      Array.isArray(evalRow.territories) &&
-      evalRow.territories.length > 0,
-  );
-
-  const hasPendingCuradoria =
-    Array.isArray(directionRows) &&
-    directionRows.length > 0 &&
-    directionRows.some((d: any) => !d.score || Number(d.score) === 0);
-
-  const latestDirecionamento: any =
-    (planningRows || []).find(
-      (p: any) =>
-        p.pillar === 'Direcionamento Criativo' ||
-        (p.title && String(p.title).toLowerCase().includes('direcionamento')),
-    ) || null;
-
-  const isDirecionamentoPending = Boolean(
-    latestDirecionamento &&
-      latestDirecionamento.planning_file_url &&
-      ['pending', 'awaiting_approval'].includes(String(latestDirecionamento.status || '')),
-  );
-
   const clientProfile = (profileRows[0] as any) || null;
+  let hasCompletedBriefing = Boolean((briefingRows[0] as any)?.is_completed);
+
+  if (!hasCompletedBriefing && clientProfile?.email) {
+    const extRows = await sql`
+      SELECT 1
+      FROM public.briefings_identidade_visual biv
+      WHERE biv."Email" ILIKE ${clientProfile.email}
+         OR (biv.dados_completos->>'Email') ILIKE ${clientProfile.email}
+         OR (biv.dados_completos->>'email') ILIKE ${clientProfile.email}
+      LIMIT 1
+    `.catch(() => []);
+    if (extRows.length > 0) hasCompletedBriefing = true;
+  }
+
+  const normalizedDirections = ((directionRows || []) as any[]).map(d => ({
+    id: String(d.id),
+    title: d.title || null,
+    image_url: d.image_url || (Array.isArray(d.image_urls) ? d.image_urls[0] : null) || null,
+    score: d.score !== null && d.score !== undefined ? Number(d.score) : null,
+    client_feedback:
+      d.feedback && typeof d.feedback === 'object' && typeof d.feedback.q1 === 'string'
+        ? d.feedback.q1
+        : null,
+    status: d.score && Number(d.score) > 0 ? 'evaluated' : 'pending',
+  }));
+
+  const signals = computeIdvClientSignals({
+    hasCompletedBriefing,
+    directions: normalizedDirections,
+    territoryEvaluation: evalRow,
+    planningRows: (planningRows || []) as any[],
+  });
+
   const allWorkRows = (workRows || []) as any[];
   const stageCovers = extractStageCoversFromWorkItems(allWorkRows);
 
@@ -278,14 +311,9 @@ export async function loadClientIdvPortalData(params: {
       profiles: clientProfile,
     },
     workItems: allWorkRows.filter(w => !isInternalIdvCoverItem(w)),
-    signals: {
-      isDirecionamentoPending,
-      isTerritoryPending,
-      hasPendingCuradoria,
-      latestDirecionamento,
-    },
+    signals,
     studioUpdates: (studioUpdateRows || []) as any[],
-    curadoriaItems: (directionRows || []) as any[],
+    curadoriaItems: normalizedDirections,
     territoryEvaluation: evalRow
       ? {
           id: String(evalRow.id),

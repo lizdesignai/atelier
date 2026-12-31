@@ -92,7 +92,9 @@ export function InstagramCockpitView({ ctrl }: { ctrl: CockpitController }) {
           const next = activeIdx < unlockedItems.length - 1 ? activeIdx + 1 : 0;
           ctrl.setActiveLightboxId(unlockedItems[next].id);
         }}
-        onApprove={id => ctrl.mutateItemDecision({ itemId: id, action: 'approve' })}
+        onApprove={(id, optionalComment) =>
+          ctrl.mutateItemDecision({ itemId: id, action: 'approve', comment: optionalComment })
+        }
         onRequestAdjust={(id, comment, adjustType) =>
           ctrl.mutateItemDecision({ itemId: id, action: 'request_adjust', comment, adjustType })
         }

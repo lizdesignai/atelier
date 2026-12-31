@@ -82,10 +82,10 @@ export default function TesseraProductivityPage() {
   }, [activeTab, loadTimesheet]);
 
   return (
-    <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-hidden pb-3">
+    <div className="w-full max-w-7xl mx-auto flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto lg:overflow-hidden pb-3">
       <TesseraSubHeader>
-        <div className="w-full flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-xl tess-surface ring-1 ring-[var(--color-atelier-grafite)]/10">
+        <div className="w-full flex items-center justify-between gap-2 flex-nowrap">
+          <div className="inline-flex flex-nowrap items-center gap-1 p-0.5 rounded-xl tess-surface ring-1 ring-[var(--color-atelier-grafite)]/10 overflow-x-auto no-scrollbar max-w-full">
             {TABS.map(tab => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -94,7 +94,7 @@ export default function TesseraProductivityPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  className={`shrink-0 whitespace-nowrap relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                     active ? 'text-[var(--tess-accent-text)]' : 'text-[var(--color-atelier-grafite)]/60 hover:text-[var(--color-atelier-grafite)]'
                   }`}
                 >
@@ -112,7 +112,7 @@ export default function TesseraProductivityPage() {
             })}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2">
             <div className="inline-flex rounded-xl tess-surface p-0.5 border border-[var(--color-atelier-grafite)]/12 text-xs">
               {([['month', 'Mês Atual'], ['30d', '30 Dias'], ['90d', '90 Dias']] as const).map(([k, lbl]) => (
                 <button
